@@ -77,6 +77,13 @@ func (h *Handler) Apply(c *gin.Context) {
 			e.Details = map[string]any{"missing": prof.Missing}
 			return e
 		}
+		// Syarat pendidikan dibandingkan dengan profil terkini; lamaran yang sudah ada memakai snapshot-nya sendiri.
+		// Syarat lowongan tidak dapat diubah setelah dibuat, jadi data lowongan sebelum transaksi aman dipakai.
+		if msg := educationShortfall(job.MinEducation, job.MinGpa, prof.Education); msg != "" {
+			e := platform.ErrConflict("education_not_met", msg)
+			e.Details = map[string]any{"minEducation": job.MinEducation, "minGpa": job.MinGpa}
+			return e
+		}
 		wf, err := q.GetWorkflow(ctx, lj.WorkflowID)
 		if err != nil {
 			return err
@@ -376,15 +383,26 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		return
 	}
 	// Lamaran lain kandidat hanya ditampilkan bila dalam scope staf; sisanya dihitung tanpa detail.
+	canSee := func(o sqlc.ListOtherApplicationsOfCandidateRow) bool {
+		return p.Can(auth.PermApplicationsRead, auth.Resource{Unit: o.UnitID, Job: &o.JobID})
+	}
 	visible := []sqlc.ListOtherApplicationsOfCandidateRow{}
 	hidden := 0
 	for _, o := range others {
-		if p.Can(auth.PermApplicationsRead, auth.Resource{Unit: o.UnitID, Job: &o.JobID}) {
+		if canSee(o) {
 			visible = append(visible, o)
 		} else {
 			hidden++
 		}
 	}
+	// Kategori histori dihitung dari semua lamaran (scope tidak mengubah kategori), memakai cooldown track yang berlaku sekarang.
+	months := DefaultCooldownMonths
+	cooldownVer, err := platform.EffectiveSetting(ctx, h.Q, h.OrgID, "history.cooldown_months."+app.JobTrack, &months)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	history := categorize(app.JobTrack, others, canSee, months, cooldownVer, time.Now())
 	def, err := workflow.LoadVersion(ctx, h.Q, app.WorkflowVersionID)
 	if err != nil {
 		platform.Fail(c, err)
@@ -458,7 +476,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"stageEnteredAt": app.StageEnteredAt, "version": app.Version, "shortlisted": app.Shortlisted,
 		"candidate": gin.H{"id": app.CandidateUserID, "name": app.CandidateName, "email": app.CandidateEmail},
 		"snapshot":  json.RawMessage(snap.Profile), "snapshotAt": snap.CapturedAt,
-		"history": ts, "approvals": approvals, "otherApplications": visible, "hiddenOtherApplications": hidden,
+		"history": ts, "approvals": approvals, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,

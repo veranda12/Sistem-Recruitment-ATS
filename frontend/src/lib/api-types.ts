@@ -171,7 +171,7 @@ export interface paths {
                 };
                 401: components["responses"]["Error"];
                 404: components["responses"]["Error"];
-                /** @description email_unverified | profile_incomplete | identity_pending | already_applied | job_closed | idempotency_mismatch */
+                /** @description email_unverified | profile_incomplete | identity_pending | education_not_met | already_applied | job_closed | idempotency_mismatch. education_not_met membawa details.minEducation dan details.minGpa; pesannya menyebut syarat dan kondisi profil kandidat */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4609,6 +4609,8 @@ export interface components {
             /** @enum {string} */
             status: "published" | "closed";
             acceptingApplications: boolean;
+            minEducation: components["schemas"]["MinEducationOrNull"];
+            minGpa: number | null;
         };
         Session: {
             mfa: {
@@ -4888,7 +4890,14 @@ export interface components {
             applicationCount: number;
             track: components["schemas"]["Track"];
             quota: number;
+            minEducation: components["schemas"]["MinEducationOrNull"];
+            minGpa: number | null;
         };
+        /**
+         * @description Jenjang minimum SMA_SMK < D3 < S1_D4 < S2 (D4 setara S1). null = tanpa syarat
+         * @enum {string|null}
+         */
+        MinEducationOrNull: "SMA_SMK" | "D3" | "S1_D4" | "S2" | null;
         JobInput: {
             unitCode: string;
             locationCode: string;
@@ -4912,6 +4921,10 @@ export interface components {
             track?: "OPERATOR" | "STAFF" | "MT_S1_D4";
             /** @description Total kuota lowongan draft dan published dalam satu requisition tidak boleh melebihi headcount */
             quota: number;
+            /** @description Wajib minimal S1_D4 untuk track MT_S1_D4 (juga bila track diwarisi). Tidak dapat diubah setelah lowongan dibuat */
+            minEducation?: components["schemas"]["MinEducationOrNull"];
+            /** @description IPK minimum pada riwayat pendidikan yang memenuhi jenjang; wajib bersama minEducation */
+            minGpa?: number | null;
         };
         WorkflowMigrationRequest: {
             /** Format: uuid */
@@ -5012,6 +5025,29 @@ export interface components {
             /** Format: date-time */
             invalidatedAt: string | null;
         };
+        /** @description Kategori histori lamaran (BRD 4.2), hanya informasi untuk peninjau. Dihitung dari semua lamaran kandidat; KUNING bila ada lamaran ditolak di track yang sama dalam masa cooldown (history.cooldown_months.<TRACK>, bawaan 6 bulan). Tidak mengubah status lamaran. Alasan untuk lamaran di luar scope staf hanya memuat track dan tanggal. */
+        HistoryCategory: {
+            /** @enum {string} */
+            category: "HIJAU" | "KUNING";
+            note: string;
+            reasons: {
+                /** @enum {string} */
+                rule: "rejected_in_cooldown";
+                track: components["schemas"]["Track"];
+                /** Format: date-time */
+                rejectedAt: string;
+                /** Format: date-time */
+                cooldownUntil: string;
+                cooldownMonths: number;
+                /** @description 0 = nilai bawaan */
+                settingVersion: number;
+                visible: boolean;
+                /** Format: uuid */
+                applicationId?: string;
+                jobTitle?: string;
+                stage?: string;
+            }[];
+        };
         ApplicationDetail: {
             /** Format: uuid */
             id: string;
@@ -5054,9 +5090,15 @@ export interface components {
                 stageKey: string;
                 /** Format: date-time */
                 appliedAt: string;
+                /** Format: date-time */
+                stageEnteredAt: string;
                 jobTitle: string;
+                jobTrack: components["schemas"]["Track"];
+                /** @description Nama tahap asal transisi terakhir (untuk lamaran ditolak = tahap tempat ia ditolak) */
+                lastFromStage: string;
             }[];
             hiddenOtherApplications: number;
+            historyCategory: components["schemas"]["HistoryCategory"];
             actions: {
                 /** @enum {string} */
                 kind: "manual" | "reject" | "approve" | "decline";

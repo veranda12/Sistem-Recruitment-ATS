@@ -546,6 +546,8 @@ type JobOpening struct {
 	UpdatedAt      time.Time  `json:"updatedAt"`
 	Track          string     `json:"track"`
 	Quota          int32      `json:"quota"`
+	MinEducation   *string    `json:"minEducation"`
+	MinGpa         *float64   `json:"minGpa"`
 }
 
 type Location struct {

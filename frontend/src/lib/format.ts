@@ -44,6 +44,21 @@ export const trackLabel: Record<string, string> = {
   MT_S1_D4: "Management Trainee S1/D4",
 };
 
+/** Jenjang pendidikan minimum lowongan (Paket 2). D4 setara S1. */
+export const minEducationLabel: Record<string, string> = {
+  SMA_SMK: "SMA/SMK",
+  D3: "D3",
+  S1_D4: "S1/D4",
+  S2: "S2",
+};
+
+/** Syarat pendidikan dalam kalimat pendek, mis. "Minimal S1/D4, IPK 3,00". Kosong bila tanpa syarat. */
+export function educationRequirement(minEducation?: string | null, minGpa?: number | null): string {
+  if (!minEducation) return "";
+  const ipk = minGpa != null ? `, IPK ${minGpa.toFixed(2).replace(".", ",")}` : "";
+  return `Minimal ${minEducationLabel[minEducation] ?? minEducation}${ipk}`;
+}
+
 export const reasonLabel: Record<string, string> = {
   penambahan: "Penambahan",
   penggantian: "Penggantian",

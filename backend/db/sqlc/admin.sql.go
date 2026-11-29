@@ -42,6 +42,33 @@ func (q *Queries) DeleteRolePermissions(ctx context.Context, roleID uuid.UUID) e
 	return err
 }
 
+const getEffectiveSetting = `-- name: GetEffectiveSetting :one
+SELECT value, version, effective_at FROM system_setting_history
+WHERE org_id = $1 AND key = $2 AND effective_at <= now()
+ORDER BY version DESC
+LIMIT 1
+`
+
+type GetEffectiveSettingParams struct {
+	OrgID uuid.UUID `json:"orgId"`
+	Key   string    `json:"key"`
+}
+
+type GetEffectiveSettingRow struct {
+	Value       json.RawMessage `json:"value"`
+	Version     int32           `json:"version"`
+	EffectiveAt time.Time       `json:"effectiveAt"`
+}
+
+// Nilai yang berlaku sekarang: versi terbaru yang waktu berlakunya sudah tiba (jam database). Versi terjadwal belum
+// berlaku; revisi yang lebih baru menggantikan jadwal versi sebelumnya.
+func (q *Queries) GetEffectiveSetting(ctx context.Context, arg GetEffectiveSettingParams) (GetEffectiveSettingRow, error) {
+	row := q.db.QueryRow(ctx, getEffectiveSetting, arg.OrgID, arg.Key)
+	var i GetEffectiveSettingRow
+	err := row.Scan(&i.Value, &i.Version, &i.EffectiveAt)
+	return i, err
+}
+
 const getRoleByKey = `-- name: GetRoleByKey :one
 SELECT id, org_id, key, name, system, created_at, version, updated_at, archived_at FROM roles WHERE org_id = $1 AND key = $2
 `
@@ -779,7 +806,7 @@ func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, e
 
 const upsertSetting = `-- name: UpsertSetting :one
 INSERT INTO system_settings (org_id, key, value, version, effective_at, updated_by)
-VALUES ($1, $2, $3, 1, $4, $5)
+VALUES ($1, $2, $3, 1, COALESCE($4::timestamptz, now()), $5)
 ON CONFLICT (org_id, key) DO UPDATE SET value = EXCLUDED.value, version = system_settings.version + 1,
        effective_at = EXCLUDED.effective_at, updated_by = EXCLUDED.updated_by, updated_at = now()
 WHERE system_settings.version = $6::int
@@ -790,11 +817,12 @@ type UpsertSettingParams struct {
 	OrgID           uuid.UUID       `json:"orgId"`
 	Key             string          `json:"key"`
 	Value           json.RawMessage `json:"value"`
-	EffectiveAt     time.Time       `json:"effectiveAt"`
+	EffectiveAt     *time.Time      `json:"effectiveAt"`
 	UpdatedBy       *uuid.UUID      `json:"updatedBy"`
 	ExpectedVersion int32           `json:"expectedVersion"`
 }
 
+// effective_at kosong = jam database saat ini, agar sejalan dengan GetEffectiveSetting.
 func (q *Queries) UpsertSetting(ctx context.Context, arg UpsertSettingParams) (SystemSetting, error) {
 	row := q.db.QueryRow(ctx, upsertSetting,
 		arg.OrgID,

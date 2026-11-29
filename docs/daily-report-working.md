@@ -9,7 +9,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Di-commit di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
 | 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Di-commit di branch `feat/paket-2-pendidikan-histori` (turunan `feat/paket-1-track-ptk` setelah Paket 1 lanjutan), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 4 | (belum diisi) | | | |
+| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Di-commit di branch `feat/paket-2-pendidikan-histori` (lokal), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 5 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -337,6 +338,84 @@ saat berkas ditulis. Pemindaian seluruh `*.md`, `*.ps1`, `*.sh`, `*.yaml`, `*.ym
 
 ---
 
-## Pengerjaan 4: (belum diisi)
+## Pengerjaan 4: Paket 2 BRD, pendidikan minimum dan kategori histori lamaran (2026-11-30, Claude)
+
+### Status
+
+Selesai dan diuji di branch `feat/paket-2-pendidikan-histori` (commit lokal, belum di-push: akun GitHub di laptop pemilik
+ditolak 403, lihat Pengerjaan 2). Rencana disetujui pemilik pada 2026-11-30.
+
+### Keputusan (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Kode jenjang minimum | `SMA_SMK` < `D3` < `S1_D4` < `S2`. Jenjang profil: SMA/SMK = `SMA_SMK`, D3, D4/S1 = `S1_D4`, S2, S3 (di atas S2). `Lainnya` tidak memenuhi minimum apa pun |
+| D2 | IPK minimum | `min_gpa` opsional 0 sampai 4. IPK diambil dari riwayat pendidikan yang memenuhi jenjang minimum; tanpa IPK = tidak memenuhi. Jurusan tidak divalidasi otomatis |
+| D3 | Pemicu Kuning | Lamaran `rejected` di track yang sama dalam masa cooldown, dihitung dari `stage_entered_at` saat ditolak; tahap ditolak ditampilkan |
+| D4 | Cooldown | `history.cooldown_months.OPERATOR`, `.STAFF`, `.MT_S1_D4`, rentang 1 sampai 60, bawaan 6 |
+| D5 | `effective_at` | Pembaca pengaturan memakai **versi terbaru** di riwayat yang `effective_at <= now()` (jam database); dipakai cooldown dan retensi privasi. Revisi yang lebih baru menggantikan jadwal versi sebelumnya |
+| D6 | Lamaran di luar scope | Kategori dihitung dari semua lamaran kandidat; alasan untuk lamaran di luar scope hanya track dan tanggal |
+| D7 | Kode galat apply | `409 education_not_met`, selaras dengan precondition apply lain |
+
+Lowongan `MT_S1_D4` wajib `min_education` minimal `S1_D4` (juga bila track diwarisi dari PTK). Syarat pendidikan hanya diisi saat
+lowongan dibuat; `PATCH` tetap hanya kuota. Migrasi `0018`.
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0018_pendidikan_minimum.up.sql` | Baru | `job_openings.min_education`, `min_gpa` + CHECK (IPK hanya bersama jenjang) |
+| `backend/db/queries/recruitment.sql` | Diubah | `CreateJob` (syarat), `ListStaffJobs` (syarat), `GetApplication` (`job_track`), `ListOtherApplicationsOfCandidate` (`job_track`, `stage_entered_at`, `last_from_stage`) |
+| `backend/db/queries/admin.sql` | Diubah | `GetEffectiveSetting` baru; `UpsertSetting` memakai jam database bila `effectiveAt` kosong |
+| `backend/db/sqlc/*` | Generate | `sqlc generate` |
+| `backend/internal/platform/settings.go` | Baru | `EffectiveSetting`: pembaca nilai berlaku, dipakai `recruitment` dan `privacy` tanpa dependensi ke paket `settings` |
+| `backend/internal/recruitment/education.go`, `history.go` (+ `_test.go`) | Baru | Fungsi murni `educationShortfall` dan `categorize` dengan unit test |
+| `backend/internal/recruitment/jobs.go` | Diubah | Validasi `minEducation`/`minGpa`, MT wajib S1/D4 setelah pewarisan track, audit, detail publik memuat syarat |
+| `backend/internal/recruitment/applications.go` | Diubah | `Apply`: 409 `education_not_met`; `GetApplication`: `historyCategory` |
+| `backend/internal/settings/handler.go` | Diubah | Tiga kunci cooldown; riwayat dan audit memakai `effective_at` dari database |
+| `backend/internal/privacy/retention.go` | Diubah | `Policy` membaca nilai berlaku (jadwal belum berlaku tidak dipakai) |
+| `backend/internal/app/seed.go` | Diubah | Lowongan MT seed bersyarat `S1_D4` |
+| `backend/internal/app/education_history_test.go` | Baru | 5 test integrasi Paket 2 |
+| `backend/internal/app/track_test.go`, `track_publish_test.go` | Diubah | Pembuatan lowongan MT ditambah field `minEducation`; `TestCandidateAppliesTwoTracks` menaikkan profil kandidat ke S1 sebelum melamar MT (asersi tidak berubah) |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | `MinEducationOrNull`, `HistoryCategory`, field baru `StaffJob`/`JobInput`/`PublicJobDetail`/`ApplicationDetail`, kode `education_not_met` |
+| `frontend/src/features/backoffice/jobs.tsx` | Diubah | Field Pendidikan minimum dan IPK minimum; track MT mengisi `S1_D4` otomatis; syarat di daftar lowongan |
+| `frontend/src/features/career/routes.tsx` | Diubah | Bagian "Syarat pendidikan"; dialog lamar menampilkan alasan `education_not_met` dan menyembunyikan tombol kirim |
+| `frontend/src/features/backoffice/applications.tsx` | Diubah | Bagian "Kategori histori" (badge Hijau/Kuning, alasan, catatan peninjauan manusia) |
+| `frontend/src/lib/format.ts` | Diubah | `minEducationLabel`, `educationRequirement` |
+| `tests/e2e/education.spec.ts` | Baru | 2 E2E |
+| `docs/product/modules.md`, `docs/product/assumptions.md`, `docs/handover/user-guide.md`, `docs/handover/uat-template.md`, `docs/architecture/erd.md`, `docs/MENJALANKAN-APLIKASI.md`, `docs/STATUS.md` | Diubah | Aturan, nilai awal yang menunggu konfirmasi, panduan per peran, UAT 18 dan 19, migrasi 0018, hasil uji |
+
+### Deviasi dari prompt Paket 2 (`Prompt-Paket-Ringan-BRD.md`)
+
+1. **Tanpa endpoint baru `GET /applications/{id}/history`.** Detail lamaran staf sudah memuat `otherApplications` (terbatas scope) dan `hiddenOtherApplications`; kategori ditambahkan ke respons yang sama sebagai `historyCategory`. Aturan scope yang sudah teruji dipakai ulang.
+2. **Kode galat apply 409**, bukan 422 (D7).
+3. **Pemeriksaan syarat hanya di server.** Halaman lowongan menampilkan syarat; alasan tidak memenuhi muncul dari respons server di dialog lamar dan tombol kirim disembunyikan, tanpa logika jenjang/IPK kedua di klien.
+4. **Test 1 "kandidat tanpa data pendidikan → 422"** tidak dapat terjadi lewat API (profil wajib berpendidikan sebelum melamar). Kasus itu diuji di unit (`TestEducationShortfall`: tanpa riwayat, `Lainnya`).
+5. **Perbaikan `effective_at` (D5)** juga memengaruhi retensi privasi: jadwal retensi yang belum tiba kini tidak berlaku. Sebelumnya nilai terjadwal langsung berlaku (bug lama).
+6. `TestCandidateAppliesTwoTracks` (Paket 1) diberi satu langkah persiapan: profil kandidat dinaikkan ke S1, karena lowongan MT seed kini mensyaratkan S1/D4.
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `check-all.ps1 -SkipE2E` | 10/10 lulus |
+| Unit `TestEducationShortfall` (14 kasus), `TestCategorize` | lulus |
+| 5 test integrasi Paket 2 + test Paket 1 terkait | lulus |
+| Playwright `education.spec.ts` | 2 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 37 lulus (desktop 34, mobile 3) |
+
+### Belum dikerjakan
+
+| Hal | Catatan |
+|---|---|
+| Kategori Merah, rehire/eks-karyawan, no-show, antrean Need Review, SLA/eskalasi/delegasi (BRD 4.2 sampai 4.4) | Butuh data eks-karyawan dan modul approval baru |
+| Cooldown per jenis tes (BRD 4.3) | Saat ini per track; pemicu = ditolak di tahap apa pun |
+| Validasi jurusan | Jurusan teks bebas; hanya ditampilkan untuk HR |
+| Ubah syarat pendidikan setelah lowongan dibuat | Sengaja tidak ada; bila dibutuhkan harus berversi dan memberi notifikasi (BRD 3.1) |
+| `cv.spec.ts` dan lima test CV Go di laptop pemilik | Butuh Poppler + Tesseract |
+
+---
+
+## Pengerjaan 5: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

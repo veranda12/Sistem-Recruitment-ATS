@@ -180,6 +180,8 @@ func Seed(ctx context.Context, tx pgx.Tx, slug, pwHash string, keys identity.Key
 		"staf-perencanaan-produksi":    {"STAFF", "track-staff"},
 		"management-trainee-teknologi": {"MT_S1_D4", "track-mt-s1-d4"},
 	}
+	// Syarat pendidikan (Paket 2): hanya lowongan MT, yang wajib minimal S1/D4. Lowongan lain tanpa syarat agar alur lama tetap.
+	minEducationOf := map[string]*string{"management-trainee-teknologi": ptr("S1_D4")}
 	jobIDs := map[string]uuid.UUID{}
 	for i, j := range jobs {
 		var closes *time.Time
@@ -189,7 +191,7 @@ func Seed(ctx context.Context, tx pgx.Tx, slug, pwHash string, keys identity.Key
 		}
 		created, err := q.CreateJob(ctx, sqlc.CreateJobParams{OrgID: orgID, UnitID: units[j.unit], LocationID: locs[j.loc], WorkflowID: trackWF[trackOf[j.slug][1]],
 			Slug: j.slug, Title: j.title, EmploymentType: j.etype, Description: j.desc, Requirements: j.req, ClosesAt: closes,
-			CreatedBy: users["hr.ops@arunika.example"], Track: trackOf[j.slug][0], Quota: 1})
+			CreatedBy: users["hr.ops@arunika.example"], Track: trackOf[j.slug][0], Quota: 1, MinEducation: minEducationOf[j.slug]})
 		if err != nil {
 			return err
 		}

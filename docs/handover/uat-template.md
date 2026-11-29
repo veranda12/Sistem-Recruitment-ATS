@@ -21,5 +21,7 @@ Isi oleh penguji pelanggan di lingkungan staging. Hasil: Lulus / Gagal / Tidak d
 | 15 | Super Admin | MFA | Aktifkan verifikasi dua langkah | Login meminta kode; kode pemulihan bekerja sekali | | |
 | 16 | HR Admin | Laporan | Laporan + ekspor funnel | Angka sama dengan dashboard; tautan unduh kedaluwarsa | | |
 | 17 | Semua | Aksesibilitas | Navigasi keyboard, zoom 200%, ponsel 360 px | Semua tindakan terjangkau, tanpa scroll horizontal | | |
+| 18 | Kandidat | Syarat pendidikan MT | Profil D3, buka lowongan Management Trainee (minimal S1/D4), lamar | Syarat tampil di lowongan; lamaran ditolak dengan alasan jenjang; ubah profil ke S1 lalu lamar berhasil | | |
+| 19 | HR Admin | Cooldown histori (BRD UAT-03) | Kandidat ditolak di track Operator lalu melamar Operator lagi; ubah cooldown di Pengaturan | Detail lamaran menampilkan Kuning beserta alasan; perubahan cooldown mengubah kategori dan tercatat di riwayat pengaturan; lamaran tidak berubah status | | |
 
 Penandatanganan: nama, peran, tanggal, keputusan (diterima / diterima dengan catatan / ditolak).
