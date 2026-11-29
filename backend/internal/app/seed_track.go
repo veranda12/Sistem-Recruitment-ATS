@@ -3,9 +3,10 @@ package app
 import "ats/internal/workflow"
 
 // trackTemplate: workflow default per track (BRD Lampiran B). Hanya memakai tipe tahap yang sudah ada.
+// track mengikat workflow ke track lowongan (migrasi 0017); workflow standar tidak memiliki track.
 type trackTemplate struct {
-	key, name string
-	def       workflow.Definition
+	key, name, track string
+	def              workflow.Definition
 }
 
 // trackTemplates: alur Operator/Umum, Staff/Professional, dan MT S1/D4 tanpa tahap persetujuan Hiring Manager.
@@ -13,7 +14,7 @@ type trackTemplate struct {
 // MCU memakai tipe screening dan Offering memakai tipe decision. Engine tidak memberi perilaku khusus pada keduanya.
 func trackTemplates() []trackTemplate {
 	return []trackTemplate{
-		{key: "track-operator", name: "Track Operator", def: workflow.Definition{
+		{key: "track-operator", name: "Track Operator", track: "OPERATOR", def: workflow.Definition{
 			Start: "administrasi",
 			Stages: []workflow.Stage{
 				trackStage("administrasi", "Administrasi & Histori", "screening"),
@@ -33,7 +34,7 @@ func trackTemplates() []trackTemplate {
 				trackManual("offering_pkwt", "diterima", "Kandidat menerima offering"),
 			),
 		}},
-		{key: "track-staff", name: "Track Staff", def: workflow.Definition{
+		{key: "track-staff", name: "Track Staff", track: "STAFF", def: workflow.Definition{
 			Start: "screening",
 			Stages: []workflow.Stage{
 				trackStage("screening", "Screening Kompetensi", "screening"),
@@ -53,7 +54,7 @@ func trackTemplates() []trackTemplate {
 				trackManual("offering", "diterima", "Kandidat menerima offering"),
 			),
 		}},
-		{key: "track-mt-s1-d4", name: "Track MT S1/D4", def: workflow.Definition{
+		{key: "track-mt-s1-d4", name: "Track MT S1/D4", track: "MT_S1_D4", def: workflow.Definition{
 			Start: "administrasi",
 			Stages: []workflow.Stage{
 				trackStage("administrasi", "Administrasi", "screening"),

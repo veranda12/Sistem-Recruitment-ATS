@@ -27,7 +27,7 @@ Semua layar berbahasa Indonesia, mendukung keyboard penuh dan layar ponsel. Wakt
 ## HR Admin
 
 Semua kemampuan recruiter dalam unitnya, ditambah:
-- *Lowongan*: buat draft (boleh dari permintaan tenaga kerja yang disetujui), terbitkan, tutup.
+- *Lowongan*: buat draft, terbitkan, tutup. Lowongan hanya dapat diterbitkan bila dibuat dari permintaan tenaga kerja yang sudah disetujui. Workflow mengikuti track: lowongan Management Trainee wajib memakai workflow track MT.
 - *Permintaan tenaga kerja*: setujui/tolak (tidak untuk permintaan sendiri).
 - *Ujian*: undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow).
 - *Workflow*: ubah draft, validasi, simulasi, terbitkan, aktifkan kembali versi lama (untuk lamaran baru).

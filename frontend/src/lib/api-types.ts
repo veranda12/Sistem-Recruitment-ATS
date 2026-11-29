@@ -880,6 +880,7 @@ export interface paths {
             };
         };
         put?: never;
+        /** @description Workflow harus sesuai track lowongan. Workflow ber-track hanya untuk track yang sama; lowongan MT_S1_D4 wajib memakai workflow track MT; workflow umum (tanpa track) boleh untuk OPERATOR dan STAFF. Pelanggaran memberi 422 dengan fieldErrors.workflowKey, diperiksa setelah track diwarisi dari permintaan tenaga kerja. */
         post: {
             parameters: {
                 query?: never;
@@ -921,6 +922,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Lowongan hanya terbit bila terhubung ke permintaan tenaga kerja yang disetujui di unit yang sama dan workflow-nya sesuai track. Kode 409 requisition_required (tanpa permintaan atau permintaan belum disetujui), workflow_track_mismatch (data lama dengan workflow track lain), invalid_status, atau stale_version. */
         post: {
             parameters: {
                 query?: never;
@@ -941,6 +943,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Error"];
                 409: components["responses"]["Error"];
             };
         };

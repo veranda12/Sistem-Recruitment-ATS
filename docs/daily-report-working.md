@@ -7,7 +7,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | No | Pengerjaan | Status | Tanggal | Dikerjakan oleh |
 |---|---|---|---|---|
 | 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Di-commit di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
-| 2 | (belum diisi) | | | |
+| 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 3 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -227,6 +228,72 @@ Keputusan temuan 3: opsi C (dipilih pemilik). Implementasi:
 
 ---
 
-## Pengerjaan 2: (belum diisi)
+## Pengerjaan 2: Paket 1 lanjutan, workflow sesuai track dan terbit wajib PTK (2026-11-30, Claude)
+
+### Status
+
+Selesai dan diuji di branch `feat/paket-1-track-ptk` (commit di atas 5dae843). Belum di-merge ke `main`.
+
+### Latar belakang
+
+Kajian ulang Paket 1 terhadap BRD (Bab 3.1, 3.3, 8.3, UAT-24) menemukan tiga hal yang ditutup di pengerjaan ini:
+
+| Kode | Temuan | Bukti sebelum perbaikan |
+|---|---|---|
+| A1 | `check-all.ps1` belum pernah dijalankan untuk Paket 1 | Bagian "Belum selesai" Pengerjaan 1 |
+| B1 | Workflow lowongan tidak terhubung ke track: lowongan MT bisa memakai workflow Operator atau standar | `CreateJob` memilih workflow lewat `workflowKey` bebas |
+| B2 | Lowongan bisa diterbitkan tanpa permintaan tenaga kerja (PTK), sehingga batas kuota dan laporan MPP bolong | `requisitionId` opsional; `SetJobStatus` tidak memeriksa PTK. Endpoint publish juga belum punya test sama sekali |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0017_workflow_track.up.sql` | Baru | Kolom `workflows.track` (NULL = workflow umum), backfill tiga template track dari kuncinya |
+| `backend/db/queries/workflow.sql` | Diubah | `CreateWorkflow` menerima `track` |
+| `backend/db/sqlc/models.go`, `workflow.sql.go` | Generate | `sqlc generate` (sqlc 1.29.0); hanya kolom `track` bertambah |
+| `backend/internal/recruitment/jobs.go` | Diubah | `workflowTidakCocok` (dipakai buat dan terbit) dan `syaratTerbit` (PTK disetujui di unit sama + workflow sesuai track) |
+| `backend/internal/app/seed.go`, `seed_track.go` | Diubah | Template track diberi `track`; workflow standar tetap umum |
+| `backend/internal/app/track_publish_test.go` | Baru | `TestJobWorkflowMatchesTrack`, `TestPublishRequiresApprovedRequisition` |
+| `tests/e2e/track.spec.ts` | Diubah (tambah test) | E2E terbit lewat UI: tanpa PTK ditolak dengan pesan, dari PTK tampil di portal. Test lama tidak diubah |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Deskripsi aturan dan kode galat di `POST /staff/jobs` dan `/publish`; 403 pada publish didokumentasikan |
+| `docs/product/modules.md`, `docs/handover/user-guide.md`, `docs/handover/uat-template.md`, `docs/STATUS.md` | Diubah | Aturan baru, UAT-1 mencakup terbit tanpa PTK, hasil uji 2026-11-30 |
+
+### Aturan dan keputusan
+
+1. Workflow ber-track hanya untuk lowongan track yang sama. Lowongan `MT_S1_D4` wajib memakai workflow ber-track MT. Workflow umum (`standar`, track NULL) tetap boleh untuk OPERATOR dan STAFF, karena lima lowongan seed lama dan test lama bergantung padanya.
+2. Pemeriksaan di `CreateJob` berjalan di dalam transaksi **setelah** track diwarisi dari PTK: lowongan dari PTK MT dengan workflow standar ditolak 422 `workflowKey`.
+3. Terbit ditolak 409 (bukan 422) karena dialog terbit di UI hanya menampilkan `message`, dan galat terbit yang sudah ada (`invalid_status`) juga 409. Kode: `requisition_required` (tanpa PTK, atau PTK belum disetujui/unit lain) dan `workflow_track_mismatch` (data lama yang dibuat sebelum aturan B1).
+4. PTK yang sudah disetujui saat ini tidak bisa dibatalkan (`cancel` hanya dari draft/submitted). Status PTK tetap dicek ulang saat terbit agar aturan tidak bolong bila pencabutan PTK kelak ditambahkan.
+5. Urutan kunci saat terbit: lowongan lalu requisition, sama dengan ubah kuota.
+6. Draft tanpa PTK tetap boleh dibuat; lowongan seed yang sudah terbit tanpa PTK tetap bisa ditutup. Aturan hanya berlaku saat terbit.
+7. Tidak ada perubahan UI: dialog terbit sudah menampilkan pesan server, form lowongan sudah menampilkan galat field `workflowKey`.
+
+### Hasil verifikasi
+
+Dijalankan di laptop pemilik (PostgreSQL 17.5 lokal, database `ats_test`).
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `check-all.ps1 -SkipE2E` (gofmt, go vet, `sqlc diff`, go test DB riil, build backend, gen:api, typecheck, lint, Vitest, build frontend) | 10/10 lulus |
+| `go test ./... -count=1 -p 1` | exit 0, `internal/app` 58,5 s. Lima test CV dilewati (Poppler/Tesseract tidak terpasang), tidak terkait perubahan ini |
+| Dua test integrasi baru | lulus |
+| Playwright `track.spec.ts` | 6 lulus |
+| Playwright penuh (tanpa `cv.spec.ts`, konfigurasi sementara di luar repo karena `cvworker` butuh alat CV) | 35 lulus (desktop 32, mobile 3) |
+
+### Belum dikerjakan (keputusan sadar, dari kajian yang sama)
+
+| Kode | Hal | Usulan |
+|---|---|---|
+| B3 | Track masih CHECK tetap tiga nilai di database (BRD 8.3, M-4, K-01 meminta track dapat ditambah admin) | Pindah ke tabel master data saat paket konfigurasi dikerjakan |
+| B4 | Tahap MCU dan Offering di template hanya placeholder | Paket MCU/Offering |
+| B5 | Kuota melebihi headcount ditolak keras; BRD membolehkan dengan approval tambahan | Catat sebagai pengecualian di matriks kepatuhan |
+| B6 | Perubahan kuota tidak mengirim notifikasi | Dampak ke kandidat kecil; tunda |
+| B7 | Field PTK BRD 3.1: nomor PTK, PKWT/PKWTT, JD berversi, approval bertingkat | Paket PTK lanjutan |
+| B8 | `PATCH` 404/`expectedVersion` vs publish/close 403/`version` | Rapikan dalam satu perubahan terpisah |
+| - | `cv.spec.ts` dan lima test CV Go belum dijalankan di laptop pemilik | Pasang Poppler + Tesseract (`ops\windows\detect-tools.ps1 -Install`) lalu ulangi |
+
+---
+
+## Pengerjaan 3: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

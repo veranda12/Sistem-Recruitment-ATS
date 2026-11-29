@@ -1,5 +1,5 @@
 -- name: CreateWorkflow :one
-INSERT INTO workflows (org_id, key, name, draft_definition, updated_by) VALUES ($1, $2, $3, $4, $5) RETURNING *;
+INSERT INTO workflows (org_id, key, name, draft_definition, updated_by, track) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *;
 
 -- name: GetWorkflow :one
 SELECT * FROM workflows WHERE id = $1;

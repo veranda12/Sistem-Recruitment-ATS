@@ -1,6 +1,6 @@
 # Status Implementasi
 
-Terakhir diperbarui: 2026-11-28. Dokumen ini mencatat hasil **aktual** yang dijalankan, bukan rencana.
+Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dijalankan, bukan rencana.
 
 ## Lingkungan yang ditemukan (inventaris fase 1)
 
@@ -40,7 +40,7 @@ Terakhir diperbarui: 2026-11-28. Dokumen ini mencatat hasil **aktual** yang dija
 
 ## Migrasi terakhir
 
-`0016_track_ptk` (versi skema 16). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backendin\migrate.exe up` lalu restart.
+`0017_workflow_track` (versi skema 17). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 
@@ -117,6 +117,12 @@ DATABASE_URL_TEST="postgres://pos:pos@localhost:5432/ats_test?sslmode=disable" g
 | `npm run gen:api`, `typecheck`, `lint`, Vitest (36), `build` | lulus | 2026-11-28 |
 | Playwright `track.spec.ts` (5 test, termasuk reset form dan ganti unit) | **5 lulus** | 2026-11-28 |
 | Playwright penuh `npx playwright test` dengan `E2E_DATABASE_URL` ke `ats_test` | **35 lulus** (desktop 32, mobile 3) | 2026-11-28 |
+| **2026-11-30** (Paket 1 lanjutan, laptop pemilik) | | |
+| `check-all.ps1 -SkipE2E` dengan `-TestDatabaseUrl` ke `ats_test`: gofmt, go vet, `sqlc diff` (sqlc 1.29.0), go test DB riil, build backend, gen:api, typecheck, lint, Vitest, build frontend | **10/10 lulus** | 2026-11-30 |
+| `go test ./... -count=1 -p 1` | exit 0, `internal/app` 58,5 s. Dilewati karena Poppler/Tesseract tidak terpasang: `TestCVParseReviewApplyFlow`, `TestCVParseProfileChangedAndPartial`, `TestCVParseFormatsAndFailures`, `TestCVParseFencingAndDeletion`, `TestFixtureQuality` | 2026-11-30 |
+| `TestJobWorkflowMatchesTrack` (workflow ber-track hanya untuk track sama, MT wajib workflow MT termasuk track warisan requisition, workflow umum untuk OPERATOR/STAFF, tidak tersimpan dan tidak diaudit saat ditolak), `TestPublishRequiresApprovedRequisition` (tanpa PTK 409 `requisition_required` tanpa perubahan data/audit, versi basi 409, dari PTK terbit + portal + audit, data lama workflow track lain 409 `workflow_track_mismatch`, lowongan seed tanpa PTK tetap bisa ditutup, recruiter 403) | **2 lulus** | 2026-11-30 |
+| Playwright `track.spec.ts` (6 test, termasuk terbit lewat UI dengan dan tanpa PTK) | **6 lulus** | 2026-11-30 |
+| Playwright penuh dengan `E2E_DATABASE_URL` ke `ats_test`, konfigurasi sementara di luar repo tanpa `cvworker` dan `cv.spec.ts` (alat CV tidak terpasang) | **35 lulus** (desktop 32, mobile 3); `cv.spec.ts` belum dijalankan di laptop ini | 2026-11-30 |
 
 ## Blocker / keterbatasan saat ini
 

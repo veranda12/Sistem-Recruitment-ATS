@@ -135,3 +135,39 @@ test("ganti unit membuang permintaan tenaga kerja yang tidak lagi cocok", async 
   await expect(form.getByLabel("Track")).toBeEnabled();
   await expect(form.getByLabel("Track")).toHaveValue("");
 });
+
+test("terbitkan lowongan: tanpa permintaan tenaga kerja ditolak dengan pesan, dari permintaan yang disetujui tampil di portal", async ({ page }) => {
+  const kode = Date.now();
+  const hm = await Api.login("hm.ops@arunika.example");
+  const dibuat = await hm.call("POST", "/requisitions", {
+    unitCode: "OPS", locationCode: "KRW", title: `Permintaan terbit ${kode}`, headcount: 2, employmentType: "contract", track: "STAFF", reasonCategory: "penambahan",
+  });
+  expect(dibuat.status).toBe(201);
+  const reqId = dibuat.body.id as string;
+  expect((await hm.call("POST", `/requisitions/${reqId}/submit`, { version: dibuat.body.version })).status).toBe(200);
+  const hr = await Api.login("hr.ops@arunika.example");
+  expect((await hr.call("POST", `/requisitions/${reqId}/approve`, { version: dibuat.body.version + 1, note: "E2E terbit" })).status).toBe(200);
+  const lowongan = (judul: string, slug: string, extra: Record<string, unknown>) =>
+    hr.call("POST", "/staff/jobs", {
+      unitCode: "OPS", locationCode: "KRW", workflowKey: "track-staff", title: judul, slug, employmentType: "contract",
+      description: "Uji terbit lowongan.", requirements: "Uji terbit lowongan.", quota: 1, ...extra,
+    });
+  const tanpa = `Lowongan tanpa permintaan ${kode}`;
+  const dari = `Lowongan dari permintaan ${kode}`;
+  expect((await lowongan(tanpa, `terbit-tanpa-${kode}`, { track: "STAFF" })).status).toBe(201);
+  expect((await lowongan(dari, `terbit-dari-${kode}`, { requisitionId: reqId })).status).toBe(201);
+
+  await login(page, "hr.ops@arunika.example");
+  await page.goto("/staf/lowongan");
+  await page.locator("li", { hasText: tanpa }).getByRole("button", { name: "Terbitkan" }).click();
+  const konfirmasi = page.getByRole("dialog");
+  await konfirmasi.getByRole("button", { name: "Terbitkan" }).click();
+  await expect(konfirmasi.getByText("Lowongan harus terhubung ke permintaan tenaga kerja yang disetujui sebelum diterbitkan.")).toBeVisible();
+  await konfirmasi.getByRole("button", { name: "Batal" }).click();
+
+  await page.locator("li", { hasText: dari }).getByRole("button", { name: "Terbitkan" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Terbitkan" }).click();
+  await expect(page.getByText("Lowongan diterbitkan.")).toBeVisible();
+  await page.goto(`/lowongan/terbit-dari-${kode}`);
+  await expect(page.getByRole("heading", { name: dari })).toBeVisible();
+});

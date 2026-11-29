@@ -293,6 +293,10 @@ paths:
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/JobInput" } } }
+      description: >-
+        Workflow harus sesuai track lowongan. Workflow ber-track hanya untuk track yang sama; lowongan MT_S1_D4 wajib
+        memakai workflow track MT; workflow umum (tanpa track) boleh untuk OPERATOR dan STAFF. Pelanggaran memberi 422
+        dengan fieldErrors.workflowKey, diperiksa setelah track diwarisi dari permintaan tenaga kerja.
       responses:
         "201": { description: Dibuat sebagai draft }
         "403": { $ref: "#/components/responses/Error" }
@@ -300,10 +304,15 @@ paths:
   /staff/jobs/{id}/publish:
     post:
       tags: [staf]
+      description: >-
+        Lowongan hanya terbit bila terhubung ke permintaan tenaga kerja yang disetujui di unit yang sama dan workflow-nya
+        sesuai track. Kode 409 requisition_required (tanpa permintaan atau permintaan belum disetujui),
+        workflow_track_mismatch (data lama dengan workflow track lain), invalid_status, atau stale_version.
       parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody: { $ref: "#/components/requestBodies/VersionReason" }
       responses:
         "200": { description: Terbit; cache publik diinvalidasi }
+        "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
   /staff/jobs/{id}/close:
     post:

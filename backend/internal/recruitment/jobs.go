@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -374,6 +375,9 @@ func (h *Handler) CreateJob(c *gin.Context) {
 				return err
 			}
 		}
+		if msg := workflowTidakCocok(wf, track); msg != "" {
+			return platform.ErrValidation(map[string]string{"workflowKey": msg})
+		}
 		job, err = q.CreateJob(ctx, sqlc.CreateJobParams{OrgID: h.OrgID, RequisitionID: req.RequisitionID, UnitID: unit.ID, LocationID: loc.ID, WorkflowID: wf.ID,
 			Slug: req.Slug, Title: strings.TrimSpace(req.Title), EmploymentType: req.EmploymentType, Description: req.Description,
 			Requirements: req.Requirements, ClosesAt: req.ClosesAt, CreatedBy: p.UserID, Track: track, Quota: req.Quota})
@@ -402,6 +406,43 @@ func kunciRequisition(ctx context.Context, q *sqlc.Queries, orgID, unitID, reqID
 		return r, platform.ErrValidation(map[string]string{"requisitionId": "Permintaan tenaga kerja harus sudah disetujui dan berada di unit yang sama."})
 	}
 	return r, err
+}
+
+// workflowTidakCocok mengembalikan alasan bila workflow tidak boleh dipakai lowongan ber-track itu, atau "" bila boleh.
+// Workflow ber-track hanya untuk track yang sama; lowongan MT_S1_D4 wajib memakai workflow track MT (BRD 3.3, 8.3).
+// Workflow umum (track NULL) boleh untuk OPERATOR dan STAFF.
+func workflowTidakCocok(wf sqlc.Workflow, track string) string {
+	if wf.Track != nil && *wf.Track != track {
+		return fmt.Sprintf("Workflow %q khusus track %s, sedangkan track lowongan %s.", wf.Key, *wf.Track, track)
+	}
+	if wf.Track == nil && track == "MT_S1_D4" {
+		return "Lowongan MT_S1_D4 wajib memakai workflow track MT (tes PC dan tiga tahap interview)."
+	}
+	return ""
+}
+
+// syaratTerbit: lowongan hanya terbit bila terhubung ke permintaan tenaga kerja yang disetujui di unit yang sama
+// (BRD 3.1) dan workflow-nya sesuai track. Lowongan lama yang dibuat sebelum aturan ini juga diperiksa.
+// Urutan kunci sama dengan ubah kuota: lowongan lalu requisition.
+func syaratTerbit(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, j sqlc.JobOpening) error {
+	if j.RequisitionID == nil {
+		return platform.ErrConflict("requisition_required", "Lowongan harus terhubung ke permintaan tenaga kerja yang disetujui sebelum diterbitkan.")
+	}
+	if _, err := kunciRequisition(ctx, q, orgID, j.UnitID, *j.RequisitionID); err != nil {
+		var ae *platform.APIError
+		if errors.As(err, &ae) {
+			return platform.ErrConflict("requisition_required", "Permintaan tenaga kerja lowongan ini belum disetujui atau berada di unit lain.")
+		}
+		return err
+	}
+	wf, err := q.GetWorkflow(ctx, j.WorkflowID)
+	if err != nil {
+		return err
+	}
+	if msg := workflowTidakCocok(wf, j.Track); msg != "" {
+		return platform.ErrConflict("workflow_track_mismatch", msg)
+	}
+	return nil
 }
 
 // cekKuotaRequisition memastikan total kuota lowongan draft dan published dalam requisition, ditambah kuota baru,
@@ -525,6 +566,11 @@ func (h *Handler) SetJobStatus(status string) gin.HandlerFunc {
 			}
 			if (status == "published" && j.Status == "closed") || j.Status == status {
 				return platform.ErrConflict("invalid_status", "Status lowongan tidak dapat diubah ke status tersebut.")
+			}
+			if status == "published" {
+				if err := syaratTerbit(ctx, q, h.OrgID, j); err != nil {
+					return err
+				}
 			}
 			out, err = q.SetJobStatus(ctx, sqlc.SetJobStatusParams{ID: id, Status: status, ExpectedVersion: req.Version})
 			if platform.IsNoRows(err) {

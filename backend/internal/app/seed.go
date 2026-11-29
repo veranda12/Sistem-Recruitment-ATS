@@ -131,7 +131,7 @@ func Seed(ctx context.Context, tx pgx.Tx, slug, pwHash string, keys identity.Key
 	trackWF := map[string]uuid.UUID{"standar": wf.ID}
 	for _, t := range trackTemplates() {
 		b, _ := json.Marshal(t.def)
-		tw, err := q.CreateWorkflow(ctx, sqlc.CreateWorkflowParams{OrgID: orgID, Key: t.key, Name: t.name, DraftDefinition: b, UpdatedBy: ptr(users["admin@arunika.example"])})
+		tw, err := q.CreateWorkflow(ctx, sqlc.CreateWorkflowParams{OrgID: orgID, Key: t.key, Name: t.name, DraftDefinition: b, UpdatedBy: ptr(users["admin@arunika.example"]), Track: ptr(t.track)})
 		if err != nil {
 			return err
 		}

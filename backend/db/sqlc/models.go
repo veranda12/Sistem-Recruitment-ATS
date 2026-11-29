@@ -813,6 +813,7 @@ type Workflow struct {
 	CreatedAt       time.Time       `json:"createdAt"`
 	UpdatedAt       time.Time       `json:"updatedAt"`
 	UpdatedBy       *uuid.UUID      `json:"updatedBy"`
+	Track           *string         `json:"track"`
 }
 
 type WorkflowActivation struct {
