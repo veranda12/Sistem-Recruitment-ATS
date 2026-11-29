@@ -138,7 +138,7 @@ Periksa versi paket distribusi dan ulangi `cveval` di host produksi; angka di do
 
 ## Retensi dan proteksi data
 
-- Berkas asli tetap di storage privat sebagai dokumen kandidat (immutable per unggahan; unggah ulang = versi/dokumen baru) sampai kebijakan retensi organisasi menghapusnya. Eksekusi retensi otomatis belum ada di ATS (lihat `docs/handover/known-issues.md`).
+- Berkas asli tetap di storage privat sebagai dokumen kandidat (immutable per unggahan; unggah ulang = versi/dokumen baru) sampai kebijakan retensi organisasi menghapusnya. Retensi otomatis tersedia tetapi mati secara bawaan (`retention.auto_enabled`). Saat kandidat dianonimkan, baik atas permintaan maupun oleh retensi otomatis, dokumen beserta hasil dan berkas pembacaan CV-nya dihapus (lihat `docs/product/privacy.md`).
 - IR (`cv_parse_artifacts`), bukti (`cv_evidence_refs`), saran, dan preview halaman (`objects/cvparse/<run>/f<fence>/`) hanya dapat dibaca pemilik, atau staf dengan `applications.read` pada salah satu lamaran kandidat (dicatat di audit `cv_parse.view`). Dihapus saat dokumen dihapus.
 - Log, metrik (`ats_cv_parse_*`), dan trace (`CVPARSE_TRACE=1`) hanya memuat format, tahap, durasi, dan kode alasan; tidak ada teks CV, nama, email, telepon, crop, atau path pribadi. Audit apply hanya berisi nama field dan jumlah entri.
 - Default tidak mengirim CV ke layanan eksternal; tidak ada model generatif.

@@ -8,7 +8,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 |---|---|---|---|---|
 | 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Di-commit di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
 | 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 3 | (belum diisi) | | | |
+| 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Di-commit di branch `feat/paket-2-pendidikan-histori` (turunan `feat/paket-1-track-ptk` setelah Paket 1 lanjutan), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 4 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -294,6 +295,48 @@ Dijalankan di laptop pemilik (PostgreSQL 17.5 lokal, database `ats_test`).
 
 ---
 
-## Pengerjaan 3: (belum diisi)
+## Pengerjaan 3: Perbaikan dokumen yang tertinggal dari kode (2026-11-30, Claude)
+
+### Status
+
+Selesai. Hanya dokumen dan komentar `.env.example`; tidak ada perubahan kode, migrasi, kontrak, atau test. Di-commit di
+branch `feat/paket-2-pendidikan-histori`, dibuat dari `feat/paket-1-track-ptk` (5dae843) lalu di-rebase ke atas Paket 1 lanjutan (fef8904), belum di-merge.
+
+### Yang diperbaiki
+
+| File | Sebelum | Sesudah |
+|---|---|---|
+| `docs/security/threat-model.md` | MFA "belum ada/belum diimplementasikan"; race detector "tidak dapat dijalankan"; template email "belum ada editor"; Redis "tidak tersedia di dev" | MFA TOTP + kode pemulihan (sejak 8f416cd) dengan test-nya; `go test -race` lulus 2026-11-23 (WinLibs); editor template berversi (`TestMessageTemplateEditor`); Redis ada di dev, dua instance API yang belum diuji; ClamAV dev teruji; log perilaku ujian |
+| `docs/security/asvs-mapping.md` | Risiko sisa V2 "MFA belum ada" | MFA tercantum sebagai kontrol; risiko sisa: SSO belum ada |
+| `docs/architecture/erd.md` | "versi 6"; penghapusan data pribadi "menunggu keputusan" | Versi 17; tabel baru dari migrasi 0007 sampai 0017 dirangkum; trigger `forbid_mutation_unless_erasure` (0014) dijelaskan |
+| `docs/MENJALANKAN-APLIKASI.md` | Contoh `versi skema: 9`; path `D:\Portfolio<BEL>ts` | `versi skema: 17`; `D:\Portfolio\ats\…`; catatan versi Go |
+| `docs/STATUS.md` | Path `backend<BS>in\migrate.exe`; Git "tanpa remote"; Go 1.24.5 saja | `backend\bin\migrate.exe`; remote GitHub; `go.mod` meminta 1.26 sejak d64360d |
+| `docs/operations/windows-dev.md` | `tools` + baris baru + `edis` (tabel patah); `db<BEL>ts-uji.hdb` | `tools\redis`; `db\ats-uji.hdb`; catatan versi Go |
+| `docs/handover/handover.md` | "belum di-push ke remote mana pun" | Remote `origin` GitHub |
+| `docs/handover/known-issues.md` | Asynq "diganti worker outbox" | Outbox tanpa Asynq; Asynq hanya sinyal antrean CV (ADR-0008) |
+| `docs/cv-parsing.md` | "Eksekusi retensi otomatis belum ada" | Tersedia, mati secara bawaan; anonimisasi menghapus dokumen dan hasil CV |
+| `README.md` | Go 1.24; daftar `cmd/` tanpa `cvworker` | Go 1.24+ dengan catatan toolchain 1.26 (sesuai `preflight.ps1`); `cvworker` dan alat CV |
+| `.env.example` | Rujukan `ops/windows/new-keys.ps1` (tidak ada) | `ops/windows/new-env.ps1`, atau `head -c 32 /dev/urandom \| base64` di Linux |
+
+`<BEL>` dan `<BS>` adalah karakter kontrol 0x07 dan 0x08 di berkas: backslash + huruf (`\a`, `\b`, `\r`) termakan
+saat berkas ditulis. Pemindaian seluruh `*.md`, `*.ps1`, `*.sh`, `*.yaml`, `*.yml`, `*.conf`, `*.service`, dan
+`.env.example` yang ter-track kini tidak menemukan karakter kontrol lain.
+
+### Verifikasi
+
+- Tidak ada karakter kontrol (selain tab/LF) di berkas teks ter-track; akhiran baris tetap LF.
+- Nama test, kolom, migrasi, dan commit yang dirujuk dicek ke kode: `TestMFAEnrollmentLoginRecoveryAndReset`,
+  `TestMFAEnforcedForPrivilegedRoles`, `TestMessageTemplateEditor`, migrasi 0007 sampai 0017, `preflight.ps1` (minimum Go 1.24).
+- `go build ./...` dan `go vet ./...` di `backend` exit 0 (sebelum perubahan dokumen; kode tidak berubah).
+
+### Belum dikerjakan
+
+- Diagram mermaid di `erd.md` belum digambar ulang untuk tabel 0007 sampai 0017 (baru dirangkum dalam tabel).
+- Endpoint admin lama (pengguna, penugasan, pengaturan, audit, daftar peran) masih belum ada di `contracts/openapi.yaml`.
+- `docs/proposal/Prompt-Paket-Ringan-BRD.md`, sumber Paket 1, dirujuk di atas tetapi tidak ada di repo.
+
+---
+
+## Pengerjaan 4: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

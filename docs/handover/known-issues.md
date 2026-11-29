@@ -7,7 +7,7 @@ Daftar jujur hal yang belum dikerjakan, belum diuji, atau dibatasi lingkungan. S
 | Area | Keterangan | Dampak |
 |---|---|---|
 | Tracing OpenTelemetry | Log JSON + metrik Prometheus ada; tracing belum | Korelasi lintas proses via request ID saja |
-| Asynq | Diganti worker outbox PostgreSQL (ADR-0003) | Latensi dispatch ~1 detik |
+| Asynq untuk outbox | Outbox dikonsumsi worker langsung dari PostgreSQL (ADR-0003). Asynq hanya dipakai sebagai sinyal antrean pembacaan CV (ADR-0008), dengan PostgreSQL tetap sumber kebenaran | Latensi dispatch outbox ~1 detik |
 | Tanda tangan artefak rilis | Checksum SHA-256 saja | - |
 | Login SSO (OIDC/SAML) | Tidak dikerjakan pada putaran ini | Staf masuk dengan email + sandi + MFA |
 | Pengiriman WhatsApp sungguhan | Kanal, preferensi kandidat (opt-in), template, dan log siap; pengirim hanya mode `file` (dev). `WHATSAPP_MODE=meta` ditolak konfigurasi | Butuh akun WhatsApp Business API + template yang disetujui Meta |

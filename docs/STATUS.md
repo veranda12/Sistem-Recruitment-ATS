@@ -7,7 +7,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | Komponen | Versi / kondisi |
 |---|---|
 | OS | Windows 11 Home 10.0.26200 |
-| Go | 1.24.5 windows/amd64 |
+| Go | 2026-11-19: 1.24.5 windows/amd64. Sejak d64360d (2026-11-21) `backend/go.mod` meminta `go 1.26.0`; Go yang lebih lama mengunduh toolchain 1.26 otomatis (`GOTOOLCHAIN=auto`) |
 | Node / npm | 24.22.1 / 11.19.1 |
 | PostgreSQL | 17.5 (instance lokal port 5432, role `pos`) ; database proyek: `ats_dev`, `ats_test` |
 | sqlc | 1.29.0 (binary rilis Windows) |
@@ -18,7 +18,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | LibreOffice | 26.2.5.2 (winget; 26.8.3.1 gagal diunduh 404) |
 | ClamAV | 2026-11-23: 1.5.5 (zip resmi Cisco-Talos, SHA-256 cocok dengan digest rilis) di `D:\Tools\ClamAV`; signature `daily` + `bytecode`, `main.cvd` belum (rate limit CDN) |
 | GCC | 2026-11-23: WinLibs 16.2.0 (MinGW-w64 UCRT) di `D:\Tools\WinLibs`, untuk `go test -race` |
-| Git | Repo belum ada; diinisialisasi lokal (`main`), tanpa remote |
+| Git | 2026-11-19: repo belum ada, diinisialisasi lokal (`main`). Kini memiliki remote `origin` di GitHub (`veranda12/Sistem-Recruitment-ATS`) |
 
 ## Fase
 
