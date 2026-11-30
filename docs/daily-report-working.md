@@ -14,7 +14,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Ujung branch `d9f61c4`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 7 | Paket 5 BRD: laporan MPP Fulfillment per PTK; rekap status paket dan sisa pekerjaan | Selesai dan diuji. Ujung branch `67e8fe7`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 8 | Penutupan paket BRD ringan: semua paket selesai, branch paket 2 sampai 5 dihapus | Selesai (dokumen dan branch). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 9 | (belum diisi) | | | |
+| 9 | Merge `release/all-paket-ready` ke `main` dan lapisan demo manufaktur otomotif | Merge fast-forward di lokal (`c7eddc8`), diuji; push `main` menunggu pemilik. Lapisan demo diuji di `ats_demo_dev`, belum di-commit | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 10 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -729,6 +730,37 @@ Branch yang tersisa: `main`, `feat/paket-1-track-ptk`, `release/all-paket-ready`
 
 ---
 
-## Pengerjaan 9: (belum diisi)
+## Pengerjaan 9: Merge ke `main` dan lapisan demo manufaktur otomotif (2026-11-30, Claude)
+
+### Status
+
+`release/all-paket-ready` di-merge ke `main` secara fast-forward (tanpa konflik, `main` adalah leluhurnya), ujung `c7eddc8`. Push `main` ke GitHub belum dilakukan (menunggu pemilik). Migrasi `ats_dev` dinaikkan ke versi 21. Lapisan demo otomotif selesai dan diuji, belum di-commit. Tidak ada migrasi atau endpoint baru; migrasi berikutnya tetap `0022`.
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `tests/demo/demo-otomotif.mjs` | Baru | Ganti identitas organisasi (bawaan PT Cakrawala Otomotif Indonesia, fiktif), tambah lokasi Pabrik Subang (`SBG`, lewat psql karena tidak ada API master lokasi), tiga PTK disetujui lalu lowongan terbit per track (Operator Produksi Perakitan 40, Staff Quality Control 3 min. D3, Management Trainee Manufaktur 5 min. S1/D4 IPK 3,00), lima kandidat demo melamar. Tidak berbuat apa-apa bila sudah pernah diterapkan |
+| `ops/windows/demo-otomotif.ps1` | Baru | Menjalankan skrip di atas ke `ats_demo_dev` saat stack demo berjalan; `-OrgName`, `-Brand` |
+| `docs/DEMO.md` | Diubah | Bagian "Nuansa manufaktur otomotif (opsional)" |
+
+`seed.go`, `demo-data.mjs`, dan `demo.ps1` tidak diubah: test, E2E, dan screenshot proposal tetap memakai data Arunika.
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `check-all.ps1 -SkipE2E` pada `main` hasil merge | 10/10 lulus (termasuk `sqlc diff`) |
+| Playwright tanpa `cv.spec.ts` | 43 lulus (42 + `slice.spec.ts` unggah CV dijalankan terpisah); `cv.spec.ts` tidak dijalankan (alat CV belum terpasang) |
+| `demo.ps1 start -Reset` lalu `demo-otomotif.ps1` | Sukses; `/api/v1/org` dan `/api/v1/jobs` menampilkan nama baru dan tiga lowongan Pabrik Subang; jalankan ulang tidak mengubah apa pun |
+
+### Belum dikerjakan
+
+- Push `main`, commit lapisan demo, dan nasib branch `release/all-paket-ready` (menurut Pengerjaan 8, paket berikutnya dibuat dari branch ini) menunggu keputusan pemilik.
+- Email akun staf tetap `@arunika.example`; unit tetap Operasional Pabrik dan Teknologi Informasi.
+
+---
+
+## Pengerjaan 10: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

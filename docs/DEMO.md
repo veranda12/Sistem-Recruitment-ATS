@@ -22,6 +22,28 @@ powershell -ExecutionPolicy Bypass -File ops\windows\demo.ps1 stop
 Buka http://localhost:4173. Stack demo memakai port 4173 (web), 8100 (API), 8101 (worker), dan 8102 (worker CV),
 sehingga bisa berjalan bersamaan dengan stack pengembangan (5173/8080).
 
+## Nuansa manufaktur otomotif (opsional)
+
+Untuk calon pelanggan manufaktur otomotif, jalankan lapisan tambahan setelah `start -Reset`, sementara stack demo berjalan:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ops\windows\demo-otomotif.ps1
+# Nama organisasi dan nama portal dapat diganti (tetap fiktif atau sesuai izin pelanggan)
+powershell -ExecutionPolicy Bypass -File ops\windows\demo-otomotif.ps1 -OrgName "PT Contoh Otomotif" -Brand "Contoh Karier"
+```
+
+Lapisan ini (`tests\demo\demo-otomotif.mjs`) hanya menyentuh `ats_demo_dev`:
+
+| Perubahan | Isi |
+|---|---|
+| Identitas organisasi | Nama, tagline, dan warna portal; bawaan PT Cakrawala Otomotif Indonesia (fiktif) |
+| Lokasi | Pabrik Subang (`SBG`) |
+| PTK dan lowongan per track | Operator Produksi Perakitan (40 orang, track Operator), Staff Quality Control (3, Staff, min. D3), Management Trainee Manufaktur (5, MT S1/D4, min. S1/D4 IPK 3,00); masing-masing lewat PTK yang disetujui HR lalu diterbitkan |
+| Lamaran | dimas.saputra dan hendra.wijaya (Operator), siti.nurhaliza (QC), dewi.kartika dan intan.permatasari (MT) |
+
+Data demo standar, akun, dan alur peragaan di bawah tetap sama; email akun staf tetap `@arunika.example`.
+Menjalankan skrip dua kali tidak mengubah apa pun; `start -Reset` mengembalikan data ke kondisi standar.
+
 ## Membuka dari internet dengan ngrok
 
 1. Pasang ngrok, login dengan authtoken Anda, lalu klaim satu domain statis gratis di dashboard ngrok.
