@@ -206,6 +206,7 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.GET("/exam-banks/:id/questions", auth.RequireAnyPerm(auth.PermExamsManage), ex.BankQuestions)
 	staff.POST("/exam-banks/:id/import/preview", auth.RequireAnyPerm(auth.PermExamsManage), ex.ImportPreview)
 	staff.POST("/exam-banks/:id/import", auth.RequireAnyPerm(auth.PermExamsManage), ex.Import)
+	staff.POST("/exam-banks/:id/kraepelin", auth.RequireAnyPerm(auth.PermExamsManage), ex.CreateKraepelin)
 	staff.POST("/questions/:id/versions", auth.RequireAnyPerm(auth.PermExamsManage), ex.NewQuestionVersion)
 	staff.POST("/exam-packages/:key/versions", auth.RequireAnyPerm(auth.PermExamsManage), ex.PublishPackageVersion)
 	staff.GET("/exam-schedules", auth.RequireAnyPerm(auth.PermExamsManage), ex.ListSchedules)
@@ -217,6 +218,7 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.POST("/exam-schedules/:id/release", auth.RequireAnyPerm(auth.PermResultsRelease), ex.Release)
 	staff.GET("/exam-attempts/:id/review", auth.RequireAnyPerm(auth.PermExamsGrade), ex.Review)
 	staff.GET("/exam-attempts/:id/activity", auth.RequireAnyPerm(auth.PermExamsManage), ex.AttemptActivity)
+	staff.GET("/exam-attempts/:id/kraepelin", ex.KraepelinResult)
 	staff.POST("/exam-attempts/:id/essay-grades", auth.RequireAnyPerm(auth.PermExamsGrade), ex.Grade)
 
 	// Pelaporan: deadline lebih panjang (background-read).

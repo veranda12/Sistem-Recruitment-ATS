@@ -3039,6 +3039,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exam-attempts/{id}/kraepelin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrik dan kurva kerja Kraepelin tanpa identitas kandidat (exams.manage atau exams.grade). Tidak ada lulus otomatis. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KraepelinResult"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-banks/{id}/kraepelin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soal Kraepelin baru di bank (exams.manage). Paket yang memuatnya hanya boleh berisi soal itu, dengan durasi minimal kolom x detik + 3 menit. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        stem: string;
+                        columns: number;
+                        rows: number;
+                        secondsPerColumn: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Versi soal dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exam-attempts/{id}/essay-grades": {
         parameters: {
             query?: never;
@@ -5142,6 +5232,59 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        KraepelinResult: {
+            /** Format: uuid */
+            attemptId: string;
+            /** @description Kode peserta tanpa identitas */
+            participantCode: string;
+            packageName: string;
+            /** @enum {string} */
+            status: "in_progress" | "submitted" | "expired";
+            /** @enum {string} */
+            resultStatus: "pending" | "graded" | "released";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finalizedAt?: string | null;
+            metrics: components["schemas"]["KraepelinMetrics"];
+        };
+        /** @description Kecepatan = rata-rata jawaban per kolom; Ketelitian = jumlah salah dan persentase benar; Keajegan = selisih kolom tertinggi dan terendah; Ketahanan = kemiringan garis tren (positif = meningkat). Tanpa norma; tafsiran oleh psikolog/HR.
+         *      */
+        KraepelinMetrics: {
+            algo: number;
+            columns: number;
+            rows: number;
+            secondsPerColumn: number;
+            perColumn: {
+                column: number;
+                answered: number;
+                correct: number;
+                wrong: number;
+                /**
+                 * Format: date-time
+                 * @description Waktu server jawaban kolom terakhir diterima
+                 */
+                savedAt?: string;
+            }[];
+            totalAnswered: number;
+            totalCorrect: number;
+            totalWrong: number;
+            /** @description Persen benar dari yang dijawab */
+            accuracy: number;
+            speed: number;
+            stability: number;
+            endurance: number;
+            trendIntercept: number;
+            highest: number;
+            lowest: number;
+            /** @description Tanda untuk ditinjau manusia, bukan vonis kecurangan */
+            flags: {
+                /** @enum {string} */
+                code: "speed_implausible" | "column_revisited" | "duration_exceeded";
+                message: string;
+                columns?: number[];
+            }[];
+        };
         Interview: {
             /** Format: uuid */
             id: string;
@@ -5189,6 +5332,8 @@ export interface components {
             /** @description ID opsi opaque per attempt */
             selected?: string[];
             text?: string;
+            /** @description Jawaban kolom Kraepelin per baris dari atas */
+            digits?: string;
         } | null;
         AnswerInput: {
             /** Format: uuid */
@@ -5225,13 +5370,22 @@ export interface components {
                 itemId: string;
                 number: number;
                 /** @enum {string} */
-                kind: "single" | "multiple" | "essay";
+                kind: "single" | "multiple" | "essay" | "kraepelin";
                 stem: string;
                 options: {
                     id: string;
                     text: string;
                 }[];
                 maxChars?: number;
+                /** @description Hanya untuk kind kraepelin. Satu butir = satu kolom; deret dibangkitkan dari seed attempt, kunci tidak dikirim. */
+                kraepelin?: {
+                    column: number;
+                    columns: number;
+                    rows: number;
+                    secondsPerColumn: number;
+                    /** @description rows+1 angka 1 sampai 9 dari atas ke bawah */
+                    digits: string;
+                };
             }[];
             answers: {
                 /** Format: uuid */

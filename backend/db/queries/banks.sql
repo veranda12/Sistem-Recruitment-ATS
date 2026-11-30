@@ -7,7 +7,7 @@ SELECT * FROM question_banks WHERE id = $1;
 
 -- name: ListBankLatestVersions :many
 -- Versi terbaru tiap soal dalam bank. Kunci jawaban ikut karena endpoint ini khusus examiner.
-SELECT DISTINCT ON (q.id) q.id AS question_id, v.id AS version_id, v.version_no, v.kind, v.stem, v.options, v.answer_key, v.weight, v.rubric, v.created_at
+SELECT DISTINCT ON (q.id) q.id AS question_id, v.id AS version_id, v.version_no, v.kind, v.stem, v.options, v.answer_key, v.weight, v.rubric, v.config, v.created_at
 FROM questions q JOIN question_versions v ON v.question_id = q.id
 WHERE q.bank_id = $1
 ORDER BY q.id, v.version_no DESC;

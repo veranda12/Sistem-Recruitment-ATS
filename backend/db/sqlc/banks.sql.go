@@ -73,7 +73,7 @@ func (q *Queries) GetQuestionBank(ctx context.Context, id uuid.UUID) (QuestionBa
 }
 
 const listBankLatestVersions = `-- name: ListBankLatestVersions :many
-SELECT DISTINCT ON (q.id) q.id AS question_id, v.id AS version_id, v.version_no, v.kind, v.stem, v.options, v.answer_key, v.weight, v.rubric, v.created_at
+SELECT DISTINCT ON (q.id) q.id AS question_id, v.id AS version_id, v.version_no, v.kind, v.stem, v.options, v.answer_key, v.weight, v.rubric, v.config, v.created_at
 FROM questions q JOIN question_versions v ON v.question_id = q.id
 WHERE q.bank_id = $1
 ORDER BY q.id, v.version_no DESC
@@ -89,6 +89,7 @@ type ListBankLatestVersionsRow struct {
 	AnswerKey  json.RawMessage `json:"-"`
 	Weight     float64         `json:"weight"`
 	Rubric     string          `json:"rubric"`
+	Config     json.RawMessage `json:"config"`
 	CreatedAt  time.Time       `json:"createdAt"`
 }
 
@@ -112,6 +113,7 @@ func (q *Queries) ListBankLatestVersions(ctx context.Context, bankID uuid.UUID) 
 			&i.AnswerKey,
 			&i.Weight,
 			&i.Rubric,
+			&i.Config,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

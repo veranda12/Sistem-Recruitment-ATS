@@ -10,6 +10,7 @@ import { PrivacyPage } from "./privacy";
 import { AuditPage, CommsPage, SettingsPage, UsersPage } from "./admin";
 import { BanksPage } from "./banks";
 import { EssayGrading, ScheduleMonitor, SchedulesPage } from "./exams";
+import { KraepelinResultPage } from "./kraepelinResult";
 import { ReportsPage } from "./reports";
 import { SecurityPage } from "./security";
 import { RequisitionsPage } from "./interviews";
@@ -119,6 +120,7 @@ export default function BackofficeRoutes() {
             <Route path="bank-soal" element={<BanksPage />} />
             <Route path="ujian/:id" element={<ScheduleMonitor />} />
             <Route path="penilaian/:id" element={<EssayGrading />} />
+            <Route path="kraepelin/:id" element={<KraepelinResultPage />} />
             <Route path="laporan" element={<ReportsPage />} />
             <Route path="pengguna" element={<UsersPage />} />
             <Route path="pengaturan" element={<SettingsPage />} />

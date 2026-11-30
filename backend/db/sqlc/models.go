@@ -391,19 +391,21 @@ type ExamParticipant struct {
 }
 
 type ExamResult struct {
-	AttemptID     uuid.UUID  `json:"attemptId"`
-	OrgID         uuid.UUID  `json:"orgId"`
-	ApplicationID uuid.UUID  `json:"applicationId"`
-	Earned        float64    `json:"earned"`
-	MaxPoints     float64    `json:"maxPoints"`
-	Score         *float64   `json:"score"`
-	EssayPending  int32      `json:"essayPending"`
-	Passed        *bool      `json:"passed"`
-	Status        string     `json:"status"`
-	ReleasedAt    *time.Time `json:"releasedAt"`
-	ReleasedBy    *uuid.UUID `json:"releasedBy"`
-	Version       int32      `json:"version"`
-	UpdatedAt     time.Time  `json:"updatedAt"`
+	AttemptID      uuid.UUID       `json:"attemptId"`
+	OrgID          uuid.UUID       `json:"orgId"`
+	ApplicationID  uuid.UUID       `json:"applicationId"`
+	Earned         float64         `json:"earned"`
+	MaxPoints      float64         `json:"maxPoints"`
+	Score          *float64        `json:"score"`
+	EssayPending   int32           `json:"essayPending"`
+	Passed         *bool           `json:"passed"`
+	Status         string          `json:"status"`
+	ReleasedAt     *time.Time      `json:"releasedAt"`
+	ReleasedBy     *uuid.UUID      `json:"releasedBy"`
+	Version        int32           `json:"version"`
+	UpdatedAt      time.Time       `json:"updatedAt"`
+	ReviewRequired bool            `json:"reviewRequired"`
+	Metrics        json.RawMessage `json:"metrics"`
 }
 
 type ExamSaveReceipt struct {
@@ -689,6 +691,7 @@ type QuestionVersion struct {
 	Rubric     string          `json:"rubric"`
 	CreatedBy  *uuid.UUID      `json:"createdBy"`
 	CreatedAt  time.Time       `json:"createdAt"`
+	Config     json.RawMessage `json:"config"`
 }
 
 type Requisition struct {

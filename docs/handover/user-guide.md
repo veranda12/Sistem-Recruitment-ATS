@@ -18,6 +18,7 @@ Semua layar berbahasa Indonesia, mendukung keyboard penuh dan layar ponsel. Wakt
    - *Selesai dan kirim* menampilkan jumlah soal belum dijawab dan ditandai ragu. Setelah dikirim, Anda mendapat **bukti penerimaan** (kode, waktu, jumlah dijawab). Simpan kodenya.
    - Bila waktu habis saat offline, jawaban terakhir yang diterima server yang dinilai. Ajukan keberatan ke tim rekrutmen dengan menyebut kode bukti.
    - Di perangkat bersama: keluar (logout) setelah selesai; draft lokal dihapus saat logout.
+   - **Tes Kraepelin**: baca instruksi, coba *kolom latihan* bila perlu (tidak dinilai), lalu tekan *Mulai tes*. Jumlahkan dua angka berdekatan dari atas ke bawah dan ketik angka terakhir hasilnya (7 + 8 = 15, ketik 5) dengan tombol angka di layar atau keyboard. Setiap kolom berwaktu dan berpindah otomatis; kolom yang sudah lewat tidak dapat dibuka lagi. Setelah kolom terakhir, jawaban dikirim otomatis dan bukti penerimaan tampil.
 
 ## Recruiter
 
@@ -34,7 +35,7 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 - *Detail lamaran* menampilkan status talent pool kandidat (setuju/tidak); status itu hanya dapat diubah kandidat.
 - *Pengaturan*: masa cooldown histori per track (`history.cooldown_months.*`, bawaan 6 bulan). Perubahan beralasan, berversi, dan dapat dijadwalkan; nilai terjadwal baru berlaku pada waktunya.
 - *Permintaan tenaga kerja*: setujui/tolak (tidak untuk permintaan sendiri).
-- *Ujian*: *Buat jadwal* (paket, waktu buka/tutup, kesempatan, perangkat peserta, wajib PIN sesi), undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow). Jadwal *Wajib Laptop/PC* menyaring perangkat dari laporan browser, yang dapat dipalsukan; tetap awasi sesi penting.
+- *Ujian*: *Buat jadwal* (paket, waktu buka/tutup, kesempatan, perangkat peserta, wajib PIN sesi), undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow, kecuali hasil Kraepelin yang wajib ditinjau dan dipindahkan manual; lihat *Hasil Kraepelin* di bagian Examiner). Jadwal *Wajib Laptop/PC* menyaring perangkat dari laporan browser, yang dapat dipalsukan; tetap awasi sesi penting.
 - *PIN sesi* (jadwal yang mewajibkan PIN, izin `exams.proctor`): di monitor jadwal tekan *Terbitkan PIN*, umumkan PIN kepada peserta di ruang (PIN hanya tampil sekali). *Perpanjang PIN* untuk peserta terlambat dan *Ganti PIN* bila PIN tersebar wajib beralasan dan tercatat di audit. PIN kedaluwarsa tidak menghentikan peserta yang sudah mulai.
 - *Workflow*: ubah draft, validasi, simulasi, terbitkan, aktifkan kembali versi lama (untuk lamaran baru).
 - *Laporan*: funnel per kohort, ekspor funnel; *MPP Fulfillment per PTK* (PTK yang disetujui pada rentang tanggal: headcount, kuota, lamaran, kandidat unik, aktif, diterima, gap, persen terpenuhi, time-to-fill; filter track dan unit; ringkasan per track; ekspor CSV). Buka *Cara menghitung MPP* untuk definisi tiap angka; ekspor data pelamar (izin khusus, tidak tersedia saat Redis mati).
@@ -49,7 +50,9 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 ## Examiner
 
 - *Bank soal*: buat bank, impor CSV dengan pratinjau (baris bermasalah ditandai), terbitkan versi paket. Perubahan soal membuat versi baru; ujian berjalan tidak terpengaruh.
+- *Soal Kraepelin*: di bank soal, isi *Tambah soal Kraepelin* (instruksi, kolom, baris, detik per kolom). Terbitkan sebagai paket tersendiri lewat *Paket baru...*: paket Kraepelin hanya berisi satu soal itu dan durasinya minimal kolom x detik + 3 menit (minimal ditampilkan saat soal dipilih). Ambang lulus tidak dipakai.
 - *Ujian*: monitoring jadwal; *Penilaian esai* memakai kode peserta (identitas disembunyikan). Regrade setelah rilis wajib alasan dan tidak memindahkan tahap lagi.
+- *Hasil Kraepelin* (dari monitor jadwal, baris berlabel *Perlu ditinjau*): kecepatan, ketelitian, keajegan, ketahanan, kurva kerja dengan garis tren, dan tabel per kolom, tanpa identitas peserta. Angkanya mentah tanpa norma; tanda *Perlu ditinjau* (kecepatan tidak wajar, kolom diulang, durasi melebihi) bukan vonis kecurangan. Rilis nilai Kraepelin tidak memindahkan tahap lamaran: pindahkan manual setelah ditinjau.
 
 ## Super Admin
 

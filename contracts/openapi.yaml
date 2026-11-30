@@ -1074,6 +1074,37 @@ paths:
       summary: Tampilan penilai esai tanpa identitas kandidat (exams.grade)
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses: { "200": { description: OK } }
+  /exam-attempts/{id}/kraepelin:
+    get:
+      tags: [ujian-staf]
+      summary: Metrik dan kurva kerja Kraepelin tanpa identitas kandidat (exams.manage atau exams.grade). Tidak ada lulus otomatis.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/KraepelinResult" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /exam-banks/{id}/kraepelin:
+    post:
+      tags: [ujian-staf]
+      summary: Soal Kraepelin baru di bank (exams.manage). Paket yang memuatnya hanya boleh berisi soal itu, dengan durasi minimal kolom x detik + 3 menit.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stem, columns, rows, secondsPerColumn]
+              properties:
+                stem: { type: string, minLength: 1, maxLength: 10000 }
+                columns: { type: integer, minimum: 5, maximum: 60 }
+                rows: { type: integer, minimum: 10, maximum: 60 }
+                secondsPerColumn: { type: integer, minimum: 10, maximum: 60 }
+      responses:
+        "201": { description: Versi soal dibuat }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /exam-attempts/{id}/essay-grades:
     post:
       tags: [ujian-staf]
@@ -1814,6 +1845,60 @@ components:
       description: Pesan netral
       content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string } } } } }
   schemas:
+    KraepelinResult:
+      type: object
+      required: [attemptId, participantCode, packageName, status, resultStatus, startedAt, metrics]
+      properties:
+        attemptId: { type: string, format: uuid }
+        participantCode: { type: string, description: Kode peserta tanpa identitas }
+        packageName: { type: string }
+        status: { type: string, enum: [in_progress, submitted, expired] }
+        resultStatus: { type: string, enum: [pending, graded, released] }
+        startedAt: { type: string, format: date-time }
+        finalizedAt: { type: [string, "null"], format: date-time }
+        metrics: { $ref: "#/components/schemas/KraepelinMetrics" }
+    KraepelinMetrics:
+      type: object
+      description: >
+        Kecepatan = rata-rata jawaban per kolom; Ketelitian = jumlah salah dan persentase benar; Keajegan = selisih kolom
+        tertinggi dan terendah; Ketahanan = kemiringan garis tren (positif = meningkat). Tanpa norma; tafsiran oleh psikolog/HR.
+      required: [algo, columns, rows, secondsPerColumn, perColumn, totalAnswered, totalCorrect, totalWrong, accuracy, speed, stability, endurance, trendIntercept, highest, lowest, flags]
+      properties:
+        algo: { type: integer }
+        columns: { type: integer }
+        rows: { type: integer }
+        secondsPerColumn: { type: integer }
+        perColumn:
+          type: array
+          items:
+            type: object
+            required: [column, answered, correct, wrong]
+            properties:
+              column: { type: integer }
+              answered: { type: integer }
+              correct: { type: integer }
+              wrong: { type: integer }
+              savedAt: { type: string, format: date-time, description: Waktu server jawaban kolom terakhir diterima }
+        totalAnswered: { type: integer }
+        totalCorrect: { type: integer }
+        totalWrong: { type: integer }
+        accuracy: { type: number, description: Persen benar dari yang dijawab }
+        speed: { type: number }
+        stability: { type: integer }
+        endurance: { type: number }
+        trendIntercept: { type: number }
+        highest: { type: integer }
+        lowest: { type: integer }
+        flags:
+          type: array
+          description: Tanda untuk ditinjau manusia, bukan vonis kecurangan
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string, enum: [speed_implausible, column_revisited, duration_exceeded] }
+              message: { type: string }
+              columns: { type: array, items: { type: integer } }
     Interview:
       type: object
       required: [id, startsAt, endsAt, timezone, mode, location, status, version, interviewerNames, interviewerIds]
@@ -1855,6 +1940,7 @@ components:
       properties:
         selected: { type: array, items: { type: string }, description: ID opsi opaque per attempt }
         text: { type: string, maxLength: 10000 }
+        digits: { type: string, pattern: "^[0-9]*$", maxLength: 60, description: Jawaban kolom Kraepelin per baris dari atas }
     AnswerInput:
       type: object
       required: [itemId, value, baseRevision]
@@ -1892,10 +1978,20 @@ components:
             properties:
               itemId: { type: string, format: uuid }
               number: { type: integer }
-              kind: { type: string, enum: [single, multiple, essay] }
+              kind: { type: string, enum: [single, multiple, essay, kraepelin] }
               stem: { type: string }
               options: { type: array, items: { type: object, required: [id, text], properties: { id: { type: string }, text: { type: string } } } }
               maxChars: { type: integer }
+              kraepelin:
+                type: object
+                description: Hanya untuk kind kraepelin. Satu butir = satu kolom; deret dibangkitkan dari seed attempt, kunci tidak dikirim.
+                required: [column, columns, rows, secondsPerColumn, digits]
+                properties:
+                  column: { type: integer, minimum: 1 }
+                  columns: { type: integer }
+                  rows: { type: integer }
+                  secondsPerColumn: { type: integer }
+                  digits: { type: string, description: rows+1 angka 1 sampai 9 dari atas ke bawah }
         answers:
           type: array
           items:

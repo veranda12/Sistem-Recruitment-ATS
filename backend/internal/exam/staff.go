@@ -124,7 +124,8 @@ func ReleaseSchedule(ctx context.Context, q *sqlc.Queries, scheduleID, actor uui
 			continue
 		}
 		payload := map[string]any{"applicationId": r.ApplicationID, "attemptId": r.AttemptID, "assessmentKey": s.PackageKey,
-			"score": r.Score, "passed": r.Passed, "pendingManual": r.EssayPending > 0, "candidateId": app.CandidateUserID}
+			"score": r.Score, "passed": r.Passed, "pendingManual": r.EssayPending > 0 || r.ReviewRequired, "reviewRequired": r.ReviewRequired,
+			"candidateId": app.CandidateUserID}
 		if _, err := platform.Enqueue(ctx, q, r.OrgID, TopicReleased, "exam_attempt", r.AttemptID.String(), payload); err != nil {
 			return n, err
 		}
@@ -146,9 +147,15 @@ func ReleasedFacts(payload []byte) (app uuid.UUID, key string, facts map[string]
 		Score         *float64  `json:"score"`
 		Passed        *bool     `json:"passed"`
 		PendingManual bool      `json:"pendingManual"`
+		ReviewOnly    bool      `json:"reviewRequired"`
 	}
 	if err = json.Unmarshal(payload, &p); err != nil {
 		return
+	}
+	if p.ReviewOnly {
+		// Hasil psikotes (Kraepelin) ditinjau manusia: tanpa fakta, tidak ada edge yang boleh memindahkan lamaran,
+		// termasuk edge default "nilai di bawah ambang" pada workflow tanpa cabang penilaian manual.
+		return p.ApplicationID, p.AssessmentKey, nil, nil
 	}
 	facts = map[string]any{"assessment.status": "released", "assessment.pending_manual": p.PendingManual}
 	if p.Score != nil {

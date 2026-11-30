@@ -362,6 +362,75 @@ func (h *Handler) NewQuestionVersion(c *gin.Context) {
 	c.JSON(http.StatusCreated, v)
 }
 
+// POST /exam-banks/:id/kraepelin {stem, columns, rows, secondsPerColumn}: soal Kraepelin baru (versi 1).
+// Konfigurasi immutable seperti versi soal lain; deret angka dibangkitkan per peserta saat ujian dimulai.
+func (h *Handler) CreateKraepelin(c *gin.Context) {
+	b, ok := h.bank(c)
+	if !ok {
+		return
+	}
+	p := auth.Current(c)
+	var req struct {
+		Stem string `json:"stem"`
+		KraepelinConfig
+	}
+	if err := platform.BindJSON(c, &req); err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	f := req.KraepelinConfig.Validate()
+	req.Stem = strings.TrimSpace(req.Stem)
+	if l := len(req.Stem); l < 1 || l > 10000 {
+		f["stem"] = "Instruksi wajib diisi (maksimal 10000 karakter)."
+	}
+	if len(f) > 0 {
+		platform.Fail(c, platform.ErrValidation(f))
+		return
+	}
+	cfg, _ := json.Marshal(req.KraepelinConfig)
+	ctx := c.Request.Context()
+	var v sqlc.QuestionVersion
+	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
+		q := h.Q.WithTx(tx)
+		qu, err := q.CreateQuestion(ctx, sqlc.CreateQuestionParams{OrgID: h.OrgID, BankID: b.ID})
+		if err != nil {
+			return err
+		}
+		v, err = q.InsertKraepelinVersion(ctx, sqlc.InsertKraepelinVersionParams{QuestionID: qu.ID, VersionNo: 1, Stem: req.Stem, Config: cfg, CreatedBy: &p.UserID})
+		if err != nil {
+			return err
+		}
+		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "exam.question_kraepelin",
+			TargetType: "question", TargetID: qu.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"bank_id": b.ID, "config": req.KraepelinConfig}})
+	})
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, v)
+}
+
+// checkKraepelinPackage: paket berisi soal Kraepelin hanya boleh berisi satu soal itu (urutan kolom tetap, subtes
+// terpisah), dan durasinya cukup untuk semua kolom ditambah instruksi dan latihan.
+func checkKraepelinPackage(qvs []sqlc.QuestionVersion, duration int32) map[string]string {
+	for _, v := range qvs {
+		if v.Kind != "kraepelin" {
+			continue
+		}
+		if len(qvs) != 1 {
+			return map[string]string{"questionVersionIds": "Paket Kraepelin hanya boleh berisi satu soal Kraepelin, tanpa soal lain."}
+		}
+		cfg, err := parseKraepelinConfig(v.Config)
+		if err != nil {
+			return map[string]string{"questionVersionIds": "Konfigurasi soal Kraepelin tidak valid."}
+		}
+		if need := cfg.MinDurationMinutes(); duration < need {
+			return map[string]string{"durationMinutes": fmt.Sprintf("Durasi minimal %d menit untuk %d kolom x %d detik ditambah instruksi dan latihan.", need, cfg.Columns, cfg.SecondsPerColumn)}
+		}
+	}
+	return nil
+}
+
 type packageVersionReq struct {
 	Name               string      `json:"name"`
 	QuestionVersionIDs []uuid.UUID `json:"questionVersionIds"`
@@ -404,6 +473,13 @@ func (h *Handler) PublishPackageVersion(c *gin.Context) {
 		}
 		if int(n) != len(req.QuestionVersionIDs) {
 			return platform.ErrValidation(map[string]string{"questionVersionIds": "Ada versi soal yang tidak dikenal atau dipilih ganda."})
+		}
+		qvs, err := q.ListQuestionVersions(ctx, req.QuestionVersionIDs)
+		if err != nil {
+			return err
+		}
+		if f := checkKraepelinPackage(qvs, req.DurationMinutes); f != nil {
+			return platform.ErrValidation(f)
 		}
 		pkg, err := q.GetExamPackageByKey(ctx, sqlc.GetExamPackageByKeyParams{OrgID: h.OrgID, Key: key})
 		if platform.IsNoRows(err) {

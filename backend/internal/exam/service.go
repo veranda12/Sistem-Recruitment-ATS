@@ -31,14 +31,16 @@ type option struct {
 	Text string `json:"text"`
 }
 
-// Value adalah jawaban peserta. Pilihan memakai ID opsi opaque per attempt; esai memakai Text.
+// Value adalah jawaban peserta. Pilihan memakai ID opsi opaque per attempt; esai memakai Text; kolom Kraepelin
+// memakai Digits (jawaban per baris berurutan dari atas).
 type Value struct {
 	Selected []string `json:"selected,omitempty"`
 	Text     *string  `json:"text,omitempty"`
+	Digits   *string  `json:"digits,omitempty"`
 }
 
 func (v *Value) empty() bool {
-	return v == nil || (len(v.Selected) == 0 && (v.Text == nil || *v.Text == ""))
+	return v == nil || (len(v.Selected) == 0 && (v.Text == nil || *v.Text == "") && (v.Digits == nil || *v.Digits == ""))
 }
 
 // ---- Start ----
@@ -146,6 +148,20 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 		if !ok {
 			return a, false, fmt.Errorf("versi soal %s tidak ditemukan", pv.QuestionVersionIds[idx])
 		}
+		if qv.Kind == "kraepelin" {
+			// Paket Kraepelin hanya berisi satu soal (dijaga saat terbit): satu butir per kolom, urutan kolom tetap.
+			cfg, err := parseKraepelinConfig(qv.Config)
+			if err != nil {
+				return a, false, err
+			}
+			for col := 1; col <= cfg.Columns; col++ {
+				if err := q.InsertAttemptItem(ctx, sqlc.InsertAttemptItemParams{AttemptID: a.ID, ItemID: uuid.New(), Position: int32(col),
+					QuestionVersionID: qv.ID, OptionOrder: []byte("[]"), OptionMap: []byte("{}")}); err != nil {
+					return a, false, err
+				}
+			}
+			continue
+		}
 		var opts []option
 		_ = json.Unmarshal(qv.Options, &opts)
 		perm := make([]int, len(opts))
@@ -178,12 +194,22 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 // ---- Resume (DTO peserta) ----
 
 type ItemDTO struct {
-	ItemID   uuid.UUID `json:"itemId"`
-	Number   int32     `json:"number"`
-	Kind     string    `json:"kind"`
-	Stem     string    `json:"stem"`
-	Options  []option  `json:"options"`
-	MaxChars int       `json:"maxChars,omitempty"`
+	ItemID    uuid.UUID     `json:"itemId"`
+	Number    int32         `json:"number"`
+	Kind      string        `json:"kind"`
+	Stem      string        `json:"stem"`
+	Options   []option      `json:"options"`
+	MaxChars  int           `json:"maxChars,omitempty"`
+	Kraepelin *KraepelinDTO `json:"kraepelin,omitempty"`
+}
+
+// KraepelinDTO: deret angka satu kolom untuk peserta. Kunci jawaban tidak dikirim (dihitung server saat finalisasi).
+type KraepelinDTO struct {
+	Column           int    `json:"column"`
+	Columns          int    `json:"columns"`
+	Rows             int    `json:"rows"`
+	SecondsPerColumn int    `json:"secondsPerColumn"`
+	Digits           string `json:"digits"`
 }
 
 type AnswerDTO struct {
@@ -235,6 +261,14 @@ func Resume(ctx context.Context, q *sqlc.Queries, a sqlc.ExamAttempt) (AttemptDT
 		}
 		if it.Kind == "essay" {
 			dto.MaxChars = MaxEssayChars
+		}
+		if it.Kind == "kraepelin" {
+			cfg, err := parseKraepelinConfig(it.Config)
+			if err != nil {
+				return d, err
+			}
+			dto.Kraepelin = &KraepelinDTO{Column: int(it.Position), Columns: cfg.Columns, Rows: cfg.Rows, SecondsPerColumn: cfg.SecondsPerColumn,
+				Digits: kraepelinDigits(a.Seed, it.QuestionVersionID, int(it.Position), cfg.Rows)}
 		}
 		d.Items = append(d.Items, dto)
 	}
@@ -406,6 +440,16 @@ func validateValue(it sqlc.ListAttemptItemsRow, v *Value) string {
 	if v.empty() {
 		return ""
 	}
+	if it.Kind == "kraepelin" {
+		cfg, err := parseKraepelinConfig(it.Config)
+		if err != nil || len(v.Selected) > 0 || v.Text != nil || v.Digits == nil || !validKraepelinAnswer(*v.Digits, cfg.Rows) {
+			return "Jawaban kolom harus berupa angka 0 sampai 9, paling banyak sejumlah baris kolom."
+		}
+		return ""
+	}
+	if v.Digits != nil {
+		return "Jawaban soal ini tidak boleh berupa deret angka."
+	}
 	if it.Kind == "essay" {
 		if len(v.Selected) > 0 || v.Text == nil {
 			return "Jawaban esai harus berupa teks."
@@ -576,23 +620,33 @@ func finalize(ctx context.Context, q *sqlc.Queries, attemptID uuid.UUID, reason 
 	if err != nil {
 		return ReceiptDTO{}, err
 	}
-	sc, err := scoreAttempt(ctx, q, a.ID, items, byItem)
-	if err != nil {
-		return ReceiptDTO{}, err
-	}
 	pv, err := q.GetPackageVersion(ctx, a.PackageVersionID)
 	if err != nil {
 		return ReceiptDTO{}, err
 	}
-	resStatus := "pending"
-	var passed *bool
-	if sc.Score != nil {
-		resStatus = "graded"
-		ok := *sc.Score >= pv.PassScore
-		passed = &ok
+	res := sqlc.InsertResultParams{AttemptID: a.ID, OrgID: a.OrgID, ApplicationID: p.ApplicationID, Status: "pending"}
+	if isKraepelin(items) {
+		// Kraepelin: metrik kurva kerja untuk ditinjau manusia; tidak ada skor atau lulus otomatis (passed NULL).
+		km, err := kraepelinOf(a, items, byItem)
+		if err != nil {
+			return ReceiptDTO{}, err
+		}
+		res.Metrics, _ = json.Marshal(km)
+		res.Earned, res.MaxPoints = float64(km.TotalCorrect), float64(km.Columns*km.Rows)
+		res.Status, res.ReviewRequired = "graded", true
+	} else {
+		sc, err := scoreAttempt(ctx, q, a.ID, items, byItem)
+		if err != nil {
+			return ReceiptDTO{}, err
+		}
+		res.Earned, res.MaxPoints, res.Score, res.EssayPending = sc.Earned, sc.Max, sc.Score, sc.Pending
+		if sc.Score != nil {
+			res.Status = "graded"
+			ok := *sc.Score >= pv.PassScore
+			res.Passed = &ok
+		}
 	}
-	if err := q.InsertResult(ctx, sqlc.InsertResultParams{AttemptID: a.ID, OrgID: a.OrgID, ApplicationID: p.ApplicationID, Earned: sc.Earned,
-		MaxPoints: sc.Max, Score: sc.Score, EssayPending: sc.Pending, Passed: passed, Status: resStatus}); err != nil {
+	if err := q.InsertResult(ctx, res); err != nil {
 		return ReceiptDTO{}, err
 	}
 	actor := &a.CandidateUserID
@@ -663,6 +717,35 @@ func scoreAttempt(ctx context.Context, q *sqlc.Queries, attemptID uuid.UUID, ite
 		r.Score = &s
 	}
 	return r, nil
+}
+
+func isKraepelin(items []sqlc.ListAttemptItemsRow) bool {
+	return len(items) > 0 && items[0].Kind == "kraepelin"
+}
+
+// kraepelinOf membangkitkan ulang deret tiap kolom dari seed attempt lalu menilai jawaban committed.
+func kraepelinOf(a sqlc.ExamAttempt, items []sqlc.ListAttemptItemsRow, answers map[uuid.UUID]sqlc.ListAnswersRow) (KraepelinMetrics, error) {
+	cfg, err := parseKraepelinConfig(items[0].Config)
+	if err != nil {
+		return KraepelinMetrics{}, err
+	}
+	keys := make([]string, cfg.Columns)
+	given := make([]kraepelinAnswer, cfg.Columns)
+	for _, it := range items {
+		c := int(it.Position) - 1
+		if it.Kind != "kraepelin" || c < 0 || c >= cfg.Columns {
+			return KraepelinMetrics{}, fmt.Errorf("butir kraepelin %s tidak sesuai konfigurasi", it.ItemID)
+		}
+		keys[c] = kraepelinKey(kraepelinDigits(a.Seed, it.QuestionVersionID, c+1, cfg.Rows))
+		if x, ok := answers[it.ItemID]; ok && len(x.Value) > 0 {
+			var v Value
+			if err := json.Unmarshal(x.Value, &v); err == nil && v.Digits != nil {
+				at := x.UpdatedAt
+				given[c] = kraepelinAnswer{Digits: *v.Digits, SavedAt: &at}
+			}
+		}
+	}
+	return BuildKraepelin(cfg, keys, given), nil
 }
 
 // ExpireOne memfinalisasi satu attempt yang lewat deadline. Aman dipanggil bersamaan dengan submit:

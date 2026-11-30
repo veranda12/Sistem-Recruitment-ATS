@@ -9,6 +9,8 @@ import { Alert, Button, Dialog, cx } from "../../ui";
 import { AutosaveQueue, type SaveStatus, type Value } from "./autosave";
 import { clockOffset, deleteDraft, fmtRemaining, loadDraft, remainingMs, saveDraft } from "./draftStore";
 import { makeSender, type AttemptDTO, type ExamItem, type Receipt } from "./transport";
+import { KraepelinBoard } from "./KraepelinBoard";
+import { fallbackStart } from "./kraepelin";
 
 const letters = "ABCDEFGHIJ";
 
@@ -57,6 +59,8 @@ export function ExamRoom() {
   const submitKey = useRef<string>("");
   const queueRef = useRef<AutosaveQueue | null>(null);
   const announced = useRef(new Set<number>());
+  const [kStart, setKStart] = useState<number | null>(null);
+  const kStartRef = useRef<number | null>(null);
   useActivityLog(id, dto?.status === "in_progress" && !receipt);
 
   const resume = useCallback(async () => {
@@ -92,11 +96,19 @@ export function ExamRoom() {
             rerender();
             if (s.kind === "final") setFinalMsg(s.message);
           },
-          onPersist: (snap) => void saveDraft({ ...snap, userId, attemptId: id, submitKey: submitKey.current, flagged: [...flRef.current], expiresAt }),
+          onPersist: (snap) =>
+            void saveDraft({ ...snap, userId, attemptId: id, submitKey: submitKey.current, flagged: [...flRef.current], expiresAt, kraepelinStartedAt: kStartRef.current ?? undefined }),
         });
         q.load(d.answers);
         if (draft) q.restore(draft);
         queueRef.current = q;
+        const k = d.items[0]?.kraepelin;
+        if (k) {
+          // Waktu mulai kolom pertama: dari draft perangkat ini, atau diperkirakan dari jawaban yang sudah diterima server.
+          const start = draft?.kraepelinStartedAt ?? fallbackStart(d.items.map((it) => q.valueOf(it.itemId)?.digits), k.secondsPerColumn, Date.now());
+          kStartRef.current = start;
+          setKStart(start);
+        }
         setDto(d);
       } catch (e) {
         if (alive) setLoadErr(e as ApiError);
@@ -267,6 +279,59 @@ export function ExamRoom() {
   if (receipt) return <ReceiptView receipt={receipt} title={dto.title} note={finalMsg} />;
 
   const st = statusText(status);
+
+  if (items[0]?.kind === "kraepelin" && q) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-white">
+        <header className="sticky top-0 z-20 border-b border-line bg-white">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2">
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{dto.title}</p>
+              <p className={cx("text-[13px]", st.tone)} role="status" aria-live="polite">
+                {st.text}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {fullscreen.supported && !fullscreen.active ? (
+                <Button variant="secondary" size="sm" onClick={fullscreen.enter}>
+                  Masuk layar penuh
+                </Button>
+              ) : null}
+              <p className="rounded-md bg-surface px-3 py-1 text-[13px] tabular-nums">
+                <span className="sr-only">Batas sesi </span>
+                {fmtRemaining(left)}
+              </p>
+            </div>
+          </div>
+        </header>
+        <p className="sr-only" aria-live="assertive">
+          {announce}
+        </p>
+        {status.kind === "offline" ? (
+          <div className="mx-auto w-full max-w-xl px-4 pt-3">
+            <Alert tone="warning" title="Koneksi terputus">
+              Tetap kerjakan. Jawaban dikirim otomatis saat tersambung kembali.
+            </Alert>
+          </div>
+        ) : null}
+        <KraepelinBoard
+          items={items}
+          queue={q}
+          startedAt={kStart}
+          onStart={(at) => {
+            kStartRef.current = at;
+            setKStart(at);
+            q.persistNow();
+          }}
+          onFinished={() => void doSubmit(false)}
+          submitting={submitting}
+          submitErr={submitErr}
+          onRetrySubmit={() => void doSubmit(false)}
+          rerender={rerender}
+        />
+      </div>
+    );
+  }
   const v = item ? q?.valueOf(item.itemId) ?? null : null;
   const conflictMine = item ? q?.localConflictValue(item.itemId) : undefined;
   const committedHere = item ? q?.isCommitted(item.itemId) : true;

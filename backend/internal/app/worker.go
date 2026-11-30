@@ -32,6 +32,11 @@ func WorkerHandler(pool *pgxpool.Pool, n *notify.Handlers, objectDir string, sca
 			if err != nil {
 				return err
 			}
+			// facts nil = hasil wajib ditinjau manusia (Kraepelin): workflow tidak dijalankan, notifikasi tetap dikirim.
+			if facts == nil {
+				slog.Info("hasil ujian menunggu tinjauan manusia; tahap lamaran tidak dipindahkan otomatis", "event_id", ev.ID.String())
+				return n.Handle(ctx, ev)
+			}
 			err = platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
 				res, err := workflow.Execute(ctx, sqlc.New(tx), workflow.Command{ExecutionID: ev.ID, ApplicationID: appID, Kind: "event",
 					Event: "assessment.released", AssessmentKey: key, Facts: facts, Actor: workflow.Actor{Kind: "system"}})

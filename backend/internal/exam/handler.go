@@ -519,6 +519,49 @@ func (h *Handler) Review(c *gin.Context) {
 		"items": out, "gradeHistory": history, "result": res})
 }
 
+// GET /exam-attempts/:id/kraepelin: metrik dan kurva kerja Kraepelin tanpa identitas kandidat (exams.manage/exams.grade).
+func (h *Handler) KraepelinResult(c *gin.Context) {
+	if p := auth.Current(c); !p.CanAny(auth.PermExamsManage) && !p.CanAny(auth.PermExamsGrade) {
+		platform.Fail(c, platform.ErrForbidden())
+		return
+	}
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	a, err := h.Q.GetAttempt(ctx, id)
+	if platform.IsNoRows(err) || (err == nil && a.OrgID != h.OrgID) {
+		platform.Fail(c, platform.ErrNotFound("Ujian tidak ditemukan."))
+		return
+	}
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	res, err := h.Q.GetResult(ctx, id)
+	if platform.IsNoRows(err) {
+		platform.Fail(c, platform.ErrConflict("not_finalized", "Ujian belum selesai. Hasil tersedia setelah peserta mengirim atau waktu habis."))
+		return
+	}
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	if len(res.Metrics) == 0 {
+		platform.Fail(c, platform.ErrNotFound("Ujian ini bukan psikotes Kraepelin."))
+		return
+	}
+	pv, err := h.Q.GetPackageVersion(ctx, a.PackageVersionID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	noStore(c)
+	c.JSON(http.StatusOK, gin.H{"attemptId": id, "participantCode": "P-" + strings.ToUpper(id.String()[:8]), "packageName": pv.PackageName,
+		"status": a.Status, "resultStatus": res.Status, "startedAt": a.StartedAt, "finalizedAt": a.FinalizedAt, "metrics": json.RawMessage(res.Metrics)})
+}
+
 type gradeReq struct {
 	ItemID uuid.UUID `json:"itemId"`
 	Points float64   `json:"points"`

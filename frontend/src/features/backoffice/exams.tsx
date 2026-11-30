@@ -41,6 +41,7 @@ type Participant = {
   essayPending: number | null;
   resultStatus: string | null;
   passed: boolean | null;
+  reviewRequired: boolean | null;
   activity: Record<string, { count: number; totalMs: number }>;
 };
 
@@ -435,10 +436,16 @@ export function ScheduleMonitor() {
                           "-"
                         )}
                       </td>
-                      <td className="py-3 pr-4">{p.score ?? (p.essayPending ? `${p.essayPending} esai belum dinilai` : "-")}</td>
+                      <td className="py-3 pr-4">
+                        {p.reviewRequired ? "Perlu ditinjau" : p.score ?? (p.essayPending ? `${p.essayPending} esai belum dinilai` : "-")}
+                      </td>
                       <td className="py-3">
                         {p.resultStatus ? rStatus[p.resultStatus] : "-"}
-                        {p.attemptId && p.resultStatus && can("exams.grade") ? (
+                        {p.attemptId && p.reviewRequired && (can("exams.manage") || can("exams.grade")) ? (
+                          <Link className="block text-sm text-primary underline" to={`/staf/kraepelin/${p.attemptId}`}>
+                            Hasil Kraepelin
+                          </Link>
+                        ) : p.attemptId && p.resultStatus && can("exams.grade") ? (
                           <Link className="block text-sm text-primary underline" to={`/staf/penilaian/${p.attemptId}`}>
                             Penilaian esai
                           </Link>

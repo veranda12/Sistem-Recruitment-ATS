@@ -12,6 +12,8 @@ export type Draft = QueueSnapshot & {
   attemptId: string;
   submitKey?: string;
   flagged?: string[];
+  /** Kraepelin: jam perangkat saat kolom pertama dimulai, agar refresh melanjutkan kolom yang sedang berjalan. */
+  kraepelinStartedAt?: number;
   expiresAt: number;
   updatedAt: number;
 };

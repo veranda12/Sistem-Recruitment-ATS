@@ -340,7 +340,7 @@ func (q *Queries) GetParticipant(ctx context.Context, id uuid.UUID) (ExamPartici
 }
 
 const getResult = `-- name: GetResult :one
-SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at FROM exam_results WHERE attempt_id = $1
+SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at, review_required, metrics FROM exam_results WHERE attempt_id = $1
 `
 
 func (q *Queries) GetResult(ctx context.Context, attemptID uuid.UUID) (ExamResult, error) {
@@ -360,6 +360,8 @@ func (q *Queries) GetResult(ctx context.Context, attemptID uuid.UUID) (ExamResul
 		&i.ReleasedBy,
 		&i.Version,
 		&i.UpdatedAt,
+		&i.ReviewRequired,
+		&i.Metrics,
 	)
 	return i, err
 }
@@ -628,6 +630,47 @@ func (q *Queries) InsertEssayGrade(ctx context.Context, arg InsertEssayGradePara
 	return err
 }
 
+const insertKraepelinVersion = `-- name: InsertKraepelinVersion :one
+INSERT INTO question_versions (question_id, version_no, kind, stem, config, created_by)
+VALUES ($1, $2, 'kraepelin', $3, $4, $5)
+RETURNING id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at, config
+`
+
+type InsertKraepelinVersionParams struct {
+	QuestionID uuid.UUID       `json:"questionId"`
+	VersionNo  int32           `json:"versionNo"`
+	Stem       string          `json:"stem"`
+	Config     json.RawMessage `json:"config"`
+	CreatedBy  *uuid.UUID      `json:"createdBy"`
+}
+
+// Soal Kraepelin: tanpa opsi dan kunci; deret angka dibangkitkan per attempt dari seed, bukan disimpan.
+func (q *Queries) InsertKraepelinVersion(ctx context.Context, arg InsertKraepelinVersionParams) (QuestionVersion, error) {
+	row := q.db.QueryRow(ctx, insertKraepelinVersion,
+		arg.QuestionID,
+		arg.VersionNo,
+		arg.Stem,
+		arg.Config,
+		arg.CreatedBy,
+	)
+	var i QuestionVersion
+	err := row.Scan(
+		&i.ID,
+		&i.QuestionID,
+		&i.VersionNo,
+		&i.Kind,
+		&i.Stem,
+		&i.Options,
+		&i.AnswerKey,
+		&i.Weight,
+		&i.Rubric,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.Config,
+	)
+	return i, err
+}
+
 const insertPackageVersion = `-- name: InsertPackageVersion :one
 INSERT INTO exam_package_versions (org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -718,7 +761,7 @@ func (q *Queries) InsertParticipant(ctx context.Context, arg InsertParticipantPa
 const insertQuestionVersion = `-- name: InsertQuestionVersion :one
 INSERT INTO question_versions (question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at
+RETURNING id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at, config
 `
 
 type InsertQuestionVersionParams struct {
@@ -758,25 +801,28 @@ func (q *Queries) InsertQuestionVersion(ctx context.Context, arg InsertQuestionV
 		&i.Rubric,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.Config,
 	)
 	return i, err
 }
 
 const insertResult = `-- name: InsertResult :exec
-INSERT INTO exam_results (attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO exam_results (attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, review_required, metrics)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertResultParams struct {
-	AttemptID     uuid.UUID `json:"attemptId"`
-	OrgID         uuid.UUID `json:"orgId"`
-	ApplicationID uuid.UUID `json:"applicationId"`
-	Earned        float64   `json:"earned"`
-	MaxPoints     float64   `json:"maxPoints"`
-	Score         *float64  `json:"score"`
-	EssayPending  int32     `json:"essayPending"`
-	Passed        *bool     `json:"passed"`
-	Status        string    `json:"status"`
+	AttemptID      uuid.UUID       `json:"attemptId"`
+	OrgID          uuid.UUID       `json:"orgId"`
+	ApplicationID  uuid.UUID       `json:"applicationId"`
+	Earned         float64         `json:"earned"`
+	MaxPoints      float64         `json:"maxPoints"`
+	Score          *float64        `json:"score"`
+	EssayPending   int32           `json:"essayPending"`
+	Passed         *bool           `json:"passed"`
+	Status         string          `json:"status"`
+	ReviewRequired bool            `json:"reviewRequired"`
+	Metrics        json.RawMessage `json:"metrics"`
 }
 
 func (q *Queries) InsertResult(ctx context.Context, arg InsertResultParams) error {
@@ -790,6 +836,8 @@ func (q *Queries) InsertResult(ctx context.Context, arg InsertResultParams) erro
 		arg.EssayPending,
 		arg.Passed,
 		arg.Status,
+		arg.ReviewRequired,
+		arg.Metrics,
 	)
 	return err
 }
@@ -1058,7 +1106,7 @@ func (q *Queries) ListAttemptEvents(ctx context.Context, attemptID uuid.UUID) ([
 
 const listAttemptItems = `-- name: ListAttemptItems :many
 SELECT ai.item_id, ai.position, ai.option_order, ai.option_map, ai.question_version_id,
-       qv.kind, qv.stem, qv.options, qv.answer_key, qv.weight, qv.rubric, qv.version_no AS question_version_no
+       qv.kind, qv.stem, qv.options, qv.answer_key, qv.weight, qv.rubric, qv.version_no AS question_version_no, qv.config
 FROM attempt_items ai JOIN question_versions qv ON qv.id = ai.question_version_id
 WHERE ai.attempt_id = $1
 ORDER BY ai.position
@@ -1077,6 +1125,7 @@ type ListAttemptItemsRow struct {
 	Weight            float64         `json:"weight"`
 	Rubric            string          `json:"rubric"`
 	QuestionVersionNo int32           `json:"questionVersionNo"`
+	Config            json.RawMessage `json:"config"`
 }
 
 func (q *Queries) ListAttemptItems(ctx context.Context, attemptID uuid.UUID) ([]ListAttemptItemsRow, error) {
@@ -1101,6 +1150,7 @@ func (q *Queries) ListAttemptItems(ctx context.Context, attemptID uuid.UUID) ([]
 			&i.Weight,
 			&i.Rubric,
 			&i.QuestionVersionNo,
+			&i.Config,
 		); err != nil {
 			return nil, err
 		}
@@ -1227,7 +1277,7 @@ func (q *Queries) ListEssayGradeHistory(ctx context.Context, attemptID uuid.UUID
 }
 
 const listQuestionVersions = `-- name: ListQuestionVersions :many
-SELECT id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at FROM question_versions WHERE id = ANY($1::uuid[])
+SELECT id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at, config FROM question_versions WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) ListQuestionVersions(ctx context.Context, ids []uuid.UUID) ([]QuestionVersion, error) {
@@ -1251,6 +1301,7 @@ func (q *Queries) ListQuestionVersions(ctx context.Context, ids []uuid.UUID) ([]
 			&i.Rubric,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.Config,
 		); err != nil {
 			return nil, err
 		}
@@ -1383,7 +1434,7 @@ func (q *Queries) LockParticipant(ctx context.Context, id uuid.UUID) (ExamPartic
 }
 
 const lockResult = `-- name: LockResult :one
-SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at FROM exam_results WHERE attempt_id = $1 FOR UPDATE
+SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at, review_required, metrics FROM exam_results WHERE attempt_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockResult(ctx context.Context, attemptID uuid.UUID) (ExamResult, error) {
@@ -1403,6 +1454,8 @@ func (q *Queries) LockResult(ctx context.Context, attemptID uuid.UUID) (ExamResu
 		&i.ReleasedBy,
 		&i.Version,
 		&i.UpdatedAt,
+		&i.ReviewRequired,
+		&i.Metrics,
 	)
 	return i, err
 }
@@ -1444,7 +1497,7 @@ SELECT ep.id AS participant_id, ep.status AS participant_status, ep.extra_minute
        a.id AS attempt_id, a.status AS attempt_status, a.started_at, a.deadline_at, a.last_seen_at, a.revision,
        (SELECT count(*) FROM exam_answers ea WHERE ea.attempt_id = a.id AND ea.value IS NOT NULL)::bigint AS answered,
        (SELECT count(*) FROM attempt_items ai WHERE ai.attempt_id = a.id)::bigint AS total_items,
-       r.score, r.essay_pending, r.status AS result_status, r.passed
+       r.score, r.essay_pending, r.status AS result_status, r.passed, r.review_required
 FROM exam_participants ep
 JOIN users c ON c.id = ep.candidate_user_id
 LEFT JOIN exam_attempts a ON a.participant_id = ep.id
@@ -1471,6 +1524,7 @@ type MonitorScheduleRow struct {
 	EssayPending      *int32     `json:"essayPending"`
 	ResultStatus      *string    `json:"resultStatus"`
 	Passed            *bool      `json:"passed"`
+	ReviewRequired    *bool      `json:"reviewRequired"`
 }
 
 // Satu query agregat berindeks untuk dashboard monitoring (bukan satu query per peserta).
@@ -1500,6 +1554,7 @@ func (q *Queries) MonitorSchedule(ctx context.Context, scheduleID uuid.UUID) ([]
 			&i.EssayPending,
 			&i.ResultStatus,
 			&i.Passed,
+			&i.ReviewRequired,
 		); err != nil {
 			return nil, err
 		}
@@ -1530,27 +1585,29 @@ func (q *Queries) ReleaseResult(ctx context.Context, arg ReleaseResultParams) (i
 }
 
 const resultsForSchedule = `-- name: ResultsForSchedule :many
-SELECT r.attempt_id, r.org_id, r.application_id, r.earned, r.max_points, r.score, r.essay_pending, r.passed, r.status, r.released_at, r.released_by, r.version, r.updated_at, a.participant_id FROM exam_results r
+SELECT r.attempt_id, r.org_id, r.application_id, r.earned, r.max_points, r.score, r.essay_pending, r.passed, r.status, r.released_at, r.released_by, r.version, r.updated_at, r.review_required, r.metrics, a.participant_id FROM exam_results r
 JOIN exam_attempts a ON a.id = r.attempt_id
 JOIN exam_participants ep ON ep.id = a.participant_id
 WHERE ep.schedule_id = $1
 `
 
 type ResultsForScheduleRow struct {
-	AttemptID     uuid.UUID  `json:"attemptId"`
-	OrgID         uuid.UUID  `json:"orgId"`
-	ApplicationID uuid.UUID  `json:"applicationId"`
-	Earned        float64    `json:"earned"`
-	MaxPoints     float64    `json:"maxPoints"`
-	Score         *float64   `json:"score"`
-	EssayPending  int32      `json:"essayPending"`
-	Passed        *bool      `json:"passed"`
-	Status        string     `json:"status"`
-	ReleasedAt    *time.Time `json:"releasedAt"`
-	ReleasedBy    *uuid.UUID `json:"releasedBy"`
-	Version       int32      `json:"version"`
-	UpdatedAt     time.Time  `json:"updatedAt"`
-	ParticipantID uuid.UUID  `json:"participantId"`
+	AttemptID      uuid.UUID       `json:"attemptId"`
+	OrgID          uuid.UUID       `json:"orgId"`
+	ApplicationID  uuid.UUID       `json:"applicationId"`
+	Earned         float64         `json:"earned"`
+	MaxPoints      float64         `json:"maxPoints"`
+	Score          *float64        `json:"score"`
+	EssayPending   int32           `json:"essayPending"`
+	Passed         *bool           `json:"passed"`
+	Status         string          `json:"status"`
+	ReleasedAt     *time.Time      `json:"releasedAt"`
+	ReleasedBy     *uuid.UUID      `json:"releasedBy"`
+	Version        int32           `json:"version"`
+	UpdatedAt      time.Time       `json:"updatedAt"`
+	ReviewRequired bool            `json:"reviewRequired"`
+	Metrics        json.RawMessage `json:"metrics"`
+	ParticipantID  uuid.UUID       `json:"participantId"`
 }
 
 func (q *Queries) ResultsForSchedule(ctx context.Context, scheduleID uuid.UUID) ([]ResultsForScheduleRow, error) {
@@ -1576,6 +1633,8 @@ func (q *Queries) ResultsForSchedule(ctx context.Context, scheduleID uuid.UUID) 
 			&i.ReleasedBy,
 			&i.Version,
 			&i.UpdatedAt,
+			&i.ReviewRequired,
+			&i.Metrics,
 			&i.ParticipantID,
 		); err != nil {
 			return nil, err

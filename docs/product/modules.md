@@ -101,6 +101,23 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Layar staf | `/staf/ujian`: form "Buat jadwal" (paket, waktu, kesempatan, perangkat, wajib PIN). `/staf/ujian/:id`: panel PIN sesi (terbitkan, ganti, perpanjang) |
 | Batasan (jujur) | Semua info perangkat berasal dari browser dan **dapat dipalsukan** (DevTools, ekstensi, emulator). Kebijakan ini mengarahkan peserta jujur dan memberi instruksi jelas; **bukan** pengaman anti-curang. PIN mencegah mulai dari luar ruang/sesi selama PIN tidak dibagikan. Gunakan bersama pengawasan langsung. Tidak ada deteksi DevTools, paksaan layar penuh, atau kamera |
 
+### Psikotes Kraepelin/Pauli digital (Paket 6 BRD, Bab 5.2, UAT-38/39)
+
+| Aspek | Isi |
+|---|---|
+| Soal | Jenis soal `kraepelin` di bank soal: instruksi + konfigurasi `columns` (5-60), `rows` (10-60), `secondsPerColumn` (10-60) di `question_versions.config`, immutable seperti versi soal lain. Dibuat lewat `POST /exam-banks/{id}/kraepelin` |
+| Paket | Paket yang memuat soal Kraepelin hanya boleh berisi soal itu (subtes terpisah, urutan kolom tetap walau `shuffleItems`). Durasi paket minimal kolom x detik + 3 menit instruksi dan latihan (422 bila kurang) |
+| Deret angka | Dibangkitkan deterministik dari `seed` privat attempt (HMAC-SHA256, angka 1-9 rata lewat rejection sampling, `KraepelinAlgo = 1`). Tiap peserta, kolom, dan soal mendapat deret berbeda dengan sebaran sama; deret tidak disimpan, server membangkitkan ulang untuk menilai. Kunci jawaban tidak pernah dikirim |
+| Protokol | Satu butir attempt per kolom; jawaban `{"digits": "..."}` (0-9, maksimal jumlah baris) lewat autosave berevisi yang sama (receipt, konflik, offline, submit sekali, expiry) |
+| Timer kolom | Berjalan di perangkat agar tes tetap jalan saat koneksi putus; waktu mulai kolom pertama disimpan di draft lokal; tanpa draft (perangkat lain) peserta lanjut dari kolom sesudah kolom terakhir yang terisi. Kolom berpindah otomatis; kolom yang lewat tidak dapat dibuka lagi di UI |
+| Pemeriksaan server | Dari waktu server jawaban tiap kolom diterima: `speed_implausible` (lebih dari 4 jawaban per detik), `column_revisited` (kolom diterima lebih dari 5 detik setelah kolom berikutnya), `duration_exceeded` (rentang simpan melebihi waktu kolom + toleransi). Tanda untuk ditinjau manusia, bukan vonis |
+| Metrik | Per kolom: dijawab, benar, salah. Kecepatan = rata-rata dijawab per kolom; Ketelitian = salah dan persen benar; Keajegan = tertinggi - terendah; Ketahanan = kemiringan regresi linear dijawab per kolom (+ intercept untuk garis tren). Disimpan di `exam_results.metrics`; `earned` = benar, `max_points` = kolom x baris. Tanpa norma |
+| Keputusan | Tidak ada lulus otomatis: `score` dan `passed` NULL, `review_required = true`. Rilis nilai tetap memberi tahu kandidat, tetapi worker **tidak** menjalankan workflow (termasuk edge default "di bawah ambang -> ditolak"); tahap lamaran dipindahkan manual oleh staf |
+| Layar | Peserta: instruksi, kolom latihan 30 detik (tidak dikirim), kolom berwaktu dengan papan angka besar (ponsel) dan keyboard (PC). Staf: formulir soal Kraepelin dan "Paket baru..." di `/staf/bank-soal`; monitor menandai "Perlu ditinjau"; `/staf/kraepelin/:id` menampilkan empat metrik, kurva kerja (SVG) + garis tren, tabel per kolom, dan tanda, tanpa identitas peserta |
+| Akses | Hasil: `exams.manage` atau `exams.grade`, organisasi sama (pola penilaian esai); soal: `exams.manage` |
+| Tes | Unit `TestKraepelin*` (12: deret deterministik/berbeda/rata, kunci, validasi, metrik, regresi, tanda, aturan paket, fakta rilis); integrasi `TestKraepelinBankAndPackageRules`, `TestKraepelinAttemptScoringAndReview`, `TestKraepelinReleaseDoesNotMoveApplication`, `TestKraepelinExpiryComputesMetrics`; Vitest `kraepelin.test.ts`, `kraepelinChart.test.ts`; E2E `kraepelin.spec.ts` (ponsel 390 px) |
+| Di luar paket | Ketelitian & Kecepatan, CFIT, SJT, generator soal per batch, norma psikolog, interpretasi AI |
+
 ## Dashboard dan pelaporan
 
 | Aspek | Isi |

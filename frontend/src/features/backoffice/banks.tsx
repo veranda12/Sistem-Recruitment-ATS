@@ -6,10 +6,27 @@ import { Alert, Button, Field, Input, PageHeader, PageState, Select, Textarea, u
 
 type Bank = { id: string; name: string; category: string; questionCount: number };
 type Pkg = { id: string; key: string; name: string; latestVersionNo: number | null; durationMinutes: number | null; passScore: number | null; itemCount: number | null; publishedAt: string | null };
-type Question = { questionId: string; versionId: string; versionNo: number; kind: string; stem: string; options: { id: string; text: string }[]; answerKey: string[]; weight: number };
+type KConfig = { columns: number; rows: number; secondsPerColumn: number };
+type Question = {
+  questionId: string;
+  versionId: string;
+  versionNo: number;
+  kind: string;
+  stem: string;
+  options: { id: string; text: string }[];
+  answerKey: string[];
+  weight: number;
+  config: Partial<KConfig>;
+};
 type Row = { line: number; kind: string; stem: string; options: string[] | null; key: string[] | null; weight: number; errors: string[] };
 
-const kindLabel: Record<string, string> = { single: "Pilihan tunggal", multiple: "Pilihan jamak", essay: "Esai" };
+const kindLabel: Record<string, string> = { single: "Pilihan tunggal", multiple: "Pilihan jamak", essay: "Esai", kraepelin: "Kraepelin" };
+const NEW_PACKAGE = "__baru__";
+
+/** Durasi paket minimal: semua kolom ditambah 3 menit instruksi dan latihan (sama dengan aturan server). */
+function kraepelinMinMinutes(c: KConfig): number {
+  return Math.ceil((c.columns * c.secondsPerColumn + 180) / 60);
+}
 const template = "jenis;pertanyaan;opsi;kunci;bobot;rubrik\ntunggal;Contoh pertanyaan?;Pilihan A|Pilihan B|Pilihan C;B;1;\nesai;Contoh esai;;;2;Rubrik penilaian";
 
 export function BanksPage() {
@@ -90,7 +107,21 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
   const [preview, setPreview] = useState<{ rows: Row[]; digest: string; valid: boolean; invalidCount: number } | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [pkg, setPkg] = useState({ key: packages[0]?.key ?? "", name: "", duration: "30", pass: "75" });
+  const [pkg, setPkg] = useState({ key: packages[0]?.key ?? NEW_PACKAGE, newKey: "", name: "", duration: "30", pass: "75" });
+  const [kr, setKr] = useState({ stem: "Jumlahkan setiap dua angka yang berdekatan dari atas ke bawah, lalu tulis angka terakhir hasilnya.", columns: "40", rows: "30", seconds: "15" });
+  const selectedKraepelin = q.data?.questions.find((x) => sel.has(x.versionId) && x.kind === "kraepelin");
+
+  const addKraepelin = async () => {
+    setErr(null);
+    try {
+      await post(`/exam-banks/${bankId}/kraepelin`, { stem: kr.stem, columns: Number(kr.columns), rows: Number(kr.rows), secondsPerColumn: Number(kr.seconds) });
+      toast("success", "Soal Kraepelin ditambahkan. Terbitkan sebagai paket tersendiri.");
+      q.reload();
+      onChange();
+    } catch (e) {
+      setErr(e as ApiError);
+    }
+  };
 
   const doPreview = async () => {
     setErr(null);
@@ -118,10 +149,11 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
   const publish = async () => {
     setErr(null);
     try {
-      const r = await post<{ versionNo: number }>(`/exam-packages/${encodeURIComponent(pkg.key)}/versions`, {
+      const key = pkg.key === NEW_PACKAGE ? pkg.newKey.trim() : pkg.key;
+      const r = await post<{ versionNo: number }>(`/exam-packages/${encodeURIComponent(key)}/versions`, {
         name: pkg.name, questionVersionIds: [...sel], durationMinutes: Number(pkg.duration), passScore: Number(pkg.pass), shuffleItems: true, shuffleOptions: true,
       });
-      toast("success", `Paket ${pkg.key} versi ${r.versionNo} diterbitkan. Jadwal baru memakai versi ini.`);
+      toast("success", `Paket ${key} versi ${r.versionNo} diterbitkan. Jadwal baru memakai versi ini.`);
       setSel(new Set());
       onChange();
     } catch (e) {
@@ -171,7 +203,11 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
                       </td>
                       <td className="py-2 pr-3">{x.stem}</td>
                       <td className="py-2 pr-3">{kindLabel[x.kind]}</td>
-                      <td className="py-2 pr-3">{x.answerKey.map((k) => k.toUpperCase()).join(", ") || "-"}</td>
+                      <td className="py-2 pr-3">
+                        {x.kind === "kraepelin"
+                          ? `${x.config.columns} kolom x ${x.config.rows} baris, ${x.config.secondsPerColumn} detik/kolom`
+                          : x.answerKey.map((k) => k.toUpperCase()).join(", ") || "-"}
+                      </td>
                       <td className="py-2">{x.versionNo}</td>
                     </tr>
                   ))}
@@ -193,6 +229,19 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
                       Impor {preview.rows.length} soal
                     </Button>
                   ) : null}
+                </div>
+                <h3 className="mb-2 mt-8 text-[18px]">Tambah soal Kraepelin</h3>
+                <p className="mb-2 text-sm text-ink-2">
+                  Deret angka dibangkitkan berbeda untuk tiap peserta. Hasilnya metrik kurva kerja untuk ditinjau, tanpa lulus otomatis. Terbitkan sebagai paket tersendiri.
+                </p>
+                <div className="flex flex-col gap-3">
+                  <Field label="Instruksi untuk peserta" required>{({ id }) => <Textarea id={id} className="min-h-20" value={kr.stem} onChange={(e) => setKr({ ...kr, stem: e.target.value })} />}</Field>
+                  <div className="grid grid-cols-3 gap-3">
+                    <Field label="Kolom" hint="5-60">{({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} inputMode="numeric" value={kr.columns} onChange={(e) => setKr({ ...kr, columns: e.target.value })} />}</Field>
+                    <Field label="Baris" hint="10-60">{({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} inputMode="numeric" value={kr.rows} onChange={(e) => setKr({ ...kr, rows: e.target.value })} />}</Field>
+                    <Field label="Detik/kolom" hint="10-60">{({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} inputMode="numeric" value={kr.seconds} onChange={(e) => setKr({ ...kr, seconds: e.target.value })} />}</Field>
+                  </div>
+                  <Button onClick={addKraepelin}>Tambah soal Kraepelin</Button>
                 </div>
                 {preview ? (
                   <div className="mt-3">
@@ -221,9 +270,23 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
                             {p.key}
                           </option>
                         ))}
+                        <option value={NEW_PACKAGE}>Paket baru...</option>
                       </Select>
                     )}
                   </Field>
+                  {pkg.key === NEW_PACKAGE ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="Kunci paket baru" required hint="Huruf kecil, angka, tanda hubung.">
+                        {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} value={pkg.newKey} onChange={(e) => setPkg({ ...pkg, newKey: e.target.value })} />}
+                      </Field>
+                      <Field label="Nama paket" required>{({ id }) => <Input id={id} value={pkg.name} onChange={(e) => setPkg({ ...pkg, name: e.target.value })} />}</Field>
+                    </div>
+                  ) : null}
+                  {selectedKraepelin ? (
+                    <p className="text-sm text-ink-2">
+                      Paket Kraepelin: hanya soal ini yang boleh dipilih. Durasi minimal {kraepelinMinMinutes(selectedKraepelin.config as KConfig)} menit. Ambang lulus tidak dipakai.
+                    </p>
+                  ) : null}
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Durasi (menit)" required>{({ id }) => <Input id={id} inputMode="numeric" value={pkg.duration} onChange={(e) => setPkg({ ...pkg, duration: e.target.value })} />}</Field>
                     <Field label="Ambang lulus" required>{({ id }) => <Input id={id} inputMode="decimal" value={pkg.pass} onChange={(e) => setPkg({ ...pkg, pass: e.target.value })} />}</Field>

@@ -9,6 +9,12 @@ INSERT INTO question_versions (question_id, version_no, kind, stem, options, ans
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
+-- name: InsertKraepelinVersion :one
+-- Soal Kraepelin: tanpa opsi dan kunci; deret angka dibangkitkan per attempt dari seed, bukan disimpan.
+INSERT INTO question_versions (question_id, version_no, kind, stem, config, created_by)
+VALUES ($1, $2, 'kraepelin', $3, $4, $5)
+RETURNING *;
+
 -- name: CreateExamPackage :one
 INSERT INTO exam_packages (org_id, key, name) VALUES ($1, $2, $3) RETURNING *;
 
@@ -121,7 +127,7 @@ SELECT *, clock_timestamp()::timestamptz AS db_now FROM exam_attempts WHERE id =
 
 -- name: ListAttemptItems :many
 SELECT ai.item_id, ai.position, ai.option_order, ai.option_map, ai.question_version_id,
-       qv.kind, qv.stem, qv.options, qv.answer_key, qv.weight, qv.rubric, qv.version_no AS question_version_no
+       qv.kind, qv.stem, qv.options, qv.answer_key, qv.weight, qv.rubric, qv.version_no AS question_version_no, qv.config
 FROM attempt_items ai JOIN question_versions qv ON qv.id = ai.question_version_id
 WHERE ai.attempt_id = $1
 ORDER BY ai.position;
@@ -161,8 +167,8 @@ FROM (SELECT sqlc.arg(snapshot)::jsonb AS j) s
 RETURNING *;
 
 -- name: InsertResult :exec
-INSERT INTO exam_results (attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO exam_results (attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, review_required, metrics)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: GetResult :one
 SELECT * FROM exam_results WHERE attempt_id = $1;
@@ -200,7 +206,7 @@ SELECT ep.id AS participant_id, ep.status AS participant_status, ep.extra_minute
        a.id AS attempt_id, a.status AS attempt_status, a.started_at, a.deadline_at, a.last_seen_at, a.revision,
        (SELECT count(*) FROM exam_answers ea WHERE ea.attempt_id = a.id AND ea.value IS NOT NULL)::bigint AS answered,
        (SELECT count(*) FROM attempt_items ai WHERE ai.attempt_id = a.id)::bigint AS total_items,
-       r.score, r.essay_pending, r.status AS result_status, r.passed
+       r.score, r.essay_pending, r.status AS result_status, r.passed, r.review_required
 FROM exam_participants ep
 JOIN users c ON c.id = ep.candidate_user_id
 LEFT JOIN exam_attempts a ON a.participant_id = ep.id
