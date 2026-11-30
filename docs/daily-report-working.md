@@ -8,12 +8,13 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 |---|---|---|---|---|
 | 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Branch `feat/paket-1-track-ptk`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
 | 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Branch `feat/paket-1-track-ptk`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Branch `feat/paket-2-pendidikan-histori`. Ikut merge Paket 2. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Branch `feat/paket-2-pendidikan-histori` (merge dari `a936ea8`). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 5 | Paket 3 BRD: kebijakan perangkat ujian, layar penuh, PIN sesi | Selesai dan diuji. Branch `feat/paket-3-perangkat-pin` (= `2f9a4f2`). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Branch `feat/paket-4-pengumuman-talent-pool`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 7 | Paket 5 BRD: laporan MPP Fulfillment per PTK; rekap status paket dan sisa pekerjaan | Selesai dan diuji. Branch `feat/paket-5-laporan-mpp`, di-merge ke `release/all-paket-ready` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 8 | (belum diisi) | | | |
+| 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Ikut merge Paket 2. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Merge dari `a936ea8`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 5 | Paket 3 BRD: kebijakan perangkat ujian, layar penuh, PIN sesi | Selesai dan diuji. Ujung branch `2f9a4f2`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Ujung branch `d9f61c4`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 7 | Paket 5 BRD: laporan MPP Fulfillment per PTK; rekap status paket dan sisa pekerjaan | Selesai dan diuji. Ujung branch `67e8fe7`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 8 | Penutupan paket BRD ringan: semua paket selesai, branch paket 2 sampai 5 dihapus | Selesai (dokumen dan branch). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 9 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -696,6 +697,38 @@ Belum ada yang di-merge ke `main`. Langkah berikutnya bila disetujui: pull reque
 
 ---
 
-## Pengerjaan 8: (belum diisi)
+## Pengerjaan 8: Penutupan paket BRD ringan, semua paket selesai (2026-11-30, Claude)
+
+### Status
+
+**Kelima paket di `Prompt-Paket-Ringan-BRD.md` selesai dikerjakan, diuji, dan di-merge ke `release/all-paket-ready`** (Paket 1 sampai 5, migrasi `0016` sampai `0021`). Belum ada yang di-merge ke `main`; langkah berikutnya adalah pull request `release/all-paket-ready` → `main` setelah ditinjau. Tidak ada perubahan kode di pengerjaan ini.
+
+| Paket | Isi | Merge di `release/all-paket-ready` | Ujung branch | Pengerjaan |
+|---|---|---|---|---|
+| 1 | Track, field PTK, kuota, template workflow; workflow sesuai track, terbit wajib PTK | `c0a1b18` | `fef8904` (`feat/paket-1-track-ptk`, tetap ada) | 1, 2 |
+| 2 | Pendidikan minimum, kategori histori lamaran (+ perbaikan dokumen) | `a648a6f` | `a936ea8` | 3, 4 |
+| 3 | Kebijakan perangkat ujian, layar penuh, PIN sesi | `d972a19` | `2f9a4f2` | 5 |
+| 4 | Pengumuman bertarget, opt-in talent pool | `2dd5f7a` | `d9f61c4` | 6 |
+| 5 | Laporan MPP Fulfillment per PTK | `1c22ac0` | `67e8fe7` | 7 |
+
+Sisa pekerjaan yang sengaja ditunda dan kebutuhan BRD di luar paket ringan tetap tercatat di tabel "Sisa pekerjaan" Pengerjaan 7.
+
+### Branch
+
+Atas permintaan pemilik, branch `feat/paket-2-pendidikan-histori`, `feat/paket-3-perangkat-pin`, `feat/paket-4-pengumuman-talent-pool`, dan `feat/paket-5-laporan-mpp` dihapus dari GitHub dan laptop pemilik. `feat/paket-1-track-ptk` **tetap ada** (milik Deni). Sebelum dihapus, setiap ujung branch dipastikan terkandung di `release/all-paket-ready` (`git merge-base --is-ancestor`), sehingga tidak ada commit yang hilang. Bila sebuah branch paket perlu dibuat ulang: `git branch <nama> <ujung branch>` dari tabel di atas.
+
+Branch yang tersisa: `main`, `feat/paket-1-track-ptk`, `release/all-paket-ready`. Paket berikutnya dibuat dari `release/all-paket-ready` (`feat/paket-N-...`) lalu di-merge kembali dengan `--no-ff`.
+
+### Dokumen yang diubah
+
+| File | Isi |
+|---|---|
+| `docs/daily-report-working.md` | Indeks: status pengerjaan 3 sampai 7 menyebut ujung commit dan penghapusan branch (kolom status saja); bagian ini |
+| `docs/STATUS.md` | Baris "Paket BRD ringan 1 sampai 5" di tabel fase |
+| `docs/handover/handover.md` | Baris paket BRD ringan di "Paket yang diserahkan" |
+
+---
+
+## Pengerjaan 9: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._
