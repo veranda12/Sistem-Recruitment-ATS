@@ -19,7 +19,7 @@ Ringkasan urutannya:
 
 | Tool | Versi minimal | Teruji | Wajib? |
 |---|---|---|---|
-| Go | 1.24 | 1.24.5 | Ya |
+| Go | 1.24 (`go.mod` meminta 1.26; toolchain-nya diunduh otomatis saat build pertama) | 1.24.5 | Ya |
 | Node.js dan npm | 20.19 / 10 | 24.22.1 / 11.19.1 | Ya |
 | PostgreSQL (server dan `psql`) | 17 | 17.5 (installer EDB) | Ya |
 | Poppler | 24.08 | 24.08.0 | Hanya untuk fitur isi profil dari CV |
@@ -69,7 +69,7 @@ pembaruan ini dan `SCAN_COMMAND` masih kosong, CV akan tertahan di "Menunggu pem
 secara manual, dengan path yang sesuai lokasi repository Anda (tanpa spasi):
 
 ```
-SCAN_COMMAND="powershell -NoProfile -ExecutionPolicy Bypass -File D:\Portfoliots\ops\windows\dev-scan.ps1"
+SCAN_COMMAND="powershell -NoProfile -ExecutionPolicy Bypass -File D:\Portfolio\ats\ops\windows\dev-scan.ps1"
 ```
 
 Di server produksi, isi dengan pemindai sungguhan, misalnya `clamdscan --no-summary`.
@@ -207,10 +207,10 @@ createdb -h localhost -p 5432 -U USER -E UTF8 -T template0 ats_dev
 .\backend\bin\migrate.exe up
 ```
 
-Hasil yang benar, contohnya:
+Hasil yang benar, contohnya (angka versi sama dengan nomor berkas terakhir di `backend\db\migrations`):
 
 ```
-versi skema: 9 dirty=false
+versi skema: 18 dirty=false
 ```
 
 Catatan tentang migrasi:

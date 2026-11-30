@@ -421,6 +421,11 @@ var Specs = map[string]settingSpec{
 	"security.session_idle_staff_minutes": {"Batas idle sesi staf (menit)", intRange(5, 240)},
 	"exam.default_max_attempts":           {"Kesempatan ujian bawaan", intRange(1, 5)},
 	"exam.default_extra_minutes_cap":      {"Batas akomodasi waktu (menit)", intRange(0, 240)},
+	// Cooldown histori per track (BRD 4.3): lamaran ditolak di track sama dalam masa ini memberi kategori Kuning.
+	// Bawaan 6 bulan bila belum diatur (recruitment.DefaultCooldownMonths).
+	"history.cooldown_months.OPERATOR": {"Cooldown histori track Operator (bulan)", intRange(1, 60)},
+	"history.cooldown_months.STAFF":    {"Cooldown histori track Staff (bulan)", intRange(1, 60)},
+	"history.cooldown_months.MT_S1_D4": {"Cooldown histori track MT S1/D4 (bulan)", intRange(1, 60)},
 }
 
 // GET /admin/settings
@@ -486,16 +491,13 @@ func (h *Handler) PutSetting(c *gin.Context) {
 		platform.Fail(c, platform.ErrValidation(map[string]string{"reason": "Alasan perubahan wajib diisi."}))
 		return
 	}
-	eff := time.Now()
-	if req.EffectiveAt != nil {
-		eff = *req.EffectiveAt
-	}
 	ctx := c.Request.Context()
 	var out sqlc.SystemSetting
 	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)
 		var err error
-		out, err = q.UpsertSetting(ctx, sqlc.UpsertSettingParams{OrgID: h.OrgID, Key: key, Value: req.Value, EffectiveAt: eff, UpdatedBy: &p.UserID, ExpectedVersion: req.ExpectedVersion})
+		// Tanpa effectiveAt: berlaku sejak jam database saat ini (lihat GetEffectiveSetting).
+		out, err = q.UpsertSetting(ctx, sqlc.UpsertSettingParams{OrgID: h.OrgID, Key: key, Value: req.Value, EffectiveAt: req.EffectiveAt, UpdatedBy: &p.UserID, ExpectedVersion: req.ExpectedVersion})
 		if platform.IsNoRows(err) {
 			return platform.ErrConflict("stale_version", "Pengaturan sudah diubah orang lain. Muat ulang.")
 		}
@@ -503,10 +505,10 @@ func (h *Handler) PutSetting(c *gin.Context) {
 			return err
 		}
 		if err := q.InsertSettingHistory(ctx, sqlc.InsertSettingHistoryParams{OrgID: h.OrgID, Key: key, Version: out.Version, Value: req.Value,
-			EffectiveAt: eff, ChangedBy: &p.UserID, Reason: req.Reason}); err != nil {
+			EffectiveAt: out.EffectiveAt, ChangedBy: &p.UserID, Reason: req.Reason}); err != nil {
 			return err
 		}
-		return h.audit(ctx, q, c, "settings.update", "setting", key, req.Reason, map[string]any{"version": out.Version, "effective_at": eff})
+		return h.audit(ctx, q, c, "settings.update", "setting", key, req.Reason, map[string]any{"version": out.Version, "effective_at": out.EffectiveAt})
 	})
 	if err != nil {
 		platform.Fail(c, err)

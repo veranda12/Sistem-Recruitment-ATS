@@ -88,9 +88,18 @@ SELECT * FROM system_settings WHERE org_id = $1 AND key = $2;
 -- name: ListSettings :many
 SELECT * FROM system_settings WHERE org_id = $1 ORDER BY key;
 
+-- name: GetEffectiveSetting :one
+-- Nilai yang berlaku sekarang: versi terbaru yang waktu berlakunya sudah tiba (jam database). Versi terjadwal belum
+-- berlaku; revisi yang lebih baru menggantikan jadwal versi sebelumnya.
+SELECT value, version, effective_at FROM system_setting_history
+WHERE org_id = $1 AND key = $2 AND effective_at <= now()
+ORDER BY version DESC
+LIMIT 1;
+
 -- name: UpsertSetting :one
+-- effective_at kosong = jam database saat ini, agar sejalan dengan GetEffectiveSetting.
 INSERT INTO system_settings (org_id, key, value, version, effective_at, updated_by)
-VALUES (@org_id, @key, @value, 1, @effective_at, @updated_by)
+VALUES (@org_id, @key, @value, 1, COALESCE(sqlc.narg(effective_at)::timestamptz, now()), @updated_by)
 ON CONFLICT (org_id, key) DO UPDATE SET value = EXCLUDED.value, version = system_settings.version + 1,
        effective_at = EXCLUDED.effective_at, updated_by = EXCLUDED.updated_by, updated_at = now()
 WHERE system_settings.version = @expected_version::int

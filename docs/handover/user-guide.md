@@ -6,7 +6,7 @@ Semua layar berbahasa Indonesia, mendukung keyboard penuh dan layar ponsel. Wakt
 
 1. **Daftar** di `/daftar`: nama sesuai KTP, email, NIK (16 digit, disimpan terenkripsi, tampil tersamar), kata sandi minimal 10 karakter berisi huruf dan angka, persetujuan pemberitahuan privasi. Respons selalu "Pendaftaran diproses"; buka tautan verifikasi di email.
 2. **Lengkapi profil** di *Profil*: telepon, tanggal lahir, kota, minimal satu pendidikan. Unggah CV/dokumen (PDF, DOCX, JPG, PNG, maks 5 MB). Dokumen bisa dibuka setelah lolos pemindaian keamanan.
-3. **Melamar**: buka lowongan, tekan *Lamar posisi ini*, konfirmasi. Profil saat itu disalin ke lamaran; perubahan profil berikutnya tidak mengubah lamaran yang sudah terkirim. Satu lamaran per lowongan.
+3. **Melamar**: buka lowongan, tekan *Lamar posisi ini*, konfirmasi. Profil saat itu disalin ke lamaran; perubahan profil berikutnya tidak mengubah lamaran yang sudah terkirim. Satu lamaran per lowongan. Bila lowongan mencantumkan *Syarat pendidikan* (misalnya minimal S1/D4 dan IPK minimal), syarat itu diperiksa dari riwayat pendidikan di profil Anda saat melamar. Bila belum terpenuhi, alasannya tampil dan lamaran tidak terkirim; perbarui riwayat pendidikan bila datanya keliru.
 4. **Pantau** di *Lamaran saya* dan *Kotak masuk*. Lamaran aktif dapat *ditarik*; interview terjadwal ikut dibatalkan.
 5. **Ujian** di menu *Ujian*: tekan *Mulai ujian* saat jadwal terbuka. Selama ujian:
    - Jawaban tersimpan otomatis. Label *Tersimpan pukul ...* berarti server sudah menerima.
@@ -20,14 +20,15 @@ Semua layar berbahasa Indonesia, mendukung keyboard penuh dan layar ponsel. Wakt
 ## Recruiter
 
 - *Lamaran*: daftar lamaran dalam unit/lowongan yang ditugaskan (filter status). Lamaran di luar akses tidak terlihat.
-- *Detail lamaran*: data saat melamar, dokumen, histori tahap (pelaku, waktu, alasan), interview, scorecard, lamaran lain kandidat yang masih dalam akses Anda.
+- *Detail lamaran*: data saat melamar, dokumen, histori tahap (pelaku, waktu, alasan), interview, scorecard, lamaran lain kandidat yang masih dalam akses Anda, dan *Kategori histori*. **Kuning: perlu ditinjau** berarti kandidat pernah ditolak di track yang sama dalam masa cooldown; alasannya mencantumkan tanggal, tahap, dan masa cooldown. Kategori ini hanya informasi: lamaran tidak ditolak otomatis dan tahapnya tidak berubah. Lamaran di luar akses Anda hanya tampil sebagai track dan tanggal.
 - Tindakan: pindah tahap sesuai workflow (dengan catatan), *Tolak* (alasan wajib), *Jadwalkan interview* (zona waktu, interviewer; bentrok jadwal ditolak), *Jadwalkan ulang* / *Batalkan* (alasan wajib, kandidat diberi tahu), *Kirim pemberitahuan keputusan* setelah keputusan akhir (sekali).
 - Bila muncul "sudah diubah orang lain", muat ulang lalu ulangi.
 
 ## HR Admin
 
 Semua kemampuan recruiter dalam unitnya, ditambah:
-- *Lowongan*: buat draft, terbitkan, tutup. Lowongan hanya dapat diterbitkan bila dibuat dari permintaan tenaga kerja yang sudah disetujui. Workflow mengikuti track: lowongan Management Trainee wajib memakai workflow track MT.
+- *Lowongan*: buat draft, terbitkan, tutup. Lowongan hanya dapat diterbitkan bila dibuat dari permintaan tenaga kerja yang sudah disetujui. Workflow mengikuti track: lowongan Management Trainee wajib memakai workflow track MT. *Pendidikan minimum* dan *IPK minimum* diisi saat lowongan dibuat dan tidak dapat diubah sesudahnya; lowongan Management Trainee wajib minimal S1/D4.
+- *Pengaturan*: masa cooldown histori per track (`history.cooldown_months.*`, bawaan 6 bulan). Perubahan beralasan, berversi, dan dapat dijadwalkan; nilai terjadwal baru berlaku pada waktunya.
 - *Permintaan tenaga kerja*: setujui/tolak (tidak untuk permintaan sendiri).
 - *Ujian*: undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow).
 - *Workflow*: ubah draft, validasi, simulasi, terbitkan, aktifkan kembali versi lama (untuk lamaran baru).

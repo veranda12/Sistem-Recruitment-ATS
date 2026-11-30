@@ -4,13 +4,12 @@
 
 | Tool | Teruji | Catatan |
 |---|---|---|
-| Go | 1.24.5 | `go version` |
+| Go | 1.24.5 | `go version`. `go.mod` meminta 1.26; Go 1.24/1.25 mengunduh toolchain itu otomatis (`GOTOOLCHAIN=auto`) |
 | Node.js / npm | 24.22.1 / 11.19.1 | Minimal 20.19 |
 | PostgreSQL | 17.5 (installer EDB) | Tambahkan `C:\Program Files\PostgreSQL\17\bin` ke PATH |
 | sqlc | 1.29.0 | Hanya untuk mengubah query. Unduh `sqlc_1.29.0_windows_amd64.zip` |
 | k6 | 1.0.0 | Hanya untuk uji beban |
-| Redis | 8.10.3 (redis-windows, msys2) di `tools
-edis` | Tidak wajib; lihat bagian Redis |
+| Redis | 8.10.3 (redis-windows, msys2) di `toolsedis` | Tidak wajib; lihat bagian Redis |
 | ClamAV | 1.5.5 (zip resmi Cisco-Talos) di `D:\Tools\ClamAV` | Tidak wajib; pemindai dokumen sungguhan, lihat bagian Pemindai |
 | GCC (MinGW-w64, WinLibs UCRT) | 16.2.0 di `D:\Tools\WinLibs` | Hanya untuk `go test -race` (cgo) |
 
@@ -75,7 +74,7 @@ Kode keluar ClamAV sama dengan kontrak `SCAN_COMMAND`: 0 bersih, 1 terinfeksi, l
 Catatan pengujian di Windows (2026-11-23):
 
 - **Defender dan EICAR.** Windows Defender memblokir pembukaan berkas EICAR (galat Windows 225) sebelum ClamAV membacanya. Akibatnya `clamdscan` keluar 2 dan dokumen tetap tertahan, bukan ditandai terinfeksi.
-- **Uji jalur terinfeksi.** Gunakan signature lokal sementara: `sigtool --md5 berkas > dbts-uji.hdb`, lalu `clamdscan --reload`. Hapus `.hdb` itu setelah selesai.
+- **Uji jalur terinfeksi.** Gunakan signature lokal sementara: `sigtool --md5 berkas > db\ats-uji.hdb`, lalu `clamdscan --reload`. Hapus `.hdb` itu setelah selesai.
 - **Gunakan `clamdscan`, bukan `clamscan`.** `clamscan` keluar 0 (hanya peringatan) bila berkas tidak dapat dibuka.
 
 ## Race detector

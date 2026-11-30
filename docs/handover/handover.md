@@ -4,7 +4,7 @@
 
 | Komponen | Lokasi |
 |---|---|
-| Source code + riwayat Git | Repository ini (belum di-push ke remote mana pun; tidak ada deploy eksternal) |
+| Source code + riwayat Git | Repository ini (remote `origin` di GitHub, `veranda12/Sistem-Recruitment-ATS`; tidak ada deploy eksternal) |
 | Kontrak API | `contracts/openapi.yaml` |
 | Arsitektur, ADR, ERD | `docs/architecture/` |
 | Spesifikasi modul, otorisasi, asumsi, privasi | `docs/product/` |

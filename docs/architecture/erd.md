@@ -1,6 +1,6 @@
 # ERD dan Kamus Data
 
-Sumber kebenaran skema: `backend/db/migrations/*.up.sql` (versi 6). Diagram ini merangkum relasi utama; kolom audit (`created_at`, `updated_at`, `version`) tidak semuanya ditampilkan.
+Sumber kebenaran skema: `backend/db/migrations/*.up.sql` (versi 18 di branch ini). Diagram ini merangkum relasi utama sampai migrasi 0006; kolom audit (`created_at`, `updated_at`, `version`) tidak semuanya ditampilkan. Tabel dan kolom dari migrasi 0007 sampai 0018 dirangkum di bagian [Tambahan setelah migrasi 0006](#tambahan-setelah-migrasi-0006).
 
 ```mermaid
 erDiagram
@@ -89,9 +89,26 @@ erDiagram
 | `audit_logs` | | Actor, action, target, scope unit, outcome, reason, request ID, detail. Append-only (trigger). |
 | `idempotency_keys` | | Scope aktor + operasi + resource + key; digest payload + respons disimpan di transaksi yang sama. |
 
+## Tambahan setelah migrasi 0006
+
+| Migrasi | Tabel / kolom | Makna / aturan |
+|---|---|---|
+| 0007_mfa | `users.mfa_last_step`, `mfa_recovery_codes` | TOTP staf; langkah terakhir yang dipakai mencegah replay kode; kode pemulihan disimpan sebagai digest, sekali pakai |
+| 0008_cv_parsing | `cv_parse_runs`, `cv_parse_pages`, `cv_parse_artifacts`, `cv_field_suggestions`, `cv_evidence_refs`, `cv_suggestion_evidence`, `cv_review_events`; `candidate_skills`, `candidate_languages`, `candidate_links`, `candidate_projects` | Run pembacaan CV adalah sumber kebenaran antrean: `fence` naik setiap klaim, `lease_owner`/`lease_until`; worker yang kehilangan lease tidak dapat menulis hasil. Detail di `docs/cv-parsing.md` |
+| 0009_cv_parse_timing | `cv_parse_runs.claimed_at` | Waktu proses dihitung sejak klaim |
+| 0010_message_templates | `message_templates` | Template email/WhatsApp berversi yang dapat diubah admin |
+| 0011_whatsapp | `candidate_profiles.whatsapp_opt_in_at`, `email_deliveries.channel` (`email`/`whatsapp`) | Persetujuan kandidat untuk WhatsApp; log pengiriman per kanal |
+| 0012_exam_activity | `exam_attempt_events` | Log perilaku peserta (pindah tab, keluar layar penuh, tempel teks), urut per `client_seq` |
+| 0013_custom_roles | `roles.version`, `roles.updated_at`, `roles.archived_at` | Peran kustom dengan versi dan arsip |
+| 0014_privacy | `users.anonymized_at`, `users.legal_hold_at`, `users.legal_hold_reason`; izin `privacy.manage` | Anonimisasi dan legal hold; lihat Kebijakan penghapusan |
+| 0015_super_admin_all | trigger `permissions_grant_super_admin` | Super Admin memegang semua izin, termasuk izin baru dari migrasi berikutnya |
+| 0016_track_ptk | `requisitions.track`, `line`, `target_join_date`, `reason_category`; `job_openings.track`, `job_openings.quota` | Track `OPERATOR`/`STAFF`/`MT_S1_D4`. FK komposit `(org_id, requisition_id, track)` memaksa track lowongan sama dengan requisition. `quota >= 1`; total kuota lowongan draft/published per requisition tidak melebihi headcount (diperiksa aplikasi setelah requisition di-lock) |
+| 0017_workflow_track | `workflows.track` | NULL = workflow umum (OPERATOR/STAFF). Workflow ber-track hanya untuk lowongan track yang sama; lowongan `MT_S1_D4` wajib workflow track MT. Diperiksa aplikasi saat lowongan dibuat dan diterbitkan |
+| 0018_pendidikan_minimum | `job_openings.min_education`, `job_openings.min_gpa` | Jenjang minimum `SMA_SMK` < `D3` < `S1_D4` < `S2` (NULL = tanpa syarat); IPK minimum 0 sampai 4, hanya bersama jenjang (CHECK). Diperiksa aplikasi saat melamar terhadap profil terkini. Cooldown histori disimpan sebagai pengaturan `history.cooldown_months.<TRACK>` di `system_settings`, bukan kolom |
+
 ## Kebijakan penghapusan
 
-FK histori penting memakai `ON DELETE RESTRICT`. Tabel bukti (`audit_logs`, `transition_history`, `application_snapshots`, `workflow_versions`, `question_versions`, `exam_package_versions`, `exam_submissions`, `essay_grades`, `interview_changes`, `system_setting_history`) menolak UPDATE/DELETE lewat trigger `forbid_mutation`. Penghapusan data pribadi atas permintaan subjek data mengikuti prosedur di `docs/product/privacy.md` (anonimisasi kolom identitas, bukan penghapusan baris bukti), dan menunggu keputusan pemilik kebijakan.
+FK histori penting memakai `ON DELETE RESTRICT`. Tabel bukti (`audit_logs`, `transition_history`, `application_snapshots`, `workflow_versions`, `question_versions`, `exam_package_versions`, `exam_submissions`, `essay_grades`, `interview_changes`, `system_setting_history`) menolak UPDATE/DELETE lewat trigger `forbid_mutation`. Sejak migrasi 0014, `application_snapshots` dan `exam_submissions` memakai `forbid_mutation_unless_erasure`: UPDATE hanya diizinkan di transaksi anonimisasi yang menjalankan `SET LOCAL ats.privacy_erasure = 'on'`, DELETE tetap ditolak. Penghapusan data pribadi atas permintaan subjek data mengikuti prosedur di `docs/product/privacy.md` (anonimisasi kolom identitas, bukan penghapusan baris bukti). Retensi otomatis tersedia tetapi mati secara bawaan sampai nilai retensi diputuskan pemilik kebijakan.
 
 ## Indeks akses utama
 

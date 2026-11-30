@@ -50,9 +50,9 @@ func (q *Queries) AssignRecruiter(ctx context.Context, arg AssignRecruiterParams
 }
 
 const createJob = `-- name: CreateJob :one
-INSERT INTO job_openings (org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, closes_at, created_by, track, quota)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota
+INSERT INTO job_openings (org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, closes_at, created_by, track, quota, min_education, min_gpa)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota, min_education, min_gpa
 `
 
 type CreateJobParams struct {
@@ -70,6 +70,8 @@ type CreateJobParams struct {
 	CreatedBy      uuid.UUID  `json:"createdBy"`
 	Track          string     `json:"track"`
 	Quota          int32      `json:"quota"`
+	MinEducation   *string    `json:"minEducation"`
+	MinGpa         *float64   `json:"minGpa"`
 }
 
 func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (JobOpening, error) {
@@ -88,6 +90,8 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (JobOpenin
 		arg.CreatedBy,
 		arg.Track,
 		arg.Quota,
+		arg.MinEducation,
+		arg.MinGpa,
 	)
 	var i JobOpening
 	err := row.Scan(
@@ -112,12 +116,14 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (JobOpenin
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 	)
 	return i, err
 }
 
 const getApplication = `-- name: GetApplication :one
-SELECT a.id, a.org_id, a.job_id, a.candidate_user_id, a.unit_id, a.workflow_version_id, a.stage_key, a.status, a.applied_at, a.stage_entered_at, a.recruiter_user_id, a.shortlisted, a.version, a.updated_at, a.decision_notified_at, a.decision_notified_by, j.title AS job_title, j.slug AS job_slug, u.name AS unit_name,
+SELECT a.id, a.org_id, a.job_id, a.candidate_user_id, a.unit_id, a.workflow_version_id, a.stage_key, a.status, a.applied_at, a.stage_entered_at, a.recruiter_user_id, a.shortlisted, a.version, a.updated_at, a.decision_notified_at, a.decision_notified_by, j.title AS job_title, j.slug AS job_slug, j.track AS job_track, u.name AS unit_name,
        s.name AS stage_name, s.type AS stage_type,
        c.email AS candidate_email, c.display_name AS candidate_name,
        r.display_name AS recruiter_name
@@ -149,6 +155,7 @@ type GetApplicationRow struct {
 	DecisionNotifiedBy *uuid.UUID `json:"decisionNotifiedBy"`
 	JobTitle           string     `json:"jobTitle"`
 	JobSlug            string     `json:"jobSlug"`
+	JobTrack           string     `json:"jobTrack"`
 	UnitName           string     `json:"unitName"`
 	StageName          string     `json:"stageName"`
 	StageType          string     `json:"stageType"`
@@ -179,6 +186,7 @@ func (q *Queries) GetApplication(ctx context.Context, id uuid.UUID) (GetApplicat
 		&i.DecisionNotifiedBy,
 		&i.JobTitle,
 		&i.JobSlug,
+		&i.JobTrack,
 		&i.UnitName,
 		&i.StageName,
 		&i.StageType,
@@ -234,7 +242,7 @@ func (q *Queries) GetApplicationSnapshot(ctx context.Context, applicationID uuid
 }
 
 const getJob = `-- name: GetJob :one
-SELECT j.id, j.org_id, j.requisition_id, j.unit_id, j.location_id, j.workflow_id, j.slug, j.title, j.employment_type, j.description, j.requirements, j.status, j.published_at, j.closes_at, j.closed_at, j.created_by, j.version, j.created_at, j.updated_at, j.track, j.quota, u.code AS unit_code, u.name AS unit_name, l.code AS location_code, l.name AS location_name, l.city
+SELECT j.id, j.org_id, j.requisition_id, j.unit_id, j.location_id, j.workflow_id, j.slug, j.title, j.employment_type, j.description, j.requirements, j.status, j.published_at, j.closes_at, j.closed_at, j.created_by, j.version, j.created_at, j.updated_at, j.track, j.quota, j.min_education, j.min_gpa, u.code AS unit_code, u.name AS unit_name, l.code AS location_code, l.name AS location_name, l.city
 FROM job_openings j
 JOIN units u ON u.id = j.unit_id
 JOIN locations l ON l.id = j.location_id
@@ -263,6 +271,8 @@ type GetJobRow struct {
 	UpdatedAt      time.Time  `json:"updatedAt"`
 	Track          string     `json:"track"`
 	Quota          int32      `json:"quota"`
+	MinEducation   *string    `json:"minEducation"`
+	MinGpa         *float64   `json:"minGpa"`
 	UnitCode       string     `json:"unitCode"`
 	UnitName       string     `json:"unitName"`
 	LocationCode   string     `json:"locationCode"`
@@ -295,6 +305,8 @@ func (q *Queries) GetJob(ctx context.Context, id uuid.UUID) (GetJobRow, error) {
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 		&i.UnitCode,
 		&i.UnitName,
 		&i.LocationCode,
@@ -305,7 +317,7 @@ func (q *Queries) GetJob(ctx context.Context, id uuid.UUID) (GetJobRow, error) {
 }
 
 const getJobBySlug = `-- name: GetJobBySlug :one
-SELECT j.id, j.org_id, j.requisition_id, j.unit_id, j.location_id, j.workflow_id, j.slug, j.title, j.employment_type, j.description, j.requirements, j.status, j.published_at, j.closes_at, j.closed_at, j.created_by, j.version, j.created_at, j.updated_at, j.track, j.quota, u.code AS unit_code, u.name AS unit_name, l.code AS location_code, l.name AS location_name, l.city
+SELECT j.id, j.org_id, j.requisition_id, j.unit_id, j.location_id, j.workflow_id, j.slug, j.title, j.employment_type, j.description, j.requirements, j.status, j.published_at, j.closes_at, j.closed_at, j.created_by, j.version, j.created_at, j.updated_at, j.track, j.quota, j.min_education, j.min_gpa, u.code AS unit_code, u.name AS unit_name, l.code AS location_code, l.name AS location_name, l.city
 FROM job_openings j
 JOIN units u ON u.id = j.unit_id
 JOIN locations l ON l.id = j.location_id
@@ -339,6 +351,8 @@ type GetJobBySlugRow struct {
 	UpdatedAt      time.Time  `json:"updatedAt"`
 	Track          string     `json:"track"`
 	Quota          int32      `json:"quota"`
+	MinEducation   *string    `json:"minEducation"`
+	MinGpa         *float64   `json:"minGpa"`
 	UnitCode       string     `json:"unitCode"`
 	UnitName       string     `json:"unitName"`
 	LocationCode   string     `json:"locationCode"`
@@ -371,6 +385,8 @@ func (q *Queries) GetJobBySlug(ctx context.Context, arg GetJobBySlugParams) (Get
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 		&i.UnitCode,
 		&i.UnitName,
 		&i.LocationCode,
@@ -651,7 +667,10 @@ func (q *Queries) ListLocations(ctx context.Context, orgID uuid.UUID) ([]Locatio
 }
 
 const listOtherApplicationsOfCandidate = `-- name: ListOtherApplicationsOfCandidate :many
-SELECT a.id, a.status, a.stage_key, a.applied_at, a.unit_id, a.job_id, j.title AS job_title
+SELECT a.id, a.status, a.stage_key, a.applied_at, a.stage_entered_at, a.unit_id, a.job_id, j.title AS job_title, j.track AS job_track,
+       COALESCE((SELECT ws.name FROM transition_history t
+                 JOIN workflow_stages ws ON ws.workflow_version_id = a.workflow_version_id AND ws.key = t.from_stage
+                 WHERE t.application_id = a.id ORDER BY t.created_at DESC LIMIT 1), '')::text AS last_from_stage
 FROM job_applications a
 JOIN job_openings j ON j.id = a.job_id
 WHERE a.candidate_user_id = $1 AND a.id <> $2
@@ -664,15 +683,19 @@ type ListOtherApplicationsOfCandidateParams struct {
 }
 
 type ListOtherApplicationsOfCandidateRow struct {
-	ID        uuid.UUID `json:"id"`
-	Status    string    `json:"status"`
-	StageKey  string    `json:"stageKey"`
-	AppliedAt time.Time `json:"appliedAt"`
-	UnitID    uuid.UUID `json:"unitId"`
-	JobID     uuid.UUID `json:"jobId"`
-	JobTitle  string    `json:"jobTitle"`
+	ID             uuid.UUID `json:"id"`
+	Status         string    `json:"status"`
+	StageKey       string    `json:"stageKey"`
+	AppliedAt      time.Time `json:"appliedAt"`
+	StageEnteredAt time.Time `json:"stageEnteredAt"`
+	UnitID         uuid.UUID `json:"unitId"`
+	JobID          uuid.UUID `json:"jobId"`
+	JobTitle       string    `json:"jobTitle"`
+	JobTrack       string    `json:"jobTrack"`
+	LastFromStage  string    `json:"lastFromStage"`
 }
 
+// last_from_stage: nama tahap asal transisi terakhir (untuk lamaran ditolak = tahap tempat ia ditolak).
 func (q *Queries) ListOtherApplicationsOfCandidate(ctx context.Context, arg ListOtherApplicationsOfCandidateParams) ([]ListOtherApplicationsOfCandidateRow, error) {
 	rows, err := q.db.Query(ctx, listOtherApplicationsOfCandidate, arg.CandidateUserID, arg.ID)
 	if err != nil {
@@ -687,9 +710,12 @@ func (q *Queries) ListOtherApplicationsOfCandidate(ctx context.Context, arg List
 			&i.Status,
 			&i.StageKey,
 			&i.AppliedAt,
+			&i.StageEnteredAt,
 			&i.UnitID,
 			&i.JobID,
 			&i.JobTitle,
+			&i.JobTrack,
+			&i.LastFromStage,
 		); err != nil {
 			return nil, err
 		}
@@ -899,7 +925,7 @@ func (q *Queries) ListStaffApplications(ctx context.Context, arg ListStaffApplic
 }
 
 const listStaffJobs = `-- name: ListStaffJobs :many
-SELECT j.id, j.slug, j.title, j.employment_type, j.track, j.quota, j.status, j.published_at, j.closes_at, j.unit_id, j.version,
+SELECT j.id, j.slug, j.title, j.employment_type, j.track, j.quota, j.min_education, j.min_gpa, j.status, j.published_at, j.closes_at, j.unit_id, j.version,
        u.name AS unit_name, l.name AS location_name,
        (SELECT count(*) FROM job_applications a WHERE a.job_id = j.id)::bigint AS application_count
 FROM job_openings j
@@ -925,6 +951,8 @@ type ListStaffJobsRow struct {
 	EmploymentType   string     `json:"employmentType"`
 	Track            string     `json:"track"`
 	Quota            int32      `json:"quota"`
+	MinEducation     *string    `json:"minEducation"`
+	MinGpa           *float64   `json:"minGpa"`
 	Status           string     `json:"status"`
 	PublishedAt      *time.Time `json:"publishedAt"`
 	ClosesAt         *time.Time `json:"closesAt"`
@@ -956,6 +984,8 @@ func (q *Queries) ListStaffJobs(ctx context.Context, arg ListStaffJobsParams) ([
 			&i.EmploymentType,
 			&i.Track,
 			&i.Quota,
+			&i.MinEducation,
+			&i.MinGpa,
 			&i.Status,
 			&i.PublishedAt,
 			&i.ClosesAt,
@@ -1133,7 +1163,7 @@ func (q *Queries) LockJobForApply(ctx context.Context, id uuid.UUID) (LockJobFor
 }
 
 const lockJobForUpdate = `-- name: LockJobForUpdate :one
-SELECT id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota FROM job_openings WHERE id = $1 FOR UPDATE
+SELECT id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota, min_education, min_gpa FROM job_openings WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockJobForUpdate(ctx context.Context, id uuid.UUID) (JobOpening, error) {
@@ -1161,6 +1191,8 @@ func (q *Queries) LockJobForUpdate(ctx context.Context, id uuid.UUID) (JobOpenin
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 	)
 	return i, err
 }
@@ -1207,7 +1239,7 @@ UPDATE job_openings SET status = $1,
        closed_at = CASE WHEN $1 = 'closed' THEN now() ELSE NULL END,
        version = version + 1, updated_at = now()
 WHERE id = $2 AND version = $3
-RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota
+RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota, min_education, min_gpa
 `
 
 type SetJobStatusParams struct {
@@ -1241,6 +1273,8 @@ func (q *Queries) SetJobStatus(ctx context.Context, arg SetJobStatusParams) (Job
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 	)
 	return i, err
 }
@@ -1307,7 +1341,7 @@ const updateJobContent = `-- name: UpdateJobContent :one
 UPDATE job_openings SET title = $3, employment_type = $4, description = $5, requirements = $6,
        location_id = $7, closes_at = $8, version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $2
-RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota
+RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota, min_education, min_gpa
 `
 
 type UpdateJobContentParams struct {
@@ -1355,6 +1389,8 @@ func (q *Queries) UpdateJobContent(ctx context.Context, arg UpdateJobContentPara
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 	)
 	return i, err
 }
@@ -1362,7 +1398,7 @@ func (q *Queries) UpdateJobContent(ctx context.Context, arg UpdateJobContentPara
 const updateJobQuota = `-- name: UpdateJobQuota :one
 UPDATE job_openings SET quota = $1, version = version + 1, updated_at = now()
 WHERE id = $2 AND version = $3
-RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota
+RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota, min_education, min_gpa
 `
 
 type UpdateJobQuotaParams struct {
@@ -1396,6 +1432,8 @@ func (q *Queries) UpdateJobQuota(ctx context.Context, arg UpdateJobQuotaParams) 
 		&i.UpdatedAt,
 		&i.Track,
 		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
 	)
 	return i, err
 }

@@ -41,7 +41,7 @@ WHERE j.id = $1;
 SELECT id, org_id, unit_id, workflow_id, status, closes_at, now()::timestamptz AS db_now FROM job_openings WHERE id = $1 FOR SHARE;
 
 -- name: ListStaffJobs :many
-SELECT j.id, j.slug, j.title, j.employment_type, j.track, j.quota, j.status, j.published_at, j.closes_at, j.unit_id, j.version,
+SELECT j.id, j.slug, j.title, j.employment_type, j.track, j.quota, j.min_education, j.min_gpa, j.status, j.published_at, j.closes_at, j.unit_id, j.version,
        u.name AS unit_name, l.name AS location_name,
        (SELECT count(*) FROM job_applications a WHERE a.job_id = j.id)::bigint AS application_count
 FROM job_openings j
@@ -53,8 +53,8 @@ ORDER BY j.created_at DESC, j.id DESC
 LIMIT 200;
 
 -- name: CreateJob :one
-INSERT INTO job_openings (org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, closes_at, created_by, track, quota)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+INSERT INTO job_openings (org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, closes_at, created_by, track, quota, min_education, min_gpa)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 RETURNING *;
 
 -- name: UpdateJobContent :one
@@ -111,7 +111,7 @@ WHERE a.candidate_user_id = $1
 ORDER BY a.applied_at DESC, a.id DESC;
 
 -- name: GetApplication :one
-SELECT a.*, j.title AS job_title, j.slug AS job_slug, u.name AS unit_name,
+SELECT a.*, j.title AS job_title, j.slug AS job_slug, j.track AS job_track, u.name AS unit_name,
        s.name AS stage_name, s.type AS stage_type,
        c.email AS candidate_email, c.display_name AS candidate_name,
        r.display_name AS recruiter_name
@@ -150,7 +150,11 @@ ORDER BY a.applied_at DESC, a.id DESC
 LIMIT @page_size::int;
 
 -- name: ListOtherApplicationsOfCandidate :many
-SELECT a.id, a.status, a.stage_key, a.applied_at, a.unit_id, a.job_id, j.title AS job_title
+-- last_from_stage: nama tahap asal transisi terakhir (untuk lamaran ditolak = tahap tempat ia ditolak).
+SELECT a.id, a.status, a.stage_key, a.applied_at, a.stage_entered_at, a.unit_id, a.job_id, j.title AS job_title, j.track AS job_track,
+       COALESCE((SELECT ws.name FROM transition_history t
+                 JOIN workflow_stages ws ON ws.workflow_version_id = a.workflow_version_id AND ws.key = t.from_stage
+                 WHERE t.application_id = a.id ORDER BY t.created_at DESC LIMIT 1), '')::text AS last_from_stage
 FROM job_applications a
 JOIN job_openings j ON j.id = a.job_id
 WHERE a.candidate_user_id = $1 AND a.id <> $2

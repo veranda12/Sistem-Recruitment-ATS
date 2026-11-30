@@ -51,12 +51,12 @@ func TestJobWorkflowMatchesTrack(t *testing.T) {
 		{"wf-mt-pakai-mt", "MT_S1_D4", "track-mt-s1-d4"},
 	}
 	for _, c := range diterima {
-		expect(t, lowonganUji(hr, c.slug, map[string]any{"track": c.track, "workflowKey": c.wf}), 201, c.slug)
+		expect(t, lowonganUji(hr, c.slug, map[string]any{"track": c.track, "workflowKey": c.wf, "minEducation": "S1_D4"}), 201, c.slug)
 		if v := e.scalar(`SELECT w.key || '/' || j.track FROM job_openings j JOIN workflows w ON w.id = j.workflow_id WHERE j.slug = $1`, c.slug); v != c.wf+"/"+c.track {
 			t.Fatalf("%s: tersimpan %v", c.slug, v)
 		}
 	}
-	expect(t, lowonganUji(hr, "wf-mt-warisan-mt", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4"}), 201, "MT warisan dengan workflow MT")
+	expect(t, lowonganUji(hr, "wf-mt-warisan-mt", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4", "minEducation": "S1_D4"}), 201, "MT warisan dengan workflow MT")
 	if n := e.count(`SELECT count(*) FROM audit_logs a JOIN job_openings j ON j.id::text = a.target_id WHERE a.action = 'job.create' AND j.slug LIKE 'wf-%'`); n != 6 {
 		t.Fatalf("audit job.create hanya untuk 6 lowongan yang dibuat, dapat %d", n)
 	}

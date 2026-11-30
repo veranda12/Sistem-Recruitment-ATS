@@ -222,7 +222,7 @@ func (h *Handler) GetPublicJob(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"id": j.ID, "slug": j.Slug, "title": j.Title, "employmentType": j.EmploymentType, "track": j.Track,
 		"description": j.Description, "requirements": j.Requirements, "publishedAt": j.PublishedAt, "closesAt": j.ClosesAt,
-		"status": j.Status, "acceptingApplications": open,
+		"status": j.Status, "acceptingApplications": open, "minEducation": j.MinEducation, "minGpa": j.MinGpa,
 		"unit": codeName{j.UnitCode, j.UnitName}, "location": location{j.LocationCode, j.LocationName, j.City},
 	})
 }
@@ -254,6 +254,8 @@ type jobReq struct {
 	RequisitionID  *uuid.UUID `json:"requisitionId"`
 	Track          string     `json:"track"`
 	Quota          int32      `json:"quota"`
+	MinEducation   *string    `json:"minEducation"`
+	MinGPA         *float64   `json:"minGpa"`
 }
 
 var slugRe = regexp.MustCompile(`^[a-z0-9-]{3,120}$`)
@@ -280,6 +282,16 @@ func (r jobReq) validate(create bool) map[string]string {
 	}
 	if r.Track != "" && !slices.Contains(tracks, r.Track) {
 		f["track"] = "Pilih track: OPERATOR, STAFF, atau MT_S1_D4."
+	}
+	if r.MinEducation != nil && !slices.Contains(minEducations, *r.MinEducation) {
+		f["minEducation"] = "Pilih jenjang minimum: SMA_SMK, D3, S1_D4, atau S2."
+	}
+	if r.MinGPA != nil {
+		if *r.MinGPA < 0 || *r.MinGPA > 4 {
+			f["minGpa"] = "IPK minimum 0 sampai 4."
+		} else if r.MinEducation == nil {
+			f["minGpa"] = "Isi jenjang minimum bila IPK minimum diisi."
+		}
 	}
 	return f
 }
@@ -378,9 +390,14 @@ func (h *Handler) CreateJob(c *gin.Context) {
 		if msg := workflowTidakCocok(wf, track); msg != "" {
 			return platform.ErrValidation(map[string]string{"workflowKey": msg})
 		}
+		// MT S1/D4 wajib syarat pendidikan minimal S1/D4 (BRD 3.3), juga bila track diwarisi dari requisition.
+		if track == "MT_S1_D4" && (req.MinEducation == nil || minEducationRank[*req.MinEducation] < minEducationRank["S1_D4"]) {
+			return platform.ErrValidation(map[string]string{"minEducation": "Lowongan MT_S1_D4 wajib syarat pendidikan minimal S1/D4."})
+		}
 		job, err = q.CreateJob(ctx, sqlc.CreateJobParams{OrgID: h.OrgID, RequisitionID: req.RequisitionID, UnitID: unit.ID, LocationID: loc.ID, WorkflowID: wf.ID,
 			Slug: req.Slug, Title: strings.TrimSpace(req.Title), EmploymentType: req.EmploymentType, Description: req.Description,
-			Requirements: req.Requirements, ClosesAt: req.ClosesAt, CreatedBy: p.UserID, Track: track, Quota: req.Quota})
+			Requirements: req.Requirements, ClosesAt: req.ClosesAt, CreatedBy: p.UserID, Track: track, Quota: req.Quota,
+			MinEducation: req.MinEducation, MinGpa: req.MinGPA})
 		if platform.IsUniqueViolation(err, "job_openings_org_id_slug_key") {
 			return platform.ErrValidation(map[string]string{"slug": "Slug sudah dipakai lowongan lain."})
 		}
@@ -389,7 +406,7 @@ func (h *Handler) CreateJob(c *gin.Context) {
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff",
 			Action: "job.create", TargetType: "job", TargetID: job.ID.String(), ScopeUnit: &unit.ID, RequestID: platform.RequestID(c),
-			Detail: map[string]any{"track": track, "quota": req.Quota, "requisitionId": req.RequisitionID}})
+			Detail: map[string]any{"track": track, "quota": req.Quota, "requisitionId": req.RequisitionID, "minEducation": req.MinEducation, "minGpa": req.MinGPA}})
 	})
 	if err != nil {
 		platform.Fail(c, err)

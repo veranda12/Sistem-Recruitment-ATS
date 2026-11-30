@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, get, newIdempotencyKey, post, type Schemas } from "../../lib/api";
-import { employmentLabel, fmtDate, trackLabel } from "../../lib/format";
+import { educationRequirement, employmentLabel, fmtDate, trackLabel } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, PageState, Select, Input } from "../../ui";
@@ -251,6 +251,14 @@ function JobDetail() {
             <h2 className="text-[20px]">Kualifikasi</h2>
             <p className="mt-2 whitespace-pre-line">{job.data.requirements}</p>
           </section>
+          {job.data.minEducation ? (
+            <section className="mt-6">
+              <h2 className="text-[20px]">Syarat pendidikan</h2>
+              <p className="mt-2">
+                {educationRequirement(job.data.minEducation, job.data.minGpa)}. D4 setara S1. Diperiksa dari riwayat pendidikan di profil Anda saat melamar.
+              </p>
+            </section>
+          ) : null}
           {job.data.acceptingApplications && session?.user.kind !== "staff" ? (
             <div className="sticky bottom-0 mt-8 border-t border-line bg-white py-3">
               <Button variant="primary" onClick={startApply}>
@@ -262,7 +270,7 @@ function JobDetail() {
             {err ? <ApplyError err={err} /> : null}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button onClick={() => setOpen(false)}>Batal</Button>
-              {err?.code !== "profile_incomplete" && err?.code !== "already_applied" ? (
+              {err?.code !== "profile_incomplete" && err?.code !== "already_applied" && err?.code !== "education_not_met" ? (
                 <Button variant="primary" onClick={submit} busy={busy}>
                   Kirim lamaran
                 </Button>
@@ -282,6 +290,15 @@ function ApplyError({ err }: { err: ApiError }) {
       <Alert tone="warning" title={err.message}>
         <Link className="font-semibold text-primary underline" to="/akun/profil">
           Lengkapi profil
+        </Link>
+      </Alert>
+    );
+  if (err.code === "education_not_met")
+    return (
+      <Alert tone="warning" title="Syarat pendidikan belum terpenuhi">
+        <p>{err.message}</p>
+        <Link className="font-semibold text-primary underline" to="/akun/profil">
+          Perbarui riwayat pendidikan
         </Link>
       </Alert>
     );

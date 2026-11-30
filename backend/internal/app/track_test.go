@@ -110,9 +110,9 @@ func TestJobInheritsRequisitionTrack(t *testing.T) {
 	hr := e.client().mustLogin("hr.ops@arunika.example")
 	expectFieldErr(t, lowonganUji(hr, "mt-track-staff", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4", "track": "STAFF"}),
 		"track", "lowongan MT dengan track STAFF")
-	expect(t, lowonganUji(hr, "mt-track-sama", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4", "track": "MT_S1_D4"}), 201,
+	expect(t, lowonganUji(hr, "mt-track-sama", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4", "track": "MT_S1_D4", "minEducation": "S1_D4"}), 201,
 		"lowongan MT dengan track sama")
-	warisi := lowonganUji(hr, "mt-track-warisi", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4"})
+	warisi := lowonganUji(hr, "mt-track-warisi", map[string]any{"requisitionId": reqID, "workflowKey": "track-mt-s1-d4", "minEducation": "S1_D4"})
 	expect(t, warisi, 201, "lowongan MT tanpa track")
 	if warisi.Body["track"] != "MT_S1_D4" {
 		t.Fatalf("track lowongan warisan: %v", warisi.Body["track"])
@@ -148,7 +148,7 @@ func TestPublicJobsTrackFilter(t *testing.T) {
 func TestDraftJobTrackHiddenFromPublic(t *testing.T) {
 	e := newEnv(t)
 	hr := e.client().mustLogin("hr.ops@arunika.example")
-	expect(t, lowonganUji(hr, "draf-mt-uji", map[string]any{"workflowKey": "track-mt-s1-d4", "track": "MT_S1_D4"}), 201, "lowongan draft MT")
+	expect(t, lowonganUji(hr, "draf-mt-uji", map[string]any{"workflowKey": "track-mt-s1-d4", "track": "MT_S1_D4", "minEducation": "S1_D4"}), 201, "lowongan draft MT")
 	c := e.client()
 	for _, path := range []string{"/jobs?track=MT_S1_D4", "/jobs"} {
 		for _, it := range c.do("GET", path, nil).Body["items"].([]any) {
@@ -305,7 +305,7 @@ func TestTrackQuotaAudit(t *testing.T) {
 		t.Fatalf("audit requisition.create: track %v", v)
 	}
 	hr := e.client().mustLogin("hr.ops@arunika.example")
-	job := lowonganUji(hr, "audit-kuota", map[string]any{"requisitionId": reqID, "quota": 2, "workflowKey": "track-mt-s1-d4"})
+	job := lowonganUji(hr, "audit-kuota", map[string]any{"requisitionId": reqID, "quota": 2, "workflowKey": "track-mt-s1-d4", "minEducation": "S1_D4"})
 	expect(t, job, 201, "lowongan untuk audit")
 	jobID := idOf(job, "id")
 	if v := e.scalar(`SELECT detail->>'track' || '/' || (detail->>'quota') FROM audit_logs WHERE action = 'job.create' AND target_id = $1`, jobID); v != "MT_S1_D4/2" {
@@ -491,6 +491,10 @@ func TestCandidateAppliesTwoTracks(t *testing.T) {
 	e := newEnv(t)
 	const email = "track.kandidat@contoh.test"
 	cand := e.registerVerified(email, "Kandidat Track", "3201014507997401")
+	// Paket 2: lowongan MT seed mensyaratkan S1/D4, sedangkan profil uji bawaan berjenjang SMK.
+	prof := completeProfile("Kandidat Track", "Karawang", int(cand.do("GET", "/me/profile", nil).Body["version"].(float64)))
+	prof["education"] = []any{map[string]any{"level": "S1", "institution": "Universitas Contoh", "major": "Teknik Industri", "startYear": 2016, "endYear": 2020}}
+	expect(t, cand.do("PUT", "/me/profile", prof), 200, "profil S1 untuk lowongan MT")
 	op := cand.do("POST", "/jobs/operator-forklift-karawang/apply", nil)
 	expect(t, op, 201, "lamar lowongan OPERATOR")
 	mt := cand.do("POST", "/jobs/management-trainee-teknologi/apply", nil)

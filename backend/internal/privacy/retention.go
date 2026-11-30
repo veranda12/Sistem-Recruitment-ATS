@@ -2,7 +2,6 @@ package privacy
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"strconv"
 	"time"
@@ -37,15 +36,12 @@ type Candidate struct {
 	LastActivity time.Time `json:"lastActivity"`
 }
 
-// Policy membaca pengaturan retensi organisasi (bawaan 24 bulan, otomatis mati).
+// Policy membaca pengaturan retensi organisasi yang berlaku sekarang (bawaan 24 bulan, otomatis mati).
+// Perubahan terjadwal belum berlaku sebelum waktunya. Galat baca dianggap bawaan, seperti sebelumnya.
 func Policy(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID) (months int, enabled bool) {
 	months = 24
-	if s, err := q.GetSetting(ctx, sqlc.GetSettingParams{OrgID: orgID, Key: "retention.candidate_months"}); err == nil {
-		_ = json.Unmarshal(s.Value, &months)
-	}
-	if s, err := q.GetSetting(ctx, sqlc.GetSettingParams{OrgID: orgID, Key: "retention.auto_enabled"}); err == nil {
-		_ = json.Unmarshal(s.Value, &enabled)
-	}
+	_, _ = platform.EffectiveSetting(ctx, q, orgID, "retention.candidate_months", &months)
+	_, _ = platform.EffectiveSetting(ctx, q, orgID, "retention.auto_enabled", &enabled)
 	return
 }
 

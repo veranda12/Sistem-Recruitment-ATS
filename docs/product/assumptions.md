@@ -32,6 +32,9 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Batas laju (login 20/menit/IP, registrasi 10, umum 600) | Konfigurasi kode + Nginx `limit_req` | TI pelanggan (perhatikan NAT kantor) |
 | Pemindai malware | `SCAN_COMMAND` (mis. ClamAV); tanpa pemindai dokumen tidak dapat diunduh | TI pelanggan |
 | Kebijakan buka ulang posisi | Publikasi lowongan baru; lamaran lama tetap di histori | HR |
+| Cooldown histori per track | 6 bulan untuk OPERATOR, STAFF, MT_S1_D4 (`history.cooldown_months.*`); pemicu Kuning = lamaran ditolak di track sama, apa pun tahapnya | HR |
+| Syarat pendidikan | Opsional per lowongan; MT_S1_D4 wajib minimal S1/D4; IPK diperiksa pada riwayat yang memenuhi jenjang; jurusan tidak divalidasi otomatis | HR + User |
+| Kategori Merah (eks-karyawan) | Belum tersedia: butuh data disiplin eks-karyawan dan integrasi HRIS | HR + Legal |
 
 ## Organisasi fiktif seed
 

@@ -7,7 +7,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | Komponen | Versi / kondisi |
 |---|---|
 | OS | Windows 11 Home 10.0.26200 |
-| Go | 1.24.5 windows/amd64 |
+| Go | 2026-11-19: 1.24.5 windows/amd64. Sejak d64360d (2026-11-21) `backend/go.mod` meminta `go 1.26.0`; Go yang lebih lama mengunduh toolchain 1.26 otomatis (`GOTOOLCHAIN=auto`) |
 | Node / npm | 24.22.1 / 11.19.1 |
 | PostgreSQL | 17.5 (instance lokal port 5432, role `pos`) ; database proyek: `ats_dev`, `ats_test` |
 | sqlc | 1.29.0 (binary rilis Windows) |
@@ -18,7 +18,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | LibreOffice | 26.2.5.2 (winget; 26.8.3.1 gagal diunduh 404) |
 | ClamAV | 2026-11-23: 1.5.5 (zip resmi Cisco-Talos, SHA-256 cocok dengan digest rilis) di `D:\Tools\ClamAV`; signature `daily` + `bytecode`, `main.cvd` belum (rate limit CDN) |
 | GCC | 2026-11-23: WinLibs 16.2.0 (MinGW-w64 UCRT) di `D:\Tools\WinLibs`, untuk `go test -race` |
-| Git | Repo belum ada; diinisialisasi lokal (`main`), tanpa remote |
+| Git | 2026-11-19: repo belum ada, diinisialisasi lokal (`main`). Kini memiliki remote `origin` di GitHub (`veranda12/Sistem-Recruitment-ATS`) |
 
 ## Fase
 
@@ -40,7 +40,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 
 ## Migrasi terakhir
 
-`0017_workflow_track` (versi skema 17). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
+`0018_pendidikan_minimum` (versi skema 18). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 
@@ -123,6 +123,12 @@ DATABASE_URL_TEST="postgres://pos:pos@localhost:5432/ats_test?sslmode=disable" g
 | `TestJobWorkflowMatchesTrack` (workflow ber-track hanya untuk track sama, MT wajib workflow MT termasuk track warisan requisition, workflow umum untuk OPERATOR/STAFF, tidak tersimpan dan tidak diaudit saat ditolak), `TestPublishRequiresApprovedRequisition` (tanpa PTK 409 `requisition_required` tanpa perubahan data/audit, versi basi 409, dari PTK terbit + portal + audit, data lama workflow track lain 409 `workflow_track_mismatch`, lowongan seed tanpa PTK tetap bisa ditutup, recruiter 403) | **2 lulus** | 2026-11-30 |
 | Playwright `track.spec.ts` (6 test, termasuk terbit lewat UI dengan dan tanpa PTK) | **6 lulus** | 2026-11-30 |
 | Playwright penuh dengan `E2E_DATABASE_URL` ke `ats_test`, konfigurasi sementara di luar repo tanpa `cvworker` dan `cv.spec.ts` (alat CV tidak terpasang) | **35 lulus** (desktop 32, mobile 3); `cv.spec.ts` belum dijalankan di laptop ini | 2026-11-30 |
+| **2026-11-30** (Paket 2: pendidikan minimum, kategori histori) | | |
+| `check-all.ps1 -SkipE2E` (gofmt, go vet, `sqlc diff`, go test DB riil, build backend, gen:api, typecheck, lint, Vitest, build frontend) | **10/10 lulus** | 2026-11-30 |
+| Unit `internal/recruitment`: `TestEducationShortfall` (14 kasus: D4 = S1, S3 di atas S2, SMK = SMA, Lainnya tidak memenuhi, IPK tepat batas/kurang/kosong, IPK hanya dari jenjang yang memenuhi), `TestCategorize` (cooldown, track lain, tepat berakhir, withdrawn/hired/aktif tidak memicu, beberapa alasan, lamaran di luar scope tanpa detail) | lulus | 2026-11-30 |
+| `TestApplyEducationMinimum`, `TestMTJobRequiresMinEducation`, `TestEducationSnapshotUnchanged`, `TestHistoryCategory` (2 bulan lalu Kuning, track lain Hijau, 7 bulan Hijau, cooldown 12 Kuning versi 1, cooldown terjadwal belum berlaku, nilai tidak valid 422, withdrawn/hired Hijau, kategori tidak mengubah lamaran, examiner/kandidat 403), `TestHistoryCategoryOutsideScope` | **5 lulus** | 2026-11-30 |
+| Playwright `education.spec.ts` (kandidat D3 di lowongan MT: syarat tampil, alasan, tombol kirim hilang; staf melihat Kuning dan alasannya) | **2 lulus** | 2026-11-30 |
+| Playwright penuh tanpa `cv.spec.ts` (konfigurasi sementara di luar repo, alat CV tidak terpasang) | **37 lulus** (desktop 34, mobile 3) | 2026-11-30 |
 
 ## Blocker / keterbatasan saat ini
 

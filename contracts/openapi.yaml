@@ -95,7 +95,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409":
-          description: email_unverified | profile_incomplete | identity_pending | already_applied | job_closed | idempotency_mismatch
+          description: email_unverified | profile_incomplete | identity_pending | education_not_met | already_applied | job_closed | idempotency_mismatch. education_not_met membawa details.minEducation dan details.minGpa; pesannya menyebut syarat dan kondisi profil kandidat
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorBody" }
@@ -1710,12 +1710,14 @@ components:
       allOf:
         - $ref: "#/components/schemas/PublicJob"
         - type: object
-          required: [description, requirements, status, acceptingApplications]
+          required: [description, requirements, status, acceptingApplications, minEducation, minGpa]
           properties:
             description: { type: string }
             requirements: { type: string }
             status: { type: string, enum: [published, closed] }
             acceptingApplications: { type: boolean }
+            minEducation: { $ref: "#/components/schemas/MinEducationOrNull" }
+            minGpa: { type: [number, "null"], minimum: 0, maximum: 4 }
     Session:
       type: object
       required: [user, csrfToken, roles, permissions, mfa]
@@ -1981,7 +1983,7 @@ components:
         createdAt: { type: string, format: date-time }
     StaffJob:
       type: object
-      required: [id, slug, title, employmentType, track, quota, status, publishedAt, closesAt, unitId, version, unitName, locationName, applicationCount]
+      required: [id, slug, title, employmentType, track, quota, minEducation, minGpa, status, publishedAt, closesAt, unitId, version, unitName, locationName, applicationCount]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
@@ -1997,6 +1999,12 @@ components:
         applicationCount: { type: integer }
         track: { $ref: "#/components/schemas/Track" }
         quota: { type: integer }
+        minEducation: { $ref: "#/components/schemas/MinEducationOrNull" }
+        minGpa: { type: [number, "null"] }
+    MinEducationOrNull:
+      type: [string, "null"]
+      enum: [SMA_SMK, D3, S1_D4, S2, null]
+      description: Jenjang minimum SMA_SMK < D3 < S1_D4 < S2 (D4 setara S1). null = tanpa syarat
     JobInput:
       type: object
       required: [unitCode, locationCode, workflowKey, title, slug, employmentType, description, requirements, quota]
@@ -2013,6 +2021,8 @@ components:
         requisitionId: { type: [string, "null"], format: uuid, description: Permintaan tenaga kerja yang sudah disetujui di unit yang sama }
         track: { type: string, enum: [OPERATOR, STAFF, MT_S1_D4], description: Wajib bila requisitionId kosong. Bila requisitionId diisi, kosong berarti diwarisi dan nilai lain harus sama }
         quota: { type: integer, minimum: 1, description: Total kuota lowongan draft dan published dalam satu requisition tidak boleh melebihi headcount }
+        minEducation: { $ref: "#/components/schemas/MinEducationOrNull", description: Wajib minimal S1_D4 untuk track MT_S1_D4 (juga bila track diwarisi). Tidak dapat diubah setelah lowongan dibuat }
+        minGpa: { type: [number, "null"], minimum: 0, maximum: 4, description: IPK minimum pada riwayat pendidikan yang memenuhi jenjang; wajib bersama minEducation }
     WorkflowMigrationRequest:
       type: object
       required: [fromVersionId, expectedActiveVersionId]
@@ -2095,9 +2105,35 @@ components:
         approverName: { type: string }
         createdAt: { type: string, format: date-time }
         invalidatedAt: { type: [string, "null"], format: date-time }
+    HistoryCategory:
+      type: object
+      description: >-
+        Kategori histori lamaran (BRD 4.2), hanya informasi untuk peninjau. Dihitung dari semua lamaran kandidat; KUNING bila ada
+        lamaran ditolak di track yang sama dalam masa cooldown (history.cooldown_months.<TRACK>, bawaan 6 bulan). Tidak mengubah
+        status lamaran. Alasan untuk lamaran di luar scope staf hanya memuat track dan tanggal.
+      required: [category, reasons, note]
+      properties:
+        category: { type: string, enum: [HIJAU, KUNING] }
+        note: { type: string }
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [rule, track, rejectedAt, cooldownUntil, cooldownMonths, settingVersion, visible]
+            properties:
+              rule: { type: string, enum: [rejected_in_cooldown] }
+              track: { $ref: "#/components/schemas/Track" }
+              rejectedAt: { type: string, format: date-time }
+              cooldownUntil: { type: string, format: date-time }
+              cooldownMonths: { type: integer }
+              settingVersion: { type: integer, description: 0 = nilai bawaan }
+              visible: { type: boolean }
+              applicationId: { type: string, format: uuid }
+              jobTitle: { type: string }
+              stage: { type: string }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, otherApplications, hiddenOtherApplications, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign]
       properties:
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
@@ -2131,14 +2167,18 @@ components:
           type: array
           items:
             type: object
-            required: [id, status, stageKey, appliedAt, jobTitle]
+            required: [id, status, stageKey, appliedAt, stageEnteredAt, jobTitle, jobTrack, lastFromStage]
             properties:
               id: { type: string, format: uuid }
               status: { type: string }
               stageKey: { type: string }
               appliedAt: { type: string, format: date-time }
+              stageEnteredAt: { type: string, format: date-time }
               jobTitle: { type: string }
+              jobTrack: { $ref: "#/components/schemas/Track" }
+              lastFromStage: { type: string, description: Nama tahap asal transisi terakhir (untuk lamaran ditolak = tahap tempat ia ditolak) }
         hiddenOtherApplications: { type: integer }
+        historyCategory: { $ref: "#/components/schemas/HistoryCategory" }
         actions:
           type: array
           items:

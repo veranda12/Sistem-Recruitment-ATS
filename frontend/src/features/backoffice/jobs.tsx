@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError, patch, post, type Schemas } from "../../lib/api";
-import { employmentLabel, fmtDate, statusLabel, trackLabel } from "../../lib/format";
+import { educationRequirement, employmentLabel, fmtDate, minEducationLabel, statusLabel, trackLabel } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
@@ -12,6 +12,10 @@ type Requisition = { id: string; title: string; unitName: string; headcount: num
 
 // Kunci workflow template per track (seed). Memilih track mengisi kunci ini; bisa diubah manual.
 const workflowOf: Record<string, string> = { OPERATOR: "track-operator", STAFF: "track-staff", MT_S1_D4: "track-mt-s1-d4" };
+
+// Lowongan MT wajib minimal S1/D4 (server menolak yang lebih rendah). Memilih track MT menaikkan syarat bila perlu.
+const syaratTrack = (track: string, minEducation: string) =>
+  track === "MT_S1_D4" && minEducation !== "S1_D4" && minEducation !== "S2" ? "S1_D4" : minEducation;
 
 const emptyForm = {
   title: "",
@@ -25,6 +29,8 @@ const emptyForm = {
   track: "",
   quota: "1",
   requisitionId: "",
+  minEducation: "",
+  minGpa: "",
 };
 
 export function JobsPage() {
@@ -60,12 +66,19 @@ export function JobsPage() {
     }
   };
 
-  const pilihTrack = (track: string) => setForm((f) => ({ ...f, track, workflowKey: workflowOf[track] ?? f.workflowKey }));
+  const pilihTrack = (track: string) =>
+    setForm((f) => ({ ...f, track, workflowKey: workflowOf[track] ?? f.workflowKey, minEducation: syaratTrack(track, f.minEducation) }));
 
   // Memilih permintaan mewarisi track-nya; mengosongkan pilihan melepas track warisan.
   const pilihRequisition = (id: string) => {
     const r = reqs.data?.items.find((x) => x.id === id);
-    setForm((f) => ({ ...f, requisitionId: id, track: r?.track ?? "", workflowKey: r ? (workflowOf[r.track] ?? f.workflowKey) : f.workflowKey }));
+    setForm((f) => ({
+      ...f,
+      requisitionId: id,
+      track: r?.track ?? "",
+      workflowKey: r ? (workflowOf[r.track] ?? f.workflowKey) : f.workflowKey,
+      minEducation: r ? syaratTrack(r.track, f.minEducation) : f.minEducation,
+    }));
   };
 
   // Permintaan hanya bisa dipilih setelah unit, jadi mengganti unit membuang permintaan yang dipilih beserta track warisannya.
@@ -86,6 +99,8 @@ export function JobsPage() {
         quota: Number(form.quota),
         requisitionId: form.requisitionId || null,
         track: form.requisitionId ? undefined : form.track,
+        minEducation: form.minEducation || null,
+        minGpa: form.minGpa.trim() ? Number(form.minGpa.trim().replace(",", ".")) : null,
       });
       toast("success", "Draft lowongan dibuat.");
       setForm(emptyForm);
@@ -143,6 +158,7 @@ export function JobsPage() {
                 <p className="text-[17px] font-semibold">{j.title}</p>
                 <p className="text-sm text-ink-2">
                   {j.unitName} · {j.locationName} · {employmentLabel[j.employmentType]} · Track {trackLabel[j.track]} · kuota {j.quota} · {j.applicationCount} lamaran
+                  {j.minEducation ? ` · pendidikan ${educationRequirement(j.minEducation, j.minGpa).toLowerCase()}` : ""}
                   {j.closesAt ? ` · batas ${fmtDate(j.closesAt)}` : ""}
                 </p>
               </div>
@@ -280,6 +296,27 @@ export function JobsPage() {
                   </option>
                 ))}
               </Select>
+            )}
+          </Field>
+          <Field
+            label="Pendidikan minimum"
+            error={fe.minEducation}
+            hint={form.track === "MT_S1_D4" ? "Lowongan Management Trainee wajib minimal S1/D4." : "Kosongkan bila tanpa syarat. D4 setara S1."}
+          >
+            {({ id, invalid }) => (
+              <Select id={id} invalid={invalid} value={form.minEducation} onChange={(e) => setForm({ ...form, minEducation: e.target.value })}>
+                <option value="">Tanpa syarat</option>
+                {Object.entries(minEducationLabel).map(([k, v]) => (
+                  <option key={k} value={k} disabled={form.track === "MT_S1_D4" && (k === "SMA_SMK" || k === "D3")}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="IPK minimum" error={fe.minGpa} hint="Opsional, 0 sampai 4. Hanya berlaku bila pendidikan minimum diisi.">
+            {({ id, invalid }) => (
+              <Input id={id} invalid={invalid} inputMode="decimal" value={form.minGpa} disabled={!form.minEducation} onChange={(e) => setForm({ ...form, minGpa: e.target.value })} />
             )}
           </Field>
           <Field label="Deskripsi" required error={fe.description}>

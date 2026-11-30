@@ -8,7 +8,7 @@ Status implementasi, hasil uji aktual, dan keterbatasan: [`docs/STATUS.md`](docs
 
 | Path | Isi |
 |---|---|
-| `backend/` | Go 1.24 + Gin, modular monolith. `cmd/{api,worker,migrate,seed,loadseed}`, `internal/<modul>`, `db/{migrations,queries,sqlc}` |
+| `backend/` | Go 1.26 (`go.mod`) + Gin, modular monolith. `cmd/{api,worker,cvworker,migrate,seed,loadseed}` serta alat CV `cvfixtures`, `cveval`, `cvdebug`, `internal/<modul>`, `db/{migrations,queries,sqlc}` |
 | `frontend/` | React 19 + Vite + TypeScript strict + Tailwind 4 + Radix. Bundle terpisah: karier, akun, ujian, back office |
 | `contracts/openapi.yaml` | Kontrak API; tipe frontend di-generate darinya dan diperiksa saat build |
 | `tests/e2e` | Playwright (desktop 1440 px dan ponsel 390 px) |
@@ -21,7 +21,7 @@ Status implementasi, hasil uji aktual, dan keterbatasan: [`docs/STATUS.md`](docs
 
 Panduan langkah demi langkah dari awal, termasuk migrasi database: [`docs/MENJALANKAN-APLIKASI.md`](docs/MENJALANKAN-APLIKASI.md).
 
-Prasyarat: Go 1.24+, Node.js 20.19+ (diuji 24), PostgreSQL 17 (psql di PATH). Redis opsional.
+Prasyarat: Go 1.24+ (`go.mod` meminta 1.26; Go 1.24/1.25 mengunduh toolchain itu otomatis saat build), Node.js 20.19+ (diuji 24), PostgreSQL 17 (psql di PATH). Redis opsional.
 
 ```powershell
 # 1. Buat .env dengan kunci acak baru (ganti USER/SANDI sesuai PostgreSQL Anda)
