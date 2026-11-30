@@ -9,7 +9,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Di-commit di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
 | 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Di-commit di branch `feat/paket-2-pendidikan-histori` (turunan `feat/paket-1-track-ptk` setelah Paket 1 lanjutan), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Di-commit di branch `feat/paket-2-pendidikan-histori` (lokal), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 5 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
@@ -18,7 +18,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-27 migrasi terakhir adalah `0016`.
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0018` (branch `feat/paket-2-pendidikan-histori`); migrasi berikutnya `0019`.
 
 ---
 
@@ -342,8 +342,9 @@ saat berkas ditulis. Pemindaian seluruh `*.md`, `*.ps1`, `*.sh`, `*.yaml`, `*.ym
 
 ### Status
 
-Selesai dan diuji di branch `feat/paket-2-pendidikan-histori` (commit lokal, belum di-push: akun GitHub di laptop pemilik
-ditolak 403, lihat Pengerjaan 2). Rencana disetujui pemilik pada 2026-11-30.
+Selesai dan diuji di branch `feat/paket-2-pendidikan-histori`. Di-push ke `origin` pada 2026-11-30 bersama Paket 1
+lanjutan (sempat ditolak 403 sampai akun GitHub di laptop pemilik diberi akses Write). Belum di-merge. Rencana disetujui
+pemilik pada 2026-11-30.
 
 ### Keputusan (disetujui pemilik)
 
