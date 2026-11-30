@@ -12,6 +12,7 @@
 | Operasi (Windows dev, Linux, runbook, backup/restore, rotasi kunci, uji beban) | `docs/operations/` |
 | Panduan pengguna, manual admin, UAT, dukungan, VAPT, known issues, dependency | `docs/handover/` |
 | Status dan hasil uji aktual | `docs/STATUS.md` |
+| Paket kebutuhan BRD ringan 1 sampai 5 (migrasi 0016 sampai 0021) | Branch `release/all-paket-ready` (satu merge commit per paket); keputusan, deviasi, hasil uji, dan sisa pekerjaan di `docs/daily-report-working.md` |
 
 ## Prosedur serah terima akses dan kredensial
 

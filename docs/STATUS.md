@@ -37,6 +37,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | Tambahan: uji beban 500 VU | Selesai, 0 selisih rekonsiliasi | `docs/operations/load-test-report.md` |
 | Tambahan: pembacaan CV | Selesai: parser semua format, antrean + worker khusus, API review/apply, UI, fixture + evaluasi, benchmark | d64360d, 1a21dff, a218118; `docs/cv-parsing.md` |
 | Putaran 2026-11-22/23 (semua kecuali SSO) | Selesai: hasil CV untuk staf, shortlist + penugasan recruiter, peran per lowongan, papan kanban + kalender interview, editor template email/WhatsApp, kanal WhatsApp (penyedia dev), log perilaku ujian, peran kustom, migrasi lamaran antarversi workflow, privasi (ekspor, anonimisasi, legal hold, retensi otomatis bawaan mati), koreksi perspektif foto CV, SMTP dengan login/TLS | ca1cb09 sampai af3d35d |
+| Paket BRD ringan 1 sampai 5 (2026-11-27 sampai 2026-11-30) | Selesai: track/PTK/kuota/workflow sesuai track, pendidikan minimum + kategori histori, perangkat ujian + layar penuh + PIN sesi, pengumuman bertarget + talent pool, laporan MPP per PTK. Di `release/all-paket-ready`, belum di `main` | merge c0a1b18, a648a6f, d972a19, 2dd5f7a, 1c22ac0; rincian `docs/daily-report-working.md` Pengerjaan 1 sampai 8 |
 
 ## Migrasi terakhir
 
