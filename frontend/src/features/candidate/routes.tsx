@@ -7,6 +7,7 @@ import { useQuery } from "../../lib/useQuery";
 import { DocumentsSection } from "./documents";
 import { CvImport } from "./cv/CvImport";
 import { deviceHeaders, devicePolicyLabel } from "../exam/device";
+import { AnnouncementList } from "../career/announcements";
 import { fmtPartial } from "./cv/model";
 
 const CvReviewPage = lazy(() => import("./cv/CvReview"));
@@ -69,10 +70,12 @@ function VerifyBanner() {
 
 function MyApplications() {
   const q = useQuery<{ items: Schemas["MyApplication"][] }>("/me/applications");
+  const ann = useQuery<{ items: (Schemas["PublicAnnouncement"] & { jobTitle: string; jobSlug: string })[] }>("/me/announcements");
   return (
     <div>
       <PageHeader title="Lamaran saya" subtitle="Status setiap lamaran yang sudah Anda kirim." />
       <VerifyBanner />
+      <AnnouncementList items={ann.data?.items ?? []} title="Pengumuman lowongan yang Anda lamar" />
       <PageState loading={q.loading} error={q.error} onRetry={q.reload} empty={q.data?.items.length === 0} emptyText="Anda belum mengirim lamaran.">
         <ul className="divide-y divide-line border-y border-line">
           {q.data?.items.map((a) => (
@@ -347,7 +350,52 @@ function ProfilePage() {
           </form>
         ) : null}
       </PageState>
+      <TalentPoolConsent />
     </div>
+  );
+}
+
+/** Persetujuan talent pool (BRD 7.5): terpisah dari profil dan lamaran, bawaan tidak setuju, disimpan langsung.
+ *  Teks persetujuan dan versinya berasal dari server; setiap perubahan tercatat sebagai riwayat. */
+function TalentPoolConsent() {
+  const q = useQuery<Schemas["TalentPool"]>("/me/talent-pool");
+  const toast = useToast();
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [saved, setSaved] = useState<Schemas["TalentPool"] | null>(null);
+  if (!q.data) return null;
+  const tp = saved ?? q.data;
+  // Checkbox langsung mengikuti klik; status tertulis berasal dari respons server.
+  const change = async (optIn: boolean) => {
+    setPending(optIn);
+    setErr(null);
+    try {
+      setSaved(await put<Schemas["TalentPool"]>("/me/talent-pool", { optIn }));
+      toast("success", optIn ? "Anda masuk talent pool." : "Persetujuan talent pool dicabut.");
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setPending(null);
+    }
+  };
+  const busy = pending !== null;
+  return (
+    <section aria-labelledby="talent-pool" className="mt-8 rounded-md border border-line bg-surface p-4">
+      <h2 id="talent-pool" className="text-[20px]">
+        Talent pool
+      </h2>
+      <label className="mt-2 flex min-h-11 items-start gap-3">
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={pending ?? tp.optedIn} disabled={busy} onChange={(e) => change(e.target.checked)} />
+        <span>
+          <span className="font-semibold">Saya setuju masuk talent pool</span>
+          <span className="block text-sm text-ink-2">{tp.consentText}</span>
+          <span className="block text-[13px] text-ink-2" role="status">
+            {tp.optedIn && tp.since ? `Status: setuju sejak ${fmtDateTime(tp.since)}.` : "Status: tidak setuju."} Versi teks {tp.consentVersion}. Tidak memengaruhi lamaran yang sudah atau akan Anda kirim.
+          </span>
+        </span>
+      </label>
+      {err ? <Alert tone="danger">{err.fieldErrors.optIn ?? err.message}</Alert> : null}
+    </section>
   );
 }
 

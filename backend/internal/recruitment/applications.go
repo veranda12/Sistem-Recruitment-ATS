@@ -470,6 +470,11 @@ func (h *Handler) GetApplication(c *gin.Context) {
 	for _, s := range def.Stages {
 		stages = append(stages, stageDTO{s.Key, s.Name, s.Type})
 	}
+	talentPool, err := h.talentPoolStatus(c, app)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"id": app.ID, "jobId": app.JobID, "jobTitle": app.JobTitle, "unitName": app.UnitName, "status": app.Status,
 		"stage": gin.H{"key": app.StageKey, "name": app.StageName, "type": app.StageType}, "appliedAt": app.AppliedAt,
@@ -480,7 +485,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,
-		"recruiter": recruiterOf(app), "canShortlist": p.Can(auth.PermApplicationsMove, res), "canAssign": p.Can(auth.PermApplicationsAssign, res),
+		"recruiter": recruiterOf(app), "canShortlist": p.Can(auth.PermApplicationsMove, res), "canAssign": p.Can(auth.PermApplicationsAssign, res), "talentPool": talentPool,
 	})
 }
 

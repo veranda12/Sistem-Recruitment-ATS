@@ -219,11 +219,16 @@ func (h *Handler) GetPublicJob(c *gin.Context) {
 		return
 	}
 	open := j.Status == "published" && (j.ClosesAt == nil || j.ClosesAt.After(time.Now()))
+	ann, err := h.Q.ListJobAnnouncements(c.Request.Context(), sqlc.ListJobAnnouncementsParams{OrgID: h.OrgID, TargetJobID: &j.ID})
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"id": j.ID, "slug": j.Slug, "title": j.Title, "employmentType": j.EmploymentType, "track": j.Track,
 		"description": j.Description, "requirements": j.Requirements, "publishedAt": j.PublishedAt, "closesAt": j.ClosesAt,
 		"status": j.Status, "acceptingApplications": open, "minEducation": j.MinEducation, "minGpa": j.MinGpa,
-		"unit": codeName{j.UnitCode, j.UnitName}, "location": location{j.LocationCode, j.LocationName, j.City},
+		"unit": codeName{j.UnitCode, j.UnitName}, "location": location{j.LocationCode, j.LocationName, j.City}, "announcements": ann,
 	})
 }
 

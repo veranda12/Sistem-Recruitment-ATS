@@ -15,6 +15,18 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Bersamaan | Cache publik TTL 30 s di Redis bila ada, diinvalidasi saat publish/close; status apply selalu diperiksa di transaksi |
 | Tes | `TestCandidateToRecruiterSlice`; E2E `portal karier: daftar, filter di URL...`; `TestPublicJobsTrackFilter`, `TestDraftJobTrackHiddenFromPublic`; E2E `track.spec.ts` (filter track di URL, ponsel 390 px) |
 
+### Pengumuman resmi (Paket 4 BRD, Bab 2.1)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Staf `/staf/pengumuman` (daftar per status, buat/ubah, terbitkan, tarik beralasan). Publik: blok "Pengumuman" di `/` (mengikuti filter track) dan "Pengumuman lowongan ini" di `/lowongan/:slug`. Kandidat: "Pengumuman lowongan yang Anda lamar" di `/akun` |
+| API | Publik `GET /announcements?track=`, `GET /jobs/{slug}` (`announcements`). Kandidat `GET /me/announcements`. Staf `GET|POST /staff/announcements`, `PUT /staff/announcements/{id}`, `POST /staff/announcements/{id}/publish|withdraw` |
+| Data | `announcements` (0020): sasaran `all`/`track`/`job` (CHECK konsisten), periode tampil (`visible_until` kosong = tanpa batas, bila diisi harus setelah mulai), status `draft/published/withdrawn`, `version`, alasan penarikan. Tidak ada hapus |
+| Akses | `announcements.manage` (HR Admin, Super Admin). Sasaran `all`/`track` boleh oleh pemegang izin berscope apa pun; sasaran lowongan wajib lowongan dalam scope (di luar scope = 422 saat membuat, 404 saat mengubah, tidak tampil di daftar staf) |
+| Validasi | Judul 3 sampai 200, isi 1 sampai 5000 karakter (teks polos, dirender sebagai teks React tanpa HTML), track dari allowlist, lowongan milik organisasi; alasan tarik 5 sampai 500 |
+| Bersamaan | Ubah, terbit, tarik memakai `version` (basi = 409 `stale_version`); baris di-lock `FOR UPDATE`. Daftar portal memakai cache publik 30 detik (diinvalidasi saat ubah/terbit/tarik); pengumuman terjadwal muncul paling lambat ±30 detik setelah waktunya |
+| Tes | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`; E2E `announcement.spec.ts` |
+
 ## Akun dan profil
 
 | Aspek | Isi |
@@ -26,6 +38,19 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Validasi | NIK 16 digit ASCII (spasi/titik/strip diabaikan); sandi >= 10 huruf+angka; profil lengkap (telepon, tanggal lahir, kota, pendidikan) sebelum melamar; syarat pendidikan lowongan dicek terhadap profil terkini saat melamar (409 `education_not_met`, pesan menyebut syarat dan jenjang/IPK kandidat), lamaran lama tetap memakai snapshot-nya; dokumen <= 5 MiB, signature PDF/DOCX/JPG/PNG |
 | Bersamaan | Registrasi serentak NIK sama -> satu master, sisanya klaim manual; edit profil basi -> 409 |
 | Tes | `TestConcurrentSameNIKRegistration`, `TestCandidateToRecruiterSlice`, `TestDocumentUploadScanAndScopedDownload`, `TestApplyEducationMinimum`, `TestEducationSnapshotUnchanged`, unit `TestEducationShortfall`; E2E registrasi->verifikasi->profil->apply, unggah CV, `education.spec.ts` (kandidat D3 di lowongan S1/D4) |
+
+### Persetujuan talent pool (Paket 4 BRD, Bab 7.5)
+
+| Aspek | Isi |
+|---|---|
+| Layar | `/akun/profil` bagian "Talent pool" (checkbox tidak tercentang bawaan, teks persetujuan dari server, status dan versi). Detail lamaran staf: baris "Talent pool" (hanya status) |
+| API | `GET|PUT /me/talent-pool` (`{optIn}`); `ApplicationDetail.talentPool.optedIn` |
+| Data | `talent_pool_consents` (0020) append-only lewat trigger `forbid_mutation`: `opted_in`, `consent_version`, `source` (`candidate`/`erasure`), waktu. Status = baris terbaru; tidak ada kolom status kedua. Teks dan versi di `recruitment.TalentPoolConsentText/Version` |
+| Akses | Hanya kandidat atas dirinya (`/me`); staf tidak dapat mengubah (403) dan hanya melihat status |
+| Bersamaan | Baris user di-lock `FOR UPDATE`; nilai sama dengan status sekarang tidak menambah riwayat (idempoten) |
+| Privasi | Ekspor permintaan akses memuat bagian `talent_pool`; anonimisasi menambah baris `opted_in=false, source='erasure'` bila sedang setuju, riwayat lama tetap |
+| Tes | `TestTalentPoolConsent`; E2E `announcement.spec.ts` (masuk lalu cabut, bertahan setelah muat ulang) |
+| Belum | Pencarian/pemanfaatan talent pool oleh staf (paket tersendiri) |
 
 ## ATS (requisition, lowongan, lamaran, interview, keputusan)
 

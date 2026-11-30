@@ -104,6 +104,10 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		`DELETE FROM cv_parse_runs WHERE candidate_user_id = $1`,
 		`DELETE FROM notifications WHERE user_id = $1`,
 		`UPDATE email_deliveries SET to_address = 'anonim' WHERE to_user_id = $1`,
+		// Talent pool: riwayat persetujuan append-only (tanpa data pribadi) tetap ada; bila sedang setuju, dicabut otomatis.
+		`INSERT INTO talent_pool_consents (user_id, opted_in, consent_version, source)
+		 SELECT $1, false, c.consent_version, 'erasure'
+		 FROM (SELECT opted_in, consent_version FROM talent_pool_consents WHERE user_id = $1 ORDER BY id DESC LIMIT 1) c WHERE c.opted_in`,
 		// Isi jawaban esai bisa memuat data pribadi; nilai dan struktur jawaban tetap ada.
 		`UPDATE exam_answers SET value = jsonb_set(value, '{text}', '"[dihapus atas permintaan subjek data]"')
 		 WHERE value ? 'text' AND attempt_id IN (SELECT id FROM exam_attempts WHERE candidate_user_id = $1)`,

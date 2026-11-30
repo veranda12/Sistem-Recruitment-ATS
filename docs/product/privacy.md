@@ -12,12 +12,17 @@ Dokumen kerja teknis untuk pemilik kebijakan pelanggan. **Bukan nasihat hukum da
 | Keamanan dan audit | IP, user agent (sesi), log audit | Sistem -> DB | Kepentingan sah keamanan (*keputusan*) |
 | Pelaporan agregat | Hitungan per tahap | DB -> laporan | Data agregat, tanpa identitas pada funnel |
 | Ekspor data pelamar | Nama, email, tahap | DB -> CSV (24 jam) | Izin khusus `pii.export`, teraudit |
+| Talent pool | Profil dan riwayat lamaran yang sudah ada (tanpa data baru) | Kandidat -> `talent_pool_consents` | Persetujuan terpisah (BRD 7.5), bawaan tidak setuju, dapat dicabut kapan saja |
 
 Tidak ada pengiriman data ke pihak ketiga oleh aplikasi selain relay SMTP dan pemindai malware milik pelanggan. Tidak ada analitik pihak ketiga, CDN, atau font eksternal.
 
 ## Pemberitahuan privasi
 
 Versi yang disetujui kandidat dicatat per pendaftaran (`audit_logs.detail.privacy_notice_version`) dan dalam snapshot lamaran. Nilai saat ini `2026-11-draft`; **teks pemberitahuan final adalah *keputusan* pelanggan** dan versinya diganti di `PrivacyNoticeVersion`.
+
+## Persetujuan talent pool
+
+Terpisah dari registrasi, pemberitahuan privasi, dan lamaran; bawaan tidak setuju. Setiap perubahan menambah satu baris riwayat append-only (waktu, nilai, versi teks, sumber). Teks persetujuan dan versinya didefinisikan di `recruitment.TalentPoolConsentText` dan `TalentPoolConsentVersion` (saat ini `2026-11-v1`); **teks final adalah *keputusan* pelanggan**, dan setiap perubahan teks wajib menaikkan versinya. Ekspor data memuat seluruh riwayat; anonimisasi mencabut persetujuan otomatis (`source = 'erasure'`) tanpa menghapus riwayat, karena riwayat itu tidak memuat data pribadi selain ID akun.
 
 ## Retensi (usulan, *keputusan*)
 
@@ -41,7 +46,7 @@ Retensi otomatis **tersedia tetapi mati secara bawaan** dan menunggu keputusan n
 ## Permintaan subjek data (akses, koreksi, penghapusan)
 
 1. Kandidat mengajukan lewat kanal resmi pelanggan; verifikasi pemohon minimal: login ke akun + konfirmasi melalui email terdaftar. Untuk koreksi NIK atau akun tanpa akses email: verifikasi manual oleh HR dengan dokumen, dicatat alasan di audit.
-2. **Akses**: profil, lamaran, timeline, notifikasi tersedia di akun. Salinan lengkap: **Privasi data** -> cari email persis -> **Unduh data (JSON)**. Isinya akun, profil, riwayat, dokumen (metadata), lamaran, riwayat tahap, ujian dan nilai, interview, serta pemberitahuan. Ekspor tidak memuat rahasia (hash sandi, token, NIK terenkripsi); NIK hanya 4 digit terakhir. Setiap ekspor diaudit (`privacy.export`).
+2. **Akses**: profil, lamaran, timeline, notifikasi tersedia di akun. Salinan lengkap: **Privasi data** -> cari email persis -> **Unduh data (JSON)**. Isinya akun, profil, riwayat, dokumen (metadata), lamaran, riwayat tahap, ujian dan nilai, interview, pemberitahuan, serta riwayat persetujuan talent pool. Ekspor tidak memuat rahasia (hash sandi, token, NIK terenkripsi); NIK hanya 4 digit terakhir. Setiap ekspor diaudit (`privacy.export`).
 3. **Koreksi**: profil dapat diubah kandidat (snapshot lamaran lama tidak berubah, sebagai bukti proses). Koreksi NIK lewat jalur klaim manual (`identity_claims`), tanpa merge otomatis.
 4. **Penghapusan**: **Privasi data** -> **Anonimkan data**. Wajib mengisi dasar penghapusan dan mengetik ulang email kandidat.
 
@@ -72,6 +77,7 @@ Data yang dihapus masih ada di backup sampai kedaluwarsa retensi backup. Saat re
 ## Keputusan legal/HR yang dibutuhkan
 
 - Dasar pemrosesan per tujuan dan teks pemberitahuan privasi final.
+- Teks persetujuan talent pool final dan masa simpan data talent pool.
 - Masa retensi per kategori, legal hold, dan masa simpan backup.
 - Siapa pejabat/fungsi pelindung data pribadi dan kanal permintaan subjek data.
 - Apakah NIK diperlukan sama sekali untuk tahap rekrutmen awal (minimisasi data).

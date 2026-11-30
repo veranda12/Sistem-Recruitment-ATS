@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Announcement struct {
+	ID             uuid.UUID  `json:"id"`
+	OrgID          uuid.UUID  `json:"orgId"`
+	Title          string     `json:"title"`
+	Body           string     `json:"body"`
+	TargetType     string     `json:"targetType"`
+	TargetTrack    *string    `json:"targetTrack"`
+	TargetJobID    *uuid.UUID `json:"targetJobId"`
+	VisibleFrom    time.Time  `json:"visibleFrom"`
+	VisibleUntil   *time.Time `json:"visibleUntil"`
+	Status         string     `json:"status"`
+	Version        int32      `json:"version"`
+	CreatedBy      uuid.UUID  `json:"createdBy"`
+	UpdatedBy      uuid.UUID  `json:"updatedBy"`
+	PublishedAt    *time.Time `json:"publishedAt"`
+	WithdrawnAt    *time.Time `json:"withdrawnAt"`
+	WithdrawReason string     `json:"withdrawReason"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+}
+
 type ApplicationSnapshot struct {
 	ApplicationID uuid.UUID       `json:"applicationId"`
 	Profile       json.RawMessage `json:"profile"`
@@ -758,6 +779,15 @@ type SystemSettingHistory struct {
 	ChangedBy   *uuid.UUID      `json:"changedBy"`
 	Reason      string          `json:"reason"`
 	CreatedAt   time.Time       `json:"createdAt"`
+}
+
+type TalentPoolConsent struct {
+	ID             int64     `json:"id"`
+	UserID         uuid.UUID `json:"userId"`
+	OptedIn        bool      `json:"optedIn"`
+	ConsentVersion string    `json:"consentVersion"`
+	Source         string    `json:"source"`
+	CreatedAt      time.Time `json:"createdAt"`
 }
 
 type TransitionHistory struct {

@@ -36,6 +36,8 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Syarat pendidikan | Opsional per lowongan; MT_S1_D4 wajib minimal S1/D4; IPK diperiksa pada riwayat yang memenuhi jenjang; jurusan tidak divalidasi otomatis | HR + User |
 | Perangkat ujian | Per jadwal `any` atau `desktop_only` (layar minimal 1024 px, tanpa ponsel/tablet/layar sentuh utama); dicek saat mulai dan saat membuka ujian, tidak saat menyimpan jawaban. Mode "wajib ponsel" tidak disediakan | HR + TI pelanggan |
 | PIN sesi ujian | Opsional per jadwal; 6 digit, berlaku bawaan 10 menit (1 sampai 120), diterbitkan peran berizin `exams.proctor` (HR Admin); hanya gerbang mulai; 10 tebakan per 10 menit per peserta | HR |
+| Pengumuman resmi | Teks polos; sasaran semua/track/lowongan; tanpa batas akhir bila kosong; tampil di portal (dan halaman lowongan/akun untuk sasaran lowongan), tidak dikirim lewat email/WhatsApp; HR Admin unit mana pun boleh membuat pengumuman umum/track | HR |
+| Teks persetujuan talent pool | Sementara `2026-11-v1` (lihat `privacy.md`); pemanfaatan talent pool oleh staf belum tersedia | HR + Legal |
 | Kategori Merah (eks-karyawan) | Belum tersedia: butuh data disiplin eks-karyawan dan integrasi HRIS | HR + Legal |
 
 ## Organisasi fiktif seed
