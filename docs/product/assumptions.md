@@ -38,6 +38,7 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | PIN sesi ujian | Opsional per jadwal; 6 digit, berlaku bawaan 10 menit (1 sampai 120), diterbitkan peran berizin `exams.proctor` (HR Admin); hanya gerbang mulai; 10 tebakan per 10 menit per peserta | HR |
 | Pengumuman resmi | Teks polos; sasaran semua/track/lowongan; tanpa batas akhir bila kosong; tampil di portal (dan halaman lowongan/akun untuk sasaran lowongan), tidak dikirim lewat email/WhatsApp; HR Admin unit mana pun boleh membuat pengumuman umum/track | HR |
 | Teks persetujuan talent pool | Sementara `2026-11-v1` (lihat `privacy.md`); pemanfaatan talent pool oleh staf belum tersedia | HR + Legal |
+| Definisi laporan MPP | Time-to-fill = hari kalender dari persetujuan PTK ke hire yang mengisi kursi terakhir (bukan hire terakhir bila melebihi headcount); terpenuhi dibatasi 100 %; PTK dihitung menurut tanggal persetujuan | HR |
 | Kategori Merah (eks-karyawan) | Belum tersedia: butuh data disiplin eks-karyawan dan integrasi HRIS | HR + Legal |
 
 ## Organisasi fiktif seed

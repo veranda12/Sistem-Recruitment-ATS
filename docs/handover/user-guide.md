@@ -37,7 +37,7 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 - *Ujian*: *Buat jadwal* (paket, waktu buka/tutup, kesempatan, perangkat peserta, wajib PIN sesi), undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow). Jadwal *Wajib Laptop/PC* menyaring perangkat dari laporan browser, yang dapat dipalsukan; tetap awasi sesi penting.
 - *PIN sesi* (jadwal yang mewajibkan PIN, izin `exams.proctor`): di monitor jadwal tekan *Terbitkan PIN*, umumkan PIN kepada peserta di ruang (PIN hanya tampil sekali). *Perpanjang PIN* untuk peserta terlambat dan *Ganti PIN* bila PIN tersebar wajib beralasan dan tercatat di audit. PIN kedaluwarsa tidak menghentikan peserta yang sudah mulai.
 - *Workflow*: ubah draft, validasi, simulasi, terbitkan, aktifkan kembali versi lama (untuk lamaran baru).
-- *Laporan*: funnel per kohort, ekspor funnel; ekspor data pelamar (izin khusus, tidak tersedia saat Redis mati).
+- *Laporan*: funnel per kohort, ekspor funnel; *MPP Fulfillment per PTK* (PTK yang disetujui pada rentang tanggal: headcount, kuota, lamaran, kandidat unik, aktif, diterima, gap, persen terpenuhi, time-to-fill; filter track dan unit; ringkasan per track; ekspor CSV). Buka *Cara menghitung MPP* untuk definisi tiap angka; ekspor data pelamar (izin khusus, tidak tersedia saat Redis mati).
 - *Tampilkan NIK* di detail lamaran: wajib alasan, tercatat di audit.
 - *Audit*: catatan dalam unitnya.
 

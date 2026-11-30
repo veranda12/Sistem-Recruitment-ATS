@@ -40,7 +40,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 
 ## Migrasi terakhir
 
-`0020_pengumuman_talent_pool` (versi skema 20). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
+`0021_ekspor_mpp` (versi skema 21). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 
@@ -141,6 +141,13 @@ DATABASE_URL_TEST="postgres://pos:pos@localhost:5432/ats_test?sslmode=disable" g
 | Playwright `announcement.spec.ts` (staf buat + terbitkan pengumuman track; portal desktop dan ponsel 390 px, isi HTML tampil sebagai teks dan skrip tidak dieksekusi, filter track lain tidak menampilkannya; talent pool masuk lalu cabut bertahan setelah muat ulang) | **2 lulus** | 2026-11-30 |
 | Playwright penuh tanpa `cv.spec.ts` | **42 lulus (desktop 39, mobile 3)** | 2026-11-30 |
 | `test-upgrade.ps1 -FromRef main` (rilis `main` + seed, lalu migrasi branch rilis) | Skema 15 → 20, data utuh | 2026-11-30 |
+| **2026-11-30** (Paket 5: laporan MPP Fulfillment per PTK) | | |
+| `check-all.ps1 -SkipE2E`; `sqlc diff` manual | **10/10 lulus**, `sqlc diff` exit 0 | 2026-11-30 |
+| Unit `TestFillStats` (9 kasus: 2/3 = 66,67, 1/6 = 16,67, 1/8, 0, penuh, lebih dari headcount, 0,125 setengah ke atas), `TestDaysBetweenOrgZone` (6 kasus pergantian hari WIB vs UTC) | lulus | 2026-11-30 |
+| `TestMPPReportCountsAndFilters` (5 pelamar: 2 diterima, 1 aktif, 1 ditolak, 1 ditarik = gap 1, 66,67; satu kandidat dua lowongan = 2 lamaran, 1 kandidat; PTK draft/diajukan/ditolak/dibatalkan tidak muncul; filter track/unit; 422 track/unit/rentang; recruiter 403 laporan dan ekspor), `TestMPPReportFillTimeTotalsAndExport` (diterima lebih dari headcount = gap 0, 100,00; time-to-fill hire ke-headcount 10 hari; ringkasan track 50,00 dan 25,00; CSV header, angka sama dengan JSON, judul `=` dinetralkan), `TestMPPReportScopeAndTimezone` (HR OPS vs HR TI vs Super Admin; 31 Okt 17.30 UTC = 1 Nov WIB) | **3 lulus** (+ `TestReportsMatchFixtureAndExport`) | 2026-11-30 |
+| Playwright `mpp.spec.ts` (PTK MT dari API, filter track MT, angka baris sesuai, ekspor terunduh) + `admin.spec.ts` | **4 lulus** | 2026-11-30 |
+| Playwright penuh tanpa `cv.spec.ts` | **43 lulus (desktop 40, mobile 3)** | 2026-11-30 |
+| `test-upgrade.ps1 -FromRef main` | Skema 15 → 21, data utuh; CHECK `exports.kind` memuat `mpp` | 2026-11-30 |
 
 ## Blocker / keterbatasan saat ini
 

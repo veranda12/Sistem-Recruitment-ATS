@@ -222,6 +222,7 @@ func NewRouter(d Deps) *gin.Engine {
 	// Pelaporan: deadline lebih panjang (background-read).
 	reports := api.Group("/reports", auth.RequireKind("staff"), sessions.RequireMFAEnrollment(), platform.Deadline(30*time.Second))
 	reports.GET("/recruitment", auth.RequireAnyPerm(auth.PermReportsRead), rep.Recruitment)
+	reports.GET("/mpp", auth.RequireAnyPerm(auth.PermReportsRead), rep.MPP)
 	reports.POST("/exports", rep.CreateExport)
 	reports.GET("/exports", rep.MyExports)
 	reports.POST("/exports/:id/link", rep.Link)

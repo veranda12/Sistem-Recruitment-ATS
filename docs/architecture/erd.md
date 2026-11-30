@@ -1,6 +1,6 @@
 # ERD dan Kamus Data
 
-Sumber kebenaran skema: `backend/db/migrations/*.up.sql` (versi 20 di branch ini). Diagram ini merangkum relasi utama sampai migrasi 0006; kolom audit (`created_at`, `updated_at`, `version`) tidak semuanya ditampilkan. Tabel dan kolom dari migrasi 0007 sampai 0020 dirangkum di bagian [Tambahan setelah migrasi 0006](#tambahan-setelah-migrasi-0006).
+Sumber kebenaran skema: `backend/db/migrations/*.up.sql` (versi 21 di branch ini). Diagram ini merangkum relasi utama sampai migrasi 0006; kolom audit (`created_at`, `updated_at`, `version`) tidak semuanya ditampilkan. Tabel dan kolom dari migrasi 0007 sampai 0021 dirangkum di bagian [Tambahan setelah migrasi 0006](#tambahan-setelah-migrasi-0006).
 
 ```mermaid
 erDiagram
@@ -104,6 +104,7 @@ erDiagram
 | 0015_super_admin_all | trigger `permissions_grant_super_admin` | Super Admin memegang semua izin, termasuk izin baru dari migrasi berikutnya |
 | 0016_track_ptk | `requisitions.track`, `line`, `target_join_date`, `reason_category`; `job_openings.track`, `job_openings.quota` | Track `OPERATOR`/`STAFF`/`MT_S1_D4`. FK komposit `(org_id, requisition_id, track)` memaksa track lowongan sama dengan requisition. `quota >= 1`; total kuota lowongan draft/published per requisition tidak melebihi headcount (diperiksa aplikasi setelah requisition di-lock) |
 | 0017_workflow_track | `workflows.track` | NULL = workflow umum (OPERATOR/STAFF). Workflow ber-track hanya untuk lowongan track yang sama; lowongan `MT_S1_D4` wajib workflow track MT. Diperiksa aplikasi saat lowongan dibuat dan diterbitkan |
+| 0021_ekspor_mpp | CHECK `exports.kind` + `mpp` | Ekspor laporan MPP Fulfillment per PTK; tanpa tabel atau kolom baru |
 | 0020_pengumuman_talent_pool | `announcements`; `talent_pool_consents` (trigger `talent_pool_consents_immutable`); izin `announcements.manage` | Pengumuman: CHECK sasaran konsisten (`all` tanpa track/job, `track` dengan track, `job` dengan FK komposit `(org_id, target_job_id)`), CHECK periode, `published_at`/`withdrawn_at` wajib sesuai status, tidak pernah dihapus. Talent pool: append-only, status = baris terbaru per `user_id` (indeks `(user_id, id DESC)`) |
 | 0019_exam_device_pin | `exam_schedules.device_policy`, `pin_required`, `pin_digest`, `pin_expires_at`, `pin_issued_at`, `pin_issued_by`; CHECK `exam_attempt_events.kind` + `fullscreen_enter`/`fullscreen_exit`; izin `exams.proctor` | Kebijakan perangkat `any`/`desktop_only` (bawaan `any`). `pin_digest` = HMAC-SHA256 berkunci (32 byte), tidak pernah dikirim ke klien (`json:"-"`); CHECK digest dan kedaluwarsa terisi bersamaan. Izin diberikan ke HR Admin; Super Admin lewat trigger 0015 |
 | 0018_pendidikan_minimum | `job_openings.min_education`, `job_openings.min_gpa` | Jenjang minimum `SMA_SMK` < `D3` < `S1_D4` < `S2` (NULL = tanpa syarat); IPK minimum 0 sampai 4, hanya bersama jenjang (CHECK). Diperiksa aplikasi saat melamar terhadap profil terkini. Cooldown histori disimpan sebagai pengaturan `history.cooldown_months.<TRACK>` di `system_settings`, bukan kolom |

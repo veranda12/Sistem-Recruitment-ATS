@@ -198,9 +198,11 @@ func (h *Handler) Recruitment(c *gin.Context) {
 }
 
 type exportReq struct {
-	Kind string `json:"kind"`
-	From string `json:"from"`
-	To   string `json:"to"`
+	Kind  string `json:"kind"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Track string `json:"track,omitempty"` // khusus kind=mpp
+	Unit  string `json:"unit,omitempty"`  // khusus kind=mpp (kode unit)
 }
 
 // POST /reports/exports: scope diperiksa saat request; pekerjaan dijalankan worker.
@@ -218,10 +220,16 @@ func (h *Handler) CreateExport(c *gin.Context) {
 		return
 	}
 	switch req.Kind {
-	case "funnel":
+	case "funnel", "mpp":
 		if !p.CanAny(auth.PermReportsExport) {
 			platform.Fail(c, platform.ErrForbidden())
 			return
+		}
+		if req.Kind == "mpp" {
+			if _, err := resolveMPPFilter(ctx, h.Q, h.OrgID, req.Track, req.Unit); err != nil {
+				platform.Fail(c, err)
+				return
+			}
 		}
 	case "applications":
 		if !p.CanAny(auth.PermPIIExport) {
@@ -249,7 +257,7 @@ func (h *Handler) CreateExport(c *gin.Context) {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "report.export_request",
-			TargetType: "export", TargetID: ex.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"kind": req.Kind, "from": req.From, "to": req.To}})
+			TargetType: "export", TargetID: ex.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"kind": req.Kind, "from": req.From, "to": req.To, "track": req.Track, "unit": req.Unit}})
 	})
 	if err != nil {
 		platform.Fail(c, err)
@@ -425,6 +433,19 @@ func Generate(ctx context.Context, pool *pgxpool.Pool, objectDir string, payload
 			}
 			rows = append(rows, row)
 		}
+	case "mpp":
+		if !pr.CanAny(auth.PermReportsExport) {
+			return fail("izin ekspor sudah dicabut")
+		}
+		f, err := resolveMPPFilter(ctx, q, e.OrgID, req.Track, req.Unit)
+		if err != nil {
+			return fail("filter ekspor tidak valid")
+		}
+		rep, err := BuildMPP(ctx, q, e.OrgID, pr.Scope(auth.PermReportsRead), r, f)
+		if err != nil {
+			return err
+		}
+		rows = mppCSV(rep)
 	case "applications":
 		if !pr.CanAny(auth.PermPIIExport) {
 			return fail("izin ekspor data pribadi sudah dicabut")

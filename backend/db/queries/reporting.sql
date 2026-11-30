@@ -89,3 +89,43 @@ WHERE a.org_id = @org_id
   AND (@org_wide::bool OR a.unit_id = ANY(@unit_ids::uuid[]) OR a.job_id = ANY(@job_ids::uuid[]))
   AND a.applied_at >= @from_at::timestamptz AND a.applied_at < @to_at::timestamptz
   AND (sqlc.narg(job_id)::uuid IS NULL OR a.job_id = sqlc.narg(job_id));
+
+-- name: MPPFulfillment :many
+-- Laporan MPP per PTK (Paket 5): PTK disetujui dengan decided_at dalam [from, to), scope sama dengan laporan lain.
+-- Waktu hire = transisi terakhir ke status hired di histori (bukan updated_at). filled_at = waktu hire ke-headcount
+-- (urut waktu); NULL bila hire < headcount.
+WITH r AS (
+    SELECT q.id, q.title, q.track, q.headcount, q.decided_at, u.code AS unit_code, u.name AS unit_name,
+           l.name AS location_name, l.city
+    FROM requisitions q
+    JOIN units u ON u.id = q.unit_id
+    JOIN locations l ON l.id = q.location_id
+    WHERE q.org_id = @org_id AND q.status = 'approved'
+      AND q.decided_at >= @from_at::timestamptz AND q.decided_at < @to_at::timestamptz
+      AND (sqlc.narg(track)::text IS NULL OR q.track = sqlc.narg(track)::text)
+      AND (sqlc.narg(unit_id)::uuid IS NULL OR q.unit_id = sqlc.narg(unit_id)::uuid)
+      AND (@org_wide::bool OR q.unit_id = ANY(@unit_ids::uuid[])
+           OR EXISTS (SELECT 1 FROM job_openings jx WHERE jx.requisition_id = q.id AND jx.id = ANY(@job_ids::uuid[])))
+),
+apps AS (
+    SELECT j.requisition_id, a.id, a.candidate_user_id, a.status
+    FROM job_applications a JOIN job_openings j ON j.id = a.job_id
+    WHERE j.requisition_id IN (SELECT id FROM r)
+),
+hires AS (
+    SELECT h.requisition_id, h.hired_at, row_number() OVER (PARTITION BY h.requisition_id ORDER BY h.hired_at, h.id) AS n
+    FROM (SELECT a.requisition_id, a.id,
+                 (SELECT max(th.created_at) FROM transition_history th WHERE th.application_id = a.id AND th.to_status = 'hired')::timestamptz AS hired_at
+          FROM apps a WHERE a.status = 'hired') h
+    WHERE h.hired_at IS NOT NULL
+)
+SELECT r.id, r.title, r.track, r.headcount, r.decided_at, r.unit_code, r.unit_name, r.location_name, r.city,
+       COALESCE((SELECT sum(j.quota) FROM job_openings j WHERE j.requisition_id = r.id), 0)::bigint AS total_quota,
+       (SELECT count(*) FROM apps x WHERE x.requisition_id = r.id)::bigint AS applications,
+       (SELECT count(DISTINCT x.candidate_user_id) FROM apps x WHERE x.requisition_id = r.id)::bigint AS candidates,
+       (SELECT count(*) FROM apps x WHERE x.requisition_id = r.id AND x.status = 'active')::bigint AS active,
+       (SELECT count(*) FROM apps x WHERE x.requisition_id = r.id AND x.status = 'hired')::bigint AS hired,
+       f.hired_at AS filled_at
+FROM r
+LEFT JOIN hires f ON f.requisition_id = r.id AND f.n = r.headcount
+ORDER BY r.track, r.decided_at, r.id;

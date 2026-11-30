@@ -337,6 +337,121 @@ func (q *Queries) ListMyExports(ctx context.Context, requestedBy uuid.UUID) ([]E
 	return items, nil
 }
 
+const mPPFulfillment = `-- name: MPPFulfillment :many
+WITH r AS (
+    SELECT q.id, q.title, q.track, q.headcount, q.decided_at, u.code AS unit_code, u.name AS unit_name,
+           l.name AS location_name, l.city
+    FROM requisitions q
+    JOIN units u ON u.id = q.unit_id
+    JOIN locations l ON l.id = q.location_id
+    WHERE q.org_id = $1 AND q.status = 'approved'
+      AND q.decided_at >= $2::timestamptz AND q.decided_at < $3::timestamptz
+      AND ($4::text IS NULL OR q.track = $4::text)
+      AND ($5::uuid IS NULL OR q.unit_id = $5::uuid)
+      AND ($6::bool OR q.unit_id = ANY($7::uuid[])
+           OR EXISTS (SELECT 1 FROM job_openings jx WHERE jx.requisition_id = q.id AND jx.id = ANY($8::uuid[])))
+),
+apps AS (
+    SELECT j.requisition_id, a.id, a.candidate_user_id, a.status
+    FROM job_applications a JOIN job_openings j ON j.id = a.job_id
+    WHERE j.requisition_id IN (SELECT id FROM r)
+),
+hires AS (
+    SELECT h.requisition_id, h.hired_at, row_number() OVER (PARTITION BY h.requisition_id ORDER BY h.hired_at, h.id) AS n
+    FROM (SELECT a.requisition_id, a.id,
+                 (SELECT max(th.created_at) FROM transition_history th WHERE th.application_id = a.id AND th.to_status = 'hired')::timestamptz AS hired_at
+          FROM apps a WHERE a.status = 'hired') h
+    WHERE h.hired_at IS NOT NULL
+)
+SELECT r.id, r.title, r.track, r.headcount, r.decided_at, r.unit_code, r.unit_name, r.location_name, r.city,
+       COALESCE((SELECT sum(j.quota) FROM job_openings j WHERE j.requisition_id = r.id), 0)::bigint AS total_quota,
+       (SELECT count(*) FROM apps x WHERE x.requisition_id = r.id)::bigint AS applications,
+       (SELECT count(DISTINCT x.candidate_user_id) FROM apps x WHERE x.requisition_id = r.id)::bigint AS candidates,
+       (SELECT count(*) FROM apps x WHERE x.requisition_id = r.id AND x.status = 'active')::bigint AS active,
+       (SELECT count(*) FROM apps x WHERE x.requisition_id = r.id AND x.status = 'hired')::bigint AS hired,
+       f.hired_at AS filled_at
+FROM r
+LEFT JOIN hires f ON f.requisition_id = r.id AND f.n = r.headcount
+ORDER BY r.track, r.decided_at, r.id
+`
+
+type MPPFulfillmentParams struct {
+	OrgID   uuid.UUID   `json:"orgId"`
+	FromAt  time.Time   `json:"fromAt"`
+	ToAt    time.Time   `json:"toAt"`
+	Track   *string     `json:"track"`
+	UnitID  *uuid.UUID  `json:"unitId"`
+	OrgWide bool        `json:"orgWide"`
+	UnitIds []uuid.UUID `json:"unitIds"`
+	JobIds  []uuid.UUID `json:"jobIds"`
+}
+
+type MPPFulfillmentRow struct {
+	ID           uuid.UUID  `json:"id"`
+	Title        string     `json:"title"`
+	Track        string     `json:"track"`
+	Headcount    int32      `json:"headcount"`
+	DecidedAt    *time.Time `json:"decidedAt"`
+	UnitCode     string     `json:"unitCode"`
+	UnitName     string     `json:"unitName"`
+	LocationName string     `json:"locationName"`
+	City         string     `json:"city"`
+	TotalQuota   int64      `json:"totalQuota"`
+	Applications int64      `json:"applications"`
+	Candidates   int64      `json:"candidates"`
+	Active       int64      `json:"active"`
+	Hired        int64      `json:"hired"`
+	FilledAt     *time.Time `json:"filledAt"`
+}
+
+// Laporan MPP per PTK (Paket 5): PTK disetujui dengan decided_at dalam [from, to), scope sama dengan laporan lain.
+// Waktu hire = transisi terakhir ke status hired di histori (bukan updated_at). filled_at = waktu hire ke-headcount
+// (urut waktu); NULL bila hire < headcount.
+func (q *Queries) MPPFulfillment(ctx context.Context, arg MPPFulfillmentParams) ([]MPPFulfillmentRow, error) {
+	rows, err := q.db.Query(ctx, mPPFulfillment,
+		arg.OrgID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Track,
+		arg.UnitID,
+		arg.OrgWide,
+		arg.UnitIds,
+		arg.JobIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MPPFulfillmentRow{}
+	for rows.Next() {
+		var i MPPFulfillmentRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Track,
+			&i.Headcount,
+			&i.DecidedAt,
+			&i.UnitCode,
+			&i.UnitName,
+			&i.LocationName,
+			&i.City,
+			&i.TotalQuota,
+			&i.Applications,
+			&i.Candidates,
+			&i.Active,
+			&i.Hired,
+			&i.FilledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markExportExpired = `-- name: MarkExportExpired :exec
 UPDATE exports SET status = 'expired', file_key = NULL WHERE id = $1
 `

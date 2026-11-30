@@ -1388,6 +1388,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/mpp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Laporan MPP Fulfillment per PTK (reports.read; scope unit/lowongan)
+         * @description PTK berstatus approved dengan tanggal persetujuan (zona organisasi) dalam rentang, inklusif; maks 2 tahun.
+         *     Waktu hire dari histori transisi (to_status hired). Definisi tiap angka ada di respons (definitions).
+         *
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Bawaan 89 hari sebelum hari ini */
+                    from?: string;
+                    /** @description Inklusif; bawaan hari ini */
+                    to?: string;
+                    /** @description Nilai lain 422 */
+                    track?: components["schemas"]["Track"];
+                    /** @description Kode unit organisasi; tidak dikenal 422 */
+                    unit?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MPPReport"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Minta ekspor CSV asinkron (diproses worker; scope dibaca ulang saat dibuat)
+         * @description funnel dan mpp butuh reports.export; applications (data pribadi) butuh pii.export dan limiter global.
+         *     CSV memakai pemisah titik koma, BOM UTF-8, desimal koma (mpp), dan sel berawalan = + - @ dinetralkan.
+         *
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "funnel" | "applications" | "mpp";
+                        /** Format: date */
+                        from?: string;
+                        /** Format: date */
+                        to?: string;
+                        track?: components["schemas"]["Track"];
+                        /** @description Kode unit (khusus mpp) */
+                        unit?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Diterima */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/jobs/{id}": {
         parameters: {
             query?: never;
@@ -5260,6 +5370,76 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MPPRow: {
+            /** Format: uuid */
+            requisitionId: string;
+            title: string;
+            track: components["schemas"]["Track"];
+            unitCode: string;
+            unitName: string;
+            location: string;
+            /** Format: date-time */
+            approvedAt: string;
+            /**
+             * Format: date
+             * @description Tanggal persetujuan di zona organisasi
+             */
+            approvedDate: string;
+            headcount: number;
+            /** @description Jumlah kuota semua lowongan dari PTK ini */
+            totalQuota: number;
+            /** @description Jumlah lamaran (satu kandidat di dua lowongan dihitung dua) */
+            applications: number;
+            /** @description Orang unik */
+            candidates: number;
+            active: number;
+            hired: number;
+            /** @description maks(headcount - hired, 0) */
+            gap: number;
+            /** @description min(hired, headcount) / headcount, 2 desimal, setengah ke atas */
+            filledPercent: number;
+            /**
+             * Format: date
+             * @description Tanggal hire ke-headcount (zona organisasi)
+             */
+            filledDate: string | null;
+            /** @description Hari kalender dari persetujuan ke hire ke-headcount; null bila belum penuh */
+            timeToFillDays: number | null;
+        };
+        MPPTrackTotal: {
+            track: components["schemas"]["Track"];
+            requisitions: number;
+            headcount: number;
+            totalQuota: number;
+            applications: number;
+            active: number;
+            hired: number;
+            /** @description Jumlah gap per PTK (kelebihan satu PTK tidak menutup kekurangan PTK lain) */
+            gap: number;
+            filledPercent: number;
+        };
+        MPPReport: {
+            range: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                /** Format: date-time */
+                fromAt: string;
+                /** Format: date-time */
+                toAt: string;
+                timezone: string;
+            };
+            filter: {
+                track: string | null;
+                unit: string | null;
+            };
+            definitions: {
+                [key: string]: string;
+            };
+            rows: components["schemas"]["MPPRow"][];
+            tracks: components["schemas"]["MPPTrackTotal"][];
         };
         TalentPool: {
             optedIn: boolean;
