@@ -14,6 +14,7 @@ import { ReportsPage } from "./reports";
 import { SecurityPage } from "./security";
 import { RequisitionsPage } from "./interviews";
 import { JobsPage } from "./jobs";
+import { AnnouncementsPage } from "./announcements";
 import { WorkflowEditor, WorkflowsPage } from "./workflows";
 
 type NavItem = { to: string; label: string; perm: string };
@@ -23,6 +24,7 @@ const items: NavItem[] = [
   { to: "/staf/lamaran", label: "Lamaran", perm: "applications.read" },
   { to: "/staf/kalender", label: "Kalender interview", perm: "applications.read" },
   { to: "/staf/lowongan", label: "Lowongan", perm: "jobs.read" },
+  { to: "/staf/pengumuman", label: "Pengumuman", perm: "announcements.manage" },
   { to: "/staf/permintaan", label: "Permintaan tenaga kerja", perm: "requisitions.read" },
   { to: "/staf/workflow", label: "Workflow", perm: "workflows.read" },
   { to: "/staf/ujian", label: "Ujian", perm: "exams.manage" },
@@ -109,6 +111,7 @@ export default function BackofficeRoutes() {
             <Route path="template-pesan" element={<TemplatesPage />} />
             <Route path="privasi" element={<PrivacyPage />} />
             <Route path="lowongan" element={<JobsPage />} />
+            <Route path="pengumuman" element={<AnnouncementsPage />} />
             <Route path="permintaan" element={<RequisitionsPage />} />
             <Route path="workflow" element={<WorkflowsPage />} />
             <Route path="workflow/:id" element={<WorkflowEditor />} />

@@ -210,7 +210,7 @@ createdb -h localhost -p 5432 -U USER -E UTF8 -T template0 ats_dev
 Hasil yang benar, contohnya (angka versi sama dengan nomor berkas terakhir di `backend\db\migrations`):
 
 ```
-versi skema: 19 dirty=false
+versi skema: 20 dirty=false
 ```
 
 Catatan tentang migrasi:

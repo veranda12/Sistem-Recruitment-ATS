@@ -31,6 +31,7 @@ var exportSections = []struct{ name, sql string }{
 	{"interview", `SELECT i.starts_at, i.ends_at, i.timezone, i.mode, i.status FROM interviews i
 	               JOIN job_applications a ON a.id = i.application_id WHERE a.candidate_user_id = $1`},
 	{"pemberitahuan", `SELECT subject, body, created_at FROM notifications WHERE user_id = $1`},
+	{"talent_pool", `SELECT opted_in, consent_version, source, created_at FROM talent_pool_consents WHERE user_id = $1 ORDER BY id`},
 }
 
 // Export mengumpulkan data kandidat sebagai peta bagian -> daftar baris (JSON).

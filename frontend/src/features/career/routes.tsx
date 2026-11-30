@@ -5,6 +5,7 @@ import { educationRequirement, employmentLabel, fmtDate, trackLabel } from "../.
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, PageState, Select, Input } from "../../ui";
+import { AnnouncementList } from "./announcements";
 
 type JobList = { items: Schemas["PublicJob"][]; nextCursor: string | null };
 
@@ -29,6 +30,7 @@ function Home() {
   const [more, setMore] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [q, setQ] = useState(filters.q);
+  const ann = useQuery<{ items: Schemas["PublicAnnouncement"][] }>(`/announcements${filters.track ? `?track=${encodeURIComponent(filters.track)}` : ""}`);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -73,6 +75,8 @@ function Home() {
         <p className="mt-2 max-w-3xl text-[16px] text-ink-2">{org.data?.profile.tagline}</p>
         {org.data?.profile.about ? <p className="mt-3 max-w-3xl">{org.data.profile.about}</p> : null}
       </section>
+
+      <AnnouncementList items={ann.data?.items ?? []} />
 
       <h2 className="mb-3 text-[22px]">Lowongan terbuka</h2>
       <form
@@ -236,6 +240,11 @@ function JobDetail() {
             <Badge status={job.data.acceptingApplications ? "published" : "closed"}>{job.data.acceptingApplications ? "Menerima lamaran" : "Lowongan ditutup"}</Badge>
             <span className="text-sm text-ink-2">Batas lamaran: {job.data.closesAt ? fmtDate(job.data.closesAt) : "Sampai posisi terisi"}</span>
           </div>
+          {job.data.announcements.length > 0 ? (
+            <div className="mt-6">
+              <AnnouncementList items={job.data.announcements} title="Pengumuman lowongan ini" />
+            </div>
+          ) : null}
           {!job.data.acceptingApplications ? (
             <div className="mt-4">
               <Alert tone="warning" title="Lowongan ini sudah ditutup">

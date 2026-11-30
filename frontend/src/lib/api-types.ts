@@ -130,6 +130,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pengumuman portal (target all dan track) yang terbit dan dalam periode tampil; cache publik 30 detik
+         * @description Tanpa track = semua pengumuman umum dan semua track. Dengan track = pengumuman umum ditambah track itu. Isi teks polos; render sebagai teks, bukan HTML.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Track (nilai lain 422) */
+                    track?: components["schemas"]["Track"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["PublicAnnouncement"][];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{slug}/apply": {
         parameters: {
             query?: never;
@@ -775,6 +820,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pengumuman untuk lowongan yang pernah dilamar kandidat (apa pun status lamarannya) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: (components["schemas"]["PublicAnnouncement"] & {
+                                jobTitle: string;
+                                jobSlug: string;
+                            })[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/talent-pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status persetujuan talent pool (bawaan tidak setuju) beserta teks dan versi persetujuan yang berlaku */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TalentPool"];
+                    };
+                };
+            };
+        };
+        /** Setujui atau cabut talent pool. Setiap perubahan menambah satu baris riwayat append-only; nilai sama tidak menambah riwayat. */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        optIn: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TalentPool"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notifications": {
         parameters: {
             query?: never;
@@ -983,6 +1134,252 @@ export interface paths {
                     content?: never;
                 };
                 409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar pengumuman (announcements.manage); pengumuman lowongan di luar scope tidak ditampilkan */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Announcement"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Buat draft pengumuman (diaudit) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnouncementInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Announcement"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description fieldErrors: title, body, targetType, targetTrack, targetJobId (tidak ada, organisasi lain, atau di luar scope), visibleFrom, visibleUntil */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Ubah draft atau pengumuman terbit dengan version (diaudit); pengumuman ditarik tidak dapat diubah */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnouncementInput"] & {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Announcement"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version | announcement_withdrawn */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/announcements/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terbitkan draft (diaudit) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Announcement"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version | invalid_status */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/announcements/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tarik pengumuman (draft atau terbit); baris tetap ada, alasan wajib dan diaudit. Tidak ada hapus permanen. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Announcement"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version | invalid_status */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -4792,7 +5189,94 @@ export interface components {
             unit: components["schemas"]["CodeName"];
             location: components["schemas"]["Location"];
         };
+        JobAnnouncement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Teks polos; render sebagai teks */
+            body: string;
+            /** Format: date-time */
+            visibleFrom: string;
+            /** Format: date-time */
+            visibleUntil: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+        };
+        PublicAnnouncement: components["schemas"]["JobAnnouncement"] & {
+            /** @enum {string} */
+            targetType?: "all" | "track";
+            /** @enum {string|null} */
+            targetTrack?: "OPERATOR" | "STAFF" | "MT_S1_D4" | null;
+        };
+        AnnouncementInput: {
+            title: string;
+            body: string;
+            /** @enum {string} */
+            targetType: "all" | "track" | "job";
+            /**
+             * @description Wajib bila targetType = track
+             * @enum {string|null}
+             */
+            targetTrack?: "OPERATOR" | "STAFF" | "MT_S1_D4" | null;
+            /**
+             * Format: uuid
+             * @description Wajib bila targetType = job; lowongan organisasi ini dalam scope pengelola
+             */
+            targetJobId?: string | null;
+            /** Format: date-time */
+            visibleFrom: string;
+            /**
+             * Format: date-time
+             * @description Kosong = tanpa batas akhir; bila diisi harus setelah visibleFrom
+             */
+            visibleUntil?: string | null;
+        };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body: string;
+            /** @enum {string} */
+            targetType: "all" | "track" | "job";
+            targetTrack: string | null;
+            /** Format: uuid */
+            targetJobId: string | null;
+            jobTitle?: string | null;
+            jobSlug?: string | null;
+            /** Format: date-time */
+            visibleFrom: string;
+            /** Format: date-time */
+            visibleUntil: string | null;
+            /** @enum {string} */
+            status: "draft" | "published" | "withdrawn";
+            version: number;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            withdrawnAt: string | null;
+            withdrawReason: string;
+            updatedByName?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TalentPool: {
+            optedIn: boolean;
+            /**
+             * Format: date-time
+             * @description Waktu persetujuan terakhir bila setuju
+             */
+            since: string | null;
+            /** @description Versi teks yang disetujui bila setuju */
+            agreedVersion: string | null;
+            /** @description Versi teks persetujuan yang berlaku sekarang */
+            consentVersion: string;
+            consentText: string;
+        };
         PublicJobDetail: components["schemas"]["PublicJob"] & {
+            /** @description Pengumuman bertarget lowongan ini yang terbit dan dalam periode tampil */
+            announcements: components["schemas"]["JobAnnouncement"][];
             description: string;
             requirements: string;
             /** @enum {string} */
@@ -5299,6 +5783,10 @@ export interface components {
             }[];
             hiddenOtherApplications: number;
             historyCategory: components["schemas"]["HistoryCategory"];
+            /** @description Hanya status persetujuan talent pool kandidat, tanpa riwayat */
+            talentPool: {
+                optedIn: boolean;
+            };
             actions: {
                 /** @enum {string} */
                 kind: "manual" | "reject" | "approve" | "decline";

@@ -385,6 +385,7 @@ export function ApplicationDetail() {
                   ["Telepon", p.phone || "-"],
                   ["Tanggal lahir", fmtDate(p.birthDate)],
                   ["Domisili", p.city || "-"],
+                  ["Talent pool", d.talentPool.optedIn ? "Setuju (status terkini)" : "Tidak setuju"],
                   ["Pendidikan", p.education.map((e) => `${e.level} ${e.institution}${e.major ? `, ${e.major}` : ""}`).join("; ") || "-"],
                   ["Pengalaman", p.experiences.map((e) => `${e.title} di ${e.company}`).join("; ") || "-"],
                   ["Dikirim", fmtDateTime(d.appliedAt)],

@@ -40,7 +40,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 
 ## Migrasi terakhir
 
-`0019_exam_device_pin` (versi skema 19). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
+`0020_pengumuman_talent_pool` (versi skema 20). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 
@@ -135,6 +135,12 @@ DATABASE_URL_TEST="postgres://pos:pos@localhost:5432/ats_test?sslmode=disable" g
 | `TestExamDevicePolicy` (kebijakan tak dikenal 422, ponsel/tanpa info ditolak 409 tanpa percobaan dan status tetap, audit tanpa UA mentah, laptop attempt_no 1, lanjutkan/start ulang dari ponsel ditolak, simpan tanpa header diterima, jadwal any tetap jalan, digest PIN tidak di JSON), `TestExamFullscreenEvents`, `TestExamSessionPIN` (examiner/recruiter 403, jadwal tak dikenal 404, pin_required/pin_invalid/pin_expired, HMAC bukan PIN/sha256, PIN tidak di audit/monitor, perpanjang tanpa alasan 422 + audit, percobaan berjalan tidak terpengaruh kedaluwarsa, ganti PIN wajib alasan dan PIN lama mati, 429 setelah tebakan berulang, peserta lain tidak terkunci) | **3 lulus** (+ `TestExamActivityLog`, `TestExamProtocolOnRealDB` lulus) | 2026-11-30 |
 | Playwright `device-pin.spec.ts` (ponsel 390 px: label + instruksi, tidak mulai, tanpa scroll horizontal; laptop 1440 px: mulai, tombol layar penuh; form Buat jadwal; PIN dari monitor, PIN salah ditolak, PIN benar masuk) | **3 lulus** | 2026-11-30 |
 | Playwright penuh tanpa `cv.spec.ts` | **40 lulus** (desktop 37, mobile 3), termasuk `device-pin.spec.ts` | 2026-11-30 |
+| **2026-11-30** (Paket 4: pengumuman bertarget, opt-in talent pool) | | |
+| `check-all.ps1 -SkipE2E` (gofmt, go vet, go test DB riil, build backend, gen:api, typecheck, lint, Vitest, build frontend); `sqlc diff` manual | **10/10 lulus**, `sqlc diff` exit 0 | 2026-11-30 |
+| `TestAnnouncementValidationAndAccess` (recruiter/examiner/kandidat 403; 13 kasus 422 termasuk lowongan tak ada dan di luar scope unit; pengumuman lowongan unit lain tak terlihat dan 404; versi basi 409; tarik beralasan, diaudit, baris tetap; ditarik tidak dapat diubah/diterbitkan ulang; tidak ada hapus), `TestAnnouncementVisibility` (draft, terjadwal besok, lewat batas, ditarik tidak tampil; filter track; sasaran lowongan hanya di lowongan itu; isi `<script>` dikembalikan apa adanya; kandidat pelamar vs bukan pelamar), `TestTalentPoolConsent` (bawaan tidak setuju, idempoten, 2 baris riwayat, UPDATE/DELETE ditolak trigger, staf 403, status di detail lamaran, ekspor privasi, anonimisasi menambah baris `erasure`) | **3 lulus** (+ `TestPrivacyExportAnonymizeAndRetention`) | 2026-11-30 |
+| Playwright `announcement.spec.ts` (staf buat + terbitkan pengumuman track; portal desktop dan ponsel 390 px, isi HTML tampil sebagai teks dan skrip tidak dieksekusi, filter track lain tidak menampilkannya; talent pool masuk lalu cabut bertahan setelah muat ulang) | **2 lulus** | 2026-11-30 |
+| Playwright penuh tanpa `cv.spec.ts` | **42 lulus (desktop 39, mobile 3)** | 2026-11-30 |
+| `test-upgrade.ps1 -FromRef main` (rilis `main` + seed, lalu migrasi branch rilis) | Skema 15 → 20, data utuh | 2026-11-30 |
 
 ## Blocker / keterbatasan saat ini
 

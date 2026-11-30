@@ -11,7 +11,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Di-commit di branch `feat/paket-2-pendidikan-histori` (turunan `feat/paket-1-track-ptk` setelah Paket 1 lanjutan), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 5 | Paket 3 BRD: kebijakan perangkat ujian, layar penuh, PIN sesi | Selesai dan diuji. Di-commit di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 6 | (belum diisi) | | | |
+| 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Di-commit di `feat/paket-4-pengumuman-talent-pool`, di-merge ke `release/all-paket-ready` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 7 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -19,7 +20,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0019` (branch `feat/paket-2-pendidikan-histori`); migrasi berikutnya `0020`.
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0020` (branch `release/all-paket-ready`); migrasi berikutnya `0021`.
 
 ---
 
@@ -513,6 +514,90 @@ Dijalankan di laptop pemilik (PostgreSQL 17.5 lokal, database `ats_test`; E2E ju
 
 ---
 
-## Pengerjaan 6: (belum diisi)
+## Pengerjaan 6: Paket 4 BRD, pengumuman bertarget dan opt-in talent pool (2026-11-30, Claude)
+
+### Status
+
+Selesai dan diuji di branch `feat/paket-4-pengumuman-talent-pool` (dibuat dari `release/all-paket-ready`), lalu di-merge `--no-ff` ke `release/all-paket-ready`. Rencana (keputusan F1 sampai F15) disetujui pemilik pada 2026-11-30. Migrasi `0020`; migrasi berikutnya `0021`.
+
+### Struktur branch sejak 2026-11-30
+
+`release/all-paket-ready` (dari `main`) adalah branch integrasi. Isinya hanya merge commit `--no-ff` per paket, berurutan: Paket 1 (`feat/paket-1-track-ptk`), Paket 2 (dari `a936ea8`, karena ujung `feat/paket-2-pendidikan-histori` juga memuat Paket 3), Paket 3 (`feat/paket-3-perangkat-pin`), Paket 4 (branch ini). Paket baru dibuat dari branch rilis sebagai `feat/paket-N-...` lalu di-merge kembali setelah semua gerbang lulus. Satu paket dapat dibatalkan utuh dengan `git revert -m 1 <merge>`. Jangan menaruh commit biasa langsung di branch rilis.
+
+### Keputusan (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| F1 | Letak modul | `recruitment/announcements.go` dan `talentpool.go`; tanpa paket baru |
+| F2 | Izin | `announcements.manage` untuk HR Admin; Super Admin lewat trigger 0015 |
+| F3 | Scope | Sasaran `all`/`track` boleh oleh pemegang izin berscope apa pun. Sasaran `job` wajib lowongan dalam scope: 422 `targetJobId` saat membuat, 404 saat mengubah/terbit/tarik, tidak tampil di daftar staf |
+| F4 | Status | `draft → published → withdrawn` dan `draft → withdrawn`; draft dan terbit dapat diubah dengan `version` (basi 409 `stale_version`); ditarik tidak dapat diubah atau diterbitkan ulang; tidak ada hapus |
+| F5 | Periode | `visible_from` wajib; `visible_until` boleh kosong, bila diisi harus setelah mulai |
+| F6 | Audit | Buat, ubah, terbit, tarik diaudit (`announcement.*`); tarik wajib alasan 5 sampai 500 karakter |
+| F7 | API baca | `GET /announcements?track=`, `announcements` di `GET /jobs/{slug}`, `GET /me/announcements` (semua status lamaran) |
+| F8 | Cache | Daftar portal memakai `PublicCache` (TTL 30 detik, invalidasi saat ubah/terbit/tarik) |
+| F9 | Isi | Teks polos ≤ 5000, dirender sebagai teks React (`whitespace-pre-line`), tanpa `dangerouslySetInnerHTML` |
+| F10 | Talent pool | `talent_pool_consents` append-only (`forbid_mutation`); status = baris terbaru |
+| F11 | Teks persetujuan | `TalentPoolConsentText`/`Version` (`2026-11-v1`) di backend, dikirim lewat `GET /me/talent-pool` |
+| F12 | Perubahan | `PUT /me/talent-pool {optIn}` idempoten; baris user di-lock; riwayat itu sendiri menjadi jejak (tanpa audit tambahan) |
+| F13 | Anonimisasi | Menambah baris `opted_in=false, source='erasure'` bila sedang setuju; riwayat lama tetap |
+| F14 | Ekspor | Bagian `talent_pool` di ekspor permintaan akses |
+| F15 | Staf | Detail lamaran hanya `talentPool.optedIn` |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0020_pengumuman_talent_pool.up.sql` | Baru | `announcements` (CHECK sasaran, periode, status), `talent_pool_consents` + trigger append-only, izin `announcements.manage` |
+| `backend/db/queries/announcements.sql`, `backend/db/sqlc/*` | Baru / generate | CRUD berversi, publish, withdraw, daftar staf/publik/lowongan/kandidat, lock user, riwayat persetujuan |
+| `backend/internal/recruitment/announcements.go` | Baru | Validasi, scope sasaran lowongan, handler staf/publik/kandidat, invalidasi cache |
+| `backend/internal/recruitment/talentpool.go` | Baru | Teks/versi persetujuan, `GET/PUT /me/talent-pool`, status untuk detail lamaran |
+| `backend/internal/recruitment/applications.go`, `jobs.go` | Diubah | `talentPool` di detail lamaran staf; `announcements` di detail lowongan publik |
+| `backend/internal/privacy/export.go`, `privacy.go` | Diubah | Bagian ekspor `talent_pool`; anonimisasi mencabut persetujuan |
+| `backend/internal/auth/authz.go`, `backend/internal/app/seed.go`, `router.go` | Diubah | Izin + katalog, HR Admin, delapan rute |
+| `backend/internal/app/announcement_talentpool_test.go` | Baru | 3 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Endpoint dan schema `JobAnnouncement`, `PublicAnnouncement`, `AnnouncementInput`, `Announcement`, `TalentPool`; `PublicJobDetail.announcements`, `ApplicationDetail.talentPool` |
+| `frontend/src/features/backoffice/announcements.tsx` | Baru | Halaman `/staf/pengumuman` (daftar, buat/ubah, terbitkan, tarik beralasan) |
+| `frontend/src/features/career/announcements.tsx` | Baru | `AnnouncementList` (isi sebagai teks) |
+| `frontend/src/features/career/routes.tsx`, `candidate/routes.tsx`, `backoffice/{routes,applications}.tsx` | Diubah | Pengumuman di portal, detail lowongan, akun kandidat; bagian talent pool di profil; status di detail lamaran; menu staf |
+| `tests/e2e/announcement.spec.ts` | Baru | 2 E2E |
+| `docs/product/{modules,authorization,privacy,assumptions}.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/architecture/erd.md`, `docs/MENJALANKAN-APLIKASI.md`, `docs/STATUS.md` | Diubah | Aturan, izin, privasi talent pool, nilai sementara, panduan, UAT 22 dan 23, migrasi 0020, hasil uji |
+
+### Deviasi dari prompt Paket 4 (`Prompt-Paket-Ringan-BRD.md`)
+
+1. Test 9 ("kandidat lain mengubah opt-in orang lain → 404") tidak dapat dicoba karena endpoint kandidat hanya `/me` tanpa ID. Yang diuji: staf ditolak 403, kandidat lain hanya melihat miliknya, dan tidak ada riwayat tercipta untuknya.
+2. `visible_until` boleh kosong (F5).
+3. Pengumuman diambil lewat endpoint terpisah `GET /announcements` dan disisipkan di detail lowongan, tanpa mengubah respons daftar lowongan.
+4. Tanpa audit tambahan untuk perubahan talent pool: tabel riwayat append-only sudah menjadi jejaknya (F12).
+
+### Ditemukan dan diperbaiki selama pengerjaan
+
+| Temuan | Perbaikan |
+|---|---|
+| Checkbox talent pool baru berubah setelah respons server (klik terasa tidak berpengaruh; ketahuan dari E2E) | Checkbox langsung mengikuti klik selama permintaan berjalan; status tertulis berasal dari respons server |
+| Sisipan panduan kandidat dan baris UAT sempat salah urutan | Diperbaiki sebelum commit |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `check-all.ps1 -SkipE2E` | 10/10 lulus; `sqlc diff` manual exit 0 |
+| `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`, `TestTalentPoolConsent` (+ `TestPrivacyExportAnonymizeAndRetention` lama) | lulus |
+| Playwright `announcement.spec.ts` | 2 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 42 lulus (desktop 39, mobile 3) |
+| `test-upgrade.ps1 -FromRef main` | Skema 15 → 20, data utuh; izin di HR Admin dan Super Admin; trigger append-only terpasang |
+
+### Belum dikerjakan
+
+| Hal | Catatan |
+|---|---|
+| Pencarian dan pemanfaatan talent pool oleh staf | Paket tersendiri; paket ini hanya persetujuan |
+| Pengiriman pengumuman lewat email/WhatsApp, lampiran | Di luar paket |
+| Teks persetujuan talent pool final | Keputusan pelanggan (HR + Legal) |
+| `cv.spec.ts` dan lima test CV Go | Butuh Poppler + Tesseract |
+
+---
+
+## Pengerjaan 7: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

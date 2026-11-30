@@ -72,6 +72,20 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PublicJobDetail" }
         "404": { $ref: "#/components/responses/Error" }
+  /announcements:
+    get:
+      tags: [publik]
+      summary: Pengumuman portal (target all dan track) yang terbit dan dalam periode tampil; cache publik 30 detik
+      description: Tanpa track = semua pengumuman umum dan semua track. Dengan track = pengumuman umum ditambah track itu. Isi teks polos; render sebagai teks, bukan HTML.
+      parameters:
+        - { name: track, in: query, description: Track (nilai lain 422), schema: { $ref: "#/components/schemas/Track" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/PublicAnnouncement" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /jobs/{slug}/apply:
     post:
       tags: [kandidat]
@@ -254,6 +268,43 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: object, required: [whatsapp, whatsappSince, phone, whatsappAvailable], properties: { whatsapp: { type: boolean }, whatsappSince: { type: [string, "null"], format: date-time }, phone: { type: string }, whatsappAvailable: { type: boolean, description: "false bila WHATSAPP_MODE=off" } } } } } }
         "422": { $ref: "#/components/responses/Error" }
+  /me/announcements:
+    get:
+      tags: [akun]
+      summary: Pengumuman untuk lowongan yang pernah dilamar kandidat (apa pun status lamarannya)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/PublicAnnouncement"
+                        - type: object
+                          required: [jobTitle, jobSlug]
+                          properties: { jobTitle: { type: string }, jobSlug: { type: string } }
+  /me/talent-pool:
+    get:
+      tags: [akun]
+      summary: Status persetujuan talent pool (bawaan tidak setuju) beserta teks dan versi persetujuan yang berlaku
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TalentPool" } } } }
+    put:
+      tags: [akun]
+      summary: Setujui atau cabut talent pool. Setiap perubahan menambah satu baris riwayat append-only; nilai sama tidak menambah riwayat.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [optIn], properties: { optIn: { type: boolean } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TalentPool" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /me/notifications:
     get:
       tags: [kandidat]
@@ -322,6 +373,61 @@ paths:
       responses:
         "200": { description: Ditutup }
         "409": { $ref: "#/components/responses/Error" }
+  /staff/announcements:
+    get:
+      tags: [staf]
+      summary: Daftar pengumuman (announcements.manage); pengumuman lowongan di luar scope tidak ditampilkan
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Announcement" } } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Buat draft pengumuman (diaudit)
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AnnouncementInput" } } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { description: "fieldErrors: title, body, targetType, targetTrack, targetJobId (tidak ada, organisasi lain, atau di luar scope), visibleFrom, visibleUntil", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /staff/announcements/{id}:
+    put:
+      tags: [staf]
+      summary: Ubah draft atau pengumuman terbit dengan version (diaudit); pengumuman ditarik tidak dapat diubah
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AnnouncementInput"
+                - { type: object, required: [version], properties: { version: { type: integer } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version | announcement_withdrawn, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /staff/announcements/{id}/publish:
+    post:
+      tags: [staf]
+      summary: Terbitkan draft (diaudit)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version | invalid_status, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /staff/announcements/{id}/withdraw:
+    post:
+      tags: [staf]
+      summary: Tarik pengumuman (draft atau terbit); baris tetap ada, alasan wajib dan diaudit. Tidak ada hapus permanen.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, reason], properties: { version: { type: integer }, reason: { type: string, minLength: 5, maxLength: 500 } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version | invalid_status, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /staff/jobs/{id}:
     patch:
       tags: [staf]
@@ -1810,12 +1916,75 @@ components:
         closesAt: { type: [string, "null"], format: date-time }
         unit: { $ref: "#/components/schemas/CodeName" }
         location: { $ref: "#/components/schemas/Location" }
+    JobAnnouncement:
+      type: object
+      required: [id, title, body, visibleFrom, visibleUntil, publishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string, description: Teks polos; render sebagai teks }
+        visibleFrom: { type: string, format: date-time }
+        visibleUntil: { type: [string, "null"], format: date-time }
+        publishedAt: { type: [string, "null"], format: date-time }
+    PublicAnnouncement:
+      allOf:
+        - $ref: "#/components/schemas/JobAnnouncement"
+        - type: object
+          properties:
+            targetType: { type: string, enum: [all, track] }
+            targetTrack: { type: [string, "null"], enum: [OPERATOR, STAFF, MT_S1_D4, null] }
+    AnnouncementInput:
+      type: object
+      required: [title, body, targetType, visibleFrom]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        targetType: { type: string, enum: [all, track, job] }
+        targetTrack: { type: [string, "null"], enum: [OPERATOR, STAFF, MT_S1_D4, null], description: Wajib bila targetType = track }
+        targetJobId: { type: [string, "null"], format: uuid, description: Wajib bila targetType = job; lowongan organisasi ini dalam scope pengelola }
+        visibleFrom: { type: string, format: date-time }
+        visibleUntil: { type: [string, "null"], format: date-time, description: Kosong = tanpa batas akhir; bila diisi harus setelah visibleFrom }
+    Announcement:
+      type: object
+      required: [id, title, body, targetType, targetTrack, targetJobId, visibleFrom, visibleUntil, status, version, publishedAt, withdrawnAt, withdrawReason, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        targetType: { type: string, enum: [all, track, job] }
+        targetTrack: { type: [string, "null"] }
+        targetJobId: { type: [string, "null"], format: uuid }
+        jobTitle: { type: [string, "null"] }
+        jobSlug: { type: [string, "null"] }
+        visibleFrom: { type: string, format: date-time }
+        visibleUntil: { type: [string, "null"], format: date-time }
+        status: { type: string, enum: [draft, published, withdrawn] }
+        version: { type: integer }
+        publishedAt: { type: [string, "null"], format: date-time }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        withdrawReason: { type: string }
+        updatedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TalentPool:
+      type: object
+      required: [optedIn, since, agreedVersion, consentVersion, consentText]
+      properties:
+        optedIn: { type: boolean }
+        since: { type: [string, "null"], format: date-time, description: Waktu persetujuan terakhir bila setuju }
+        agreedVersion: { type: [string, "null"], description: Versi teks yang disetujui bila setuju }
+        consentVersion: { type: string, description: Versi teks persetujuan yang berlaku sekarang }
+        consentText: { type: string }
     PublicJobDetail:
       allOf:
         - $ref: "#/components/schemas/PublicJob"
         - type: object
-          required: [description, requirements, status, acceptingApplications, minEducation, minGpa]
+          required: [description, requirements, status, acceptingApplications, minEducation, minGpa, announcements]
           properties:
+            announcements:
+              type: array
+              description: Pengumuman bertarget lowongan ini yang terbit dan dalam periode tampil
+              items: { $ref: "#/components/schemas/JobAnnouncement" }
             description: { type: string }
             requirements: { type: string }
             status: { type: string, enum: [published, closed] }
@@ -2246,7 +2415,7 @@ components:
               stage: { type: string }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool]
       properties:
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
@@ -2292,6 +2461,11 @@ components:
               lastFromStage: { type: string, description: Nama tahap asal transisi terakhir (untuk lamaran ditolak = tahap tempat ia ditolak) }
         hiddenOtherApplications: { type: integer }
         historyCategory: { $ref: "#/components/schemas/HistoryCategory" }
+        talentPool:
+          type: object
+          description: Hanya status persetujuan talent pool kandidat, tanpa riwayat
+          required: [optedIn]
+          properties: { optedIn: { type: boolean } }
         actions:
           type: array
           items:
