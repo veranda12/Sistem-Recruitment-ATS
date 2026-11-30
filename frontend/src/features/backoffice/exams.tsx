@@ -4,9 +4,26 @@ import { ApiError, post, type Schemas } from "../../lib/api";
 import { fmtDateTime } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
-import { Alert, Button, Dialog, Field, Input, PageHeader, PageState, Textarea, useToast } from "../../ui";
+import { Alert, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
+import { devicePolicyLabel } from "../exam/device";
 
-type Schedule = { id: string; name: string; opensAt: string; closesAt: string; packageKey: string; packageName: string; participantCount: number };
+type Schedule = {
+  id: string;
+  name: string;
+  opensAt: string;
+  closesAt: string;
+  devicePolicy: Schemas["DevicePolicy"];
+  pinRequired: boolean;
+  packageKey: string;
+  packageName: string;
+  participantCount: number;
+};
+type MonitorSchedule = Omit<Schedule, "participantCount"> & {
+  durationMinutes: number;
+  passScore: number;
+  pinExpiresAt: string | null;
+  pinIssuedAt: string | null;
+};
 type Participant = {
   participantId: string;
   participantStatus: string;
@@ -36,8 +53,10 @@ const activityLabel: Record<string, string> = {
   offline: "Koneksi putus",
   tab_visible: "Kembali ke tab",
   online: "Tersambung lagi",
+  fullscreen_enter: "Masuk layar penuh",
+  fullscreen_exit: "Keluar layar penuh",
 };
-const summaryKinds = ["tab_hidden", "window_blur", "paste", "copy", "offline"];
+const summaryKinds = ["tab_hidden", "window_blur", "paste", "copy", "offline", "fullscreen_exit"];
 
 function activitySummary(a: Participant["activity"]): string {
   const parts = summaryKinds
@@ -78,11 +97,16 @@ function ActivityDialog({ attemptId, name, onClose }: { attemptId: string; name:
 const pStatus: Record<string, string> = { invited: "Belum mulai", started: "Mengerjakan", submitted: "Sudah kirim", expired: "Waktu habis", cancelled: "Dibatalkan" };
 const rStatus: Record<string, string> = { pending: "Menunggu penilaian esai", graded: "Siap dirilis", released: "Dirilis" };
 
+function scheduleRules(s: { devicePolicy: string; pinRequired: boolean }): string {
+  return [devicePolicyLabel[s.devicePolicy] ?? s.devicePolicy, s.pinRequired ? "memerlukan PIN sesi" : ""].filter(Boolean).join(" · ");
+}
+
 export function SchedulesPage() {
   const q = useQuery<{ items: Schedule[] }>("/exam-schedules");
+  const [createOpen, setCreateOpen] = useState(false);
   return (
     <div>
-      <PageHeader title="Jadwal ujian" />
+      <PageHeader title="Jadwal ujian" actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>Buat jadwal</Button>} />
       <PageState loading={q.loading} error={q.error} onRetry={q.reload} empty={q.data?.items.length === 0} emptyText="Belum ada jadwal ujian.">
         <ul className="divide-y divide-line border-y border-line">
           {q.data?.items.map((s) => (
@@ -94,19 +118,201 @@ export function SchedulesPage() {
                 <p className="text-sm text-ink-2">
                   {s.packageName} · {fmtDateTime(s.opensAt)} sampai {fmtDateTime(s.closesAt)}
                 </p>
+                <p className="text-sm text-ink-2">{scheduleRules(s)}</p>
               </div>
               <span className="text-sm text-ink-2">{s.participantCount} peserta</span>
             </li>
           ))}
         </ul>
       </PageState>
+      {createOpen ? <CreateScheduleDialog onClose={() => setCreateOpen(false)} onCreated={q.reload} /> : null}
     </div>
+  );
+}
+
+type PackageRow = { key: string; name: string; latestVersionNo: number | null; durationMinutes: number | null };
+
+/** Jadwal memakai versi paket terbit terbaru. Waktu diisi menurut zona perangkat staf dan dikirim sebagai waktu absolut. */
+function CreateScheduleDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const pk = useQuery<{ packages: PackageRow[] }>("/exam-banks");
+  const toast = useToast();
+  const [f, setF] = useState({ packageKey: "", name: "", opensAt: "", closesAt: "", maxAttempts: "1", devicePolicy: "any", pinRequired: false });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const published = (pk.data?.packages ?? []).filter((p) => p.latestVersionNo);
+  const set = (k: keyof typeof f, v: string | boolean) => setF({ ...f, [k]: v });
+  const iso = (v: string) => (v ? new Date(v).toISOString() : "");
+  const submit = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await post(`/exam-schedules`, {
+        packageKey: f.packageKey,
+        name: f.name,
+        opensAt: iso(f.opensAt),
+        closesAt: iso(f.closesAt),
+        maxAttempts: Number(f.maxAttempts) || 1,
+        devicePolicy: f.devicePolicy,
+        pinRequired: f.pinRequired,
+      });
+      toast("success", "Jadwal ujian dibuat.");
+      onCreated();
+      onClose();
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fe = err?.fieldErrors ?? {};
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="Buat jadwal ujian" description="Perubahan bank soal setelah jadwal dibuat tidak memengaruhi jadwal ini.">
+      {err && !Object.keys(fe).length ? <Alert tone="danger">{err.message}</Alert> : null}
+      <PageState loading={pk.loading} error={pk.error} empty={published.length === 0} emptyText="Belum ada paket ujian yang terbit.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Paket ujian" required error={fe.packageKey}>
+            {({ id, describedBy, invalid }) => (
+              <Select id={id} aria-describedby={describedBy} invalid={invalid} value={f.packageKey} onChange={(e) => set("packageKey", e.target.value)}>
+                <option value="">Pilih paket</option>
+                {published.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.name} (versi {p.latestVersionNo}, {p.durationMinutes} menit)
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Nama jadwal" required error={fe.name}>
+            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={f.name} onChange={(e) => set("name", e.target.value)} />}
+          </Field>
+          <Field label="Dibuka" required error={fe.opensAt}>
+            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} type="datetime-local" value={f.opensAt} onChange={(e) => set("opensAt", e.target.value)} />}
+          </Field>
+          <Field label="Ditutup" required error={fe.closesAt}>
+            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} type="datetime-local" value={f.closesAt} onChange={(e) => set("closesAt", e.target.value)} />}
+          </Field>
+          <Field label="Kesempatan mengerjakan" hint="1 sampai 5." error={fe.maxAttempts}>
+            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} inputMode="numeric" value={f.maxAttempts} onChange={(e) => set("maxAttempts", e.target.value)} />}
+          </Field>
+          <Field label="Perangkat peserta" required error={fe.devicePolicy} hint="Deteksi berasal dari browser dan dapat dipalsukan; gunakan bersama pengawasan.">
+            {({ id, describedBy, invalid }) => (
+              <Select id={id} aria-describedby={describedBy} invalid={invalid} value={f.devicePolicy} onChange={(e) => set("devicePolicy", e.target.value)}>
+                <option value="any">{devicePolicyLabel.any}</option>
+                <option value="desktop_only">{devicePolicyLabel.desktop_only}</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+        <label className="mt-3 flex min-h-11 items-center gap-3">
+          <input type="checkbox" className="h-5 w-5" checked={f.pinRequired} onChange={(e) => set("pinRequired", e.target.checked)} />
+          Peserta wajib memasukkan PIN sesi dari pengawas untuk mulai
+        </label>
+      </PageState>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button onClick={onClose}>Batal</Button>
+        <Button variant="primary" busy={busy} disabled={!f.packageKey} onClick={submit}>
+          Buat jadwal
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+type ShownPin = { pin: string; expiresAt: string };
+
+/** PIN sesi: diterbitkan pengawas (exams.proctor), tampil sekali, berlaku terbatas. Hanya gerbang untuk mulai.
+ *  PIN yang baru terbit disimpan di komponen induk: muat ulang monitor memasang ulang panel ini. */
+function PinPanel({ schedule, serverNow, onChanged, shown, setShown }: {
+  schedule: MonitorSchedule;
+  serverNow: number;
+  onChanged: () => void;
+  shown: ShownPin | null;
+  setShown: (p: ShownPin) => void;
+}) {
+  const [mode, setMode] = useState<"issue" | "extend" | null>(null);
+  const [minutes, setMinutes] = useState("10");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const issued = !!schedule.pinExpiresAt;
+  const valid = issued && Date.parse(schedule.pinExpiresAt!) > serverNow;
+  const reasonRequired = mode === "extend" || issued;
+  const open = (m: "issue" | "extend") => {
+    setErr(null);
+    setReason("");
+    setMinutes("10");
+    setMode(m);
+  };
+  const submit = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const body = { minutes: Number(minutes) || 10, reason };
+      if (mode === "issue") {
+        const r = await post<ShownPin>(`/exam-schedules/${schedule.id}/pin`, body);
+        setShown(r);
+      }
+      if (mode === "extend") await post(`/exam-schedules/${schedule.id}/pin/extend`, body);
+      setMode(null);
+      onChanged();
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-labelledby="pin-sesi" className="mb-4 rounded-md border border-line p-4">
+      <h2 id="pin-sesi" className="text-[17px] font-semibold">
+        PIN sesi
+      </h2>
+      <p className="mt-1 text-sm text-ink-2" role="status">
+        {!issued ? "Belum diterbitkan. Peserta belum dapat mulai." : valid ? `Berlaku sampai ${fmtDateTime(schedule.pinExpiresAt!)}.` : `Kedaluwarsa sejak ${fmtDateTime(schedule.pinExpiresAt!)}. Peserta baru belum dapat mulai.`}{" "}
+        Peserta yang sudah mulai tidak terpengaruh.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant={issued ? "secondary" : "primary"} onClick={() => open("issue")}>
+          {issued ? "Ganti PIN" : "Terbitkan PIN"}
+        </Button>
+        {issued ? <Button onClick={() => open("extend")}>Perpanjang PIN</Button> : null}
+      </div>
+      {shown ? (
+        <div className="mt-3">
+          <Alert tone="info" title="PIN sesi baru">
+            <span className="block text-[28px] font-semibold tracking-[0.3em] tabular-nums">{shown.pin}</span>
+            Berlaku sampai {fmtDateTime(shown.expiresAt)}. Tampilkan kepada peserta; PIN tidak dapat dilihat lagi setelah halaman ini ditutup.
+          </Alert>
+        </div>
+      ) : null}
+      <Dialog
+        open={mode !== null}
+        onOpenChange={(o) => !o && setMode(null)}
+        title={mode === "extend" ? "Perpanjang PIN sesi" : issued ? "Ganti PIN sesi" : "Terbitkan PIN sesi"}
+        description={mode === "extend" ? "Masa berlaku dihitung dari sekarang." : issued ? "PIN lama langsung tidak berlaku." : "PIN tampil sekali setelah diterbitkan."}
+      >
+        {err && !err.fieldErrors.minutes && !err.fieldErrors.reason ? <Alert tone="danger">{err.message}</Alert> : null}
+        <div className="grid gap-3">
+          <Field label="Masa berlaku (menit)" required hint="1 sampai 120." error={err?.fieldErrors.minutes}>
+            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />}
+          </Field>
+          <Field label="Alasan" required={reasonRequired} error={err?.fieldErrors.reason}>
+            {({ id, describedBy, invalid }) => <Textarea id={id} aria-describedby={describedBy} invalid={invalid} className="min-h-11" value={reason} onChange={(e) => setReason(e.target.value)} />}
+          </Field>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={() => setMode(null)}>Batal</Button>
+          <Button variant="primary" busy={busy} onClick={submit}>
+            {mode === "extend" ? "Perpanjang" : "Terbitkan"}
+          </Button>
+        </div>
+      </Dialog>
+    </section>
   );
 }
 
 export function ScheduleMonitor() {
   const { id = "" } = useParams();
-  const q = useQuery<{ schedule: Schedule & { durationMinutes: number; passScore: number }; participants: Participant[]; serverTime: string }>(`/exam-schedules/${id}/monitor`);
+  const q = useQuery<{ schedule: MonitorSchedule; participants: Participant[]; serverTime: string }>(`/exam-schedules/${id}/monitor`);
   const apps = useQuery<{ items: Schemas["StaffApplication"][] }>("/applications?stage=ujian&status=active&limit=100");
   const { can } = useSession();
   const toast = useToast();
@@ -118,6 +324,7 @@ export function ScheduleMonitor() {
   const [err, setErr] = useState<ApiError | null>(null);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [activityFor, setActivityFor] = useState<Participant | null>(null);
+  const [shownPin, setShownPin] = useState<ShownPin | null>(null);
 
   const invited = new Set(q.data?.participants.map((p) => p.candidateName) ?? []);
   const invite = async () => {
@@ -167,7 +374,7 @@ export function ScheduleMonitor() {
           </Link>
           <PageHeader
             title={q.data.schedule.name}
-            subtitle={`${q.data.schedule.packageName} · ${q.data.schedule.durationMinutes} menit · ambang lulus ${q.data.schedule.passScore}`}
+            subtitle={`${q.data.schedule.packageName} · ${q.data.schedule.durationMinutes} menit · ambang lulus ${q.data.schedule.passScore} · ${scheduleRules(q.data.schedule)}`}
             actions={
               <>
                 <Button onClick={q.reload}>Perbarui</Button>
@@ -180,6 +387,7 @@ export function ScheduleMonitor() {
               </>
             }
           />
+          {q.data.schedule.pinRequired && can("exams.proctor") ? <PinPanel schedule={q.data.schedule} serverNow={serverNow} onChanged={q.reload} shown={shownPin} setShown={setShownPin} /> : null}
           <p className="mb-3 text-sm text-ink-2">
             "Terakhir aktif" berasal dari sinyal perangkat (perkiraan). "Jawaban diterima" hanya menghitung jawaban yang sudah tersimpan di server.
           </p>

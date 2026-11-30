@@ -40,7 +40,7 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 
 ## Migrasi terakhir
 
-`0018_pendidikan_minimum` (versi skema 18). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
+`0019_exam_device_pin` (versi skema 19). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 
@@ -129,6 +129,12 @@ DATABASE_URL_TEST="postgres://pos:pos@localhost:5432/ats_test?sslmode=disable" g
 | `TestApplyEducationMinimum`, `TestMTJobRequiresMinEducation`, `TestEducationSnapshotUnchanged`, `TestHistoryCategory` (2 bulan lalu Kuning, track lain Hijau, 7 bulan Hijau, cooldown 12 Kuning versi 1, cooldown terjadwal belum berlaku, nilai tidak valid 422, withdrawn/hired Hijau, kategori tidak mengubah lamaran, examiner/kandidat 403), `TestHistoryCategoryOutsideScope` | **5 lulus** | 2026-11-30 |
 | Playwright `education.spec.ts` (kandidat D3 di lowongan MT: syarat tampil, alasan, tombol kirim hilang; staf melihat Kuning dan alasannya) | **2 lulus** | 2026-11-30 |
 | Playwright penuh tanpa `cv.spec.ts` (konfigurasi sementara di luar repo, alat CV tidak terpasang) | **37 lulus** (desktop 34, mobile 3) | 2026-11-30 |
+| **2026-11-30** (Paket 3: kebijakan perangkat ujian, layar penuh, PIN sesi) | | |
+| `check-all.ps1 -SkipE2E` (gofmt, go vet, go test DB riil, build backend, gen:api, typecheck, lint, Vitest, build frontend); `sqlc diff` dijalankan terpisah karena `sqlc` tidak ada di PATH skrip | **10/10 lulus**, `sqlc diff` exit 0 | 2026-11-30 |
+| Unit `internal/exam`: `TestDeviceDecision` (16 kasus: laptop 1440, ponsel Android, iPad, iPadOS menyamar Mac, Mac tanpa layar sentuh, lebar 1023/1024, UA desktop + pointer coarse, laptop layar sentuh pointer fine, header kosong/rusak/tanpa pointer, kebijakan any), `TestParseDeviceHeader`, `TestNewPIN` | lulus | 2026-11-30 |
+| `TestExamDevicePolicy` (kebijakan tak dikenal 422, ponsel/tanpa info ditolak 409 tanpa percobaan dan status tetap, audit tanpa UA mentah, laptop attempt_no 1, lanjutkan/start ulang dari ponsel ditolak, simpan tanpa header diterima, jadwal any tetap jalan, digest PIN tidak di JSON), `TestExamFullscreenEvents`, `TestExamSessionPIN` (examiner/recruiter 403, jadwal tak dikenal 404, pin_required/pin_invalid/pin_expired, HMAC bukan PIN/sha256, PIN tidak di audit/monitor, perpanjang tanpa alasan 422 + audit, percobaan berjalan tidak terpengaruh kedaluwarsa, ganti PIN wajib alasan dan PIN lama mati, 429 setelah tebakan berulang, peserta lain tidak terkunci) | **3 lulus** (+ `TestExamActivityLog`, `TestExamProtocolOnRealDB` lulus) | 2026-11-30 |
+| Playwright `device-pin.spec.ts` (ponsel 390 px: label + instruksi, tidak mulai, tanpa scroll horizontal; laptop 1440 px: mulai, tombol layar penuh; form Buat jadwal; PIN dari monitor, PIN salah ditolak, PIN benar masuk) | **3 lulus** | 2026-11-30 |
+| Playwright penuh tanpa `cv.spec.ts` | **40 lulus** (desktop 37, mobile 3), termasuk `device-pin.spec.ts` | 2026-11-30 |
 
 ## Blocker / keterbatasan saat ini
 

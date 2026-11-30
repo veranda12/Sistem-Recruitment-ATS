@@ -43,9 +43,29 @@ func (v *Value) empty() bool {
 
 // ---- Start ----
 
-// Start mengunci undangan, memeriksa kepemilikan, jendela jadwal, dan kuota attempt.
-// Retry start mengembalikan attempt yang sama selama masih berjalan.
-func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.UUID) (sqlc.ExamAttempt, bool, error) {
+// StartGate membawa pemeriksaan gerbang start: perangkat (setiap start, termasuk start ulang) dan PIN
+// (hanya sebelum membuat percobaan baru).
+type StartGate struct {
+	Device    DeviceInfo
+	UserAgent string
+	CheckPIN  func(s sqlc.GetScheduleRow, participantID uuid.UUID) error
+}
+
+// DeviceRejected dikembalikan Start bila kebijakan perangkat menolak. Handler mencatatnya ke audit di luar transaksi
+// start (transaksi itu di-rollback), lalu menjawab 409 device_not_allowed.
+type DeviceRejected struct {
+	ScheduleID    uuid.UUID
+	ParticipantID uuid.UUID
+	Policy        string
+	Reason        string
+}
+
+func (e *DeviceRejected) Error() string { return "device_not_allowed: " + e.Reason }
+
+// Start mengunci undangan, memeriksa kepemilikan, perangkat, jendela jadwal, kuota attempt, dan PIN.
+// Retry start mengembalikan attempt yang sama selama masih berjalan (tanpa PIN, tetapi tetap dengan cek perangkat).
+// Penolakan perangkat/PIN terjadi sebelum percobaan dibuat: jatah tidak terpakai dan status peserta tidak berubah.
+func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.UUID, gate StartGate) (sqlc.ExamAttempt, bool, error) {
 	p, err := q.LockParticipant(ctx, participantID)
 	if platform.IsNoRows(err) || (err == nil && p.CandidateUserID != candidate) {
 		return sqlc.ExamAttempt{}, false, platform.ErrNotFound("Undangan ujian tidak ditemukan.")
@@ -56,15 +76,18 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 	if p.Status == "cancelled" {
 		return sqlc.ExamAttempt{}, false, platform.ErrConflict("invitation_cancelled", "Undangan ujian ini dibatalkan.")
 	}
+	s, err := q.GetSchedule(ctx, p.ScheduleID)
+	if err != nil {
+		return sqlc.ExamAttempt{}, false, err
+	}
+	if ok, reason := DeviceDecision(s.DevicePolicy, gate.Device, gate.UserAgent); !ok {
+		return sqlc.ExamAttempt{}, false, &DeviceRejected{ScheduleID: s.ID, ParticipantID: p.ID, Policy: s.DevicePolicy, Reason: reason}
+	}
 	if last, err := q.LatestAttemptForParticipant(ctx, p.ID); err == nil {
 		if last.Status == "in_progress" {
 			return last, false, nil
 		}
 	} else if !platform.IsNoRows(err) {
-		return sqlc.ExamAttempt{}, false, err
-	}
-	s, err := q.GetSchedule(ctx, p.ScheduleID)
-	if err != nil {
 		return sqlc.ExamAttempt{}, false, err
 	}
 	n, err := q.CountAttempts(ctx, p.ID)
@@ -80,6 +103,13 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 	}
 	if !now.Before(s.ClosesAt) {
 		return sqlc.ExamAttempt{}, false, platform.ErrConflict("schedule_closed", "Jadwal ujian sudah berakhir.")
+	}
+	if gate.CheckPIN != nil {
+		if err := gate.CheckPIN(s, p.ID); err != nil {
+			return sqlc.ExamAttempt{}, false, err
+		}
+	} else if s.PinRequired {
+		return sqlc.ExamAttempt{}, false, platform.ErrConflict("pin_required", "Ujian ini memerlukan PIN sesi. Minta PIN kepada pengawas ujian.")
 	}
 	seed := make([]byte, 32)
 	if _, err := rand.Read(seed); err != nil {

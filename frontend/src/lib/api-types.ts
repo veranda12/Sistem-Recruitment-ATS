@@ -1719,6 +1719,8 @@ export interface paths {
                                 opensAt: string;
                                 /** Format: date-time */
                                 closesAt: string;
+                                devicePolicy: components["schemas"]["DevicePolicy"];
+                                pinRequired: boolean;
                                 durationMinutes: number;
                                 packageName: string;
                                 jobTitle: string;
@@ -1750,20 +1752,37 @@ export interface paths {
         put?: never;
         /**
          * Mulai attempt. Retry mengembalikan attempt yang sama (200); attempt baru 201.
-         * @description Mengunci undangan, memeriksa peserta, jendela jadwal, kuota attempt. started_at dan deadline_at dari jam server (termasuk akomodasi).
+         * @description Mengunci undangan, memeriksa peserta, kebijakan perangkat, jendela jadwal, kuota attempt, lalu PIN sesi.
+         *     started_at dan deadline_at dari jam server (termasuk akomodasi).
+         *     Kebijakan perangkat diperiksa juga saat start ulang; PIN hanya saat membuat attempt baru.
+         *     Penolakan perangkat/PIN tidak memakai jatah attempt dan tidak mengubah status peserta; penolakan perangkat
+         *     dicatat di audit (exam.start_rejected). Tebakan PIN dibatasi per peserta (429).
+         *
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
                     "X-CSRF-Token": components["parameters"]["CSRF"];
+                    /** @description Laporan perangkat dari browser, mis. "screen=1440;pointer=fine;touch=0" (screen = screen.width piksel CSS,
+                     *     pointer = (pointer: coarse|fine) utama, touch = navigator.maxTouchPoints). Wajib untuk jadwal desktop_only;
+                     *     kosong/rusak = ditolak di jadwal itu. Dapat dipalsukan: kebijakan, bukan jaminan anti-curang.
+                     *      */
+                    "X-Exam-Device"?: components["parameters"]["ExamDevice"];
                 };
                 path: {
                     id: components["parameters"]["Id"];
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @description PIN sesi 6 digit dari pengawas; wajib bila jadwal pinRequired */
+                        pin?: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Attempt berjalan */
                 200: {
@@ -1784,7 +1803,9 @@ export interface paths {
                     };
                 };
                 404: components["responses"]["Error"];
-                /** @description schedule_not_open | schedule_closed | attempts_exhausted | invitation_cancelled */
+                /** @description schedule_not_open | schedule_closed | attempts_exhausted | invitation_cancelled |
+                 *     device_not_allowed (details.policy, details.reason, details.minScreenWidth) | pin_required | pin_invalid | pin_expired
+                 *      */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1793,6 +1814,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorBody"];
                     };
                 };
+                429: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -1808,11 +1830,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resume. Cache-Control private, no-store. Tidak memuat kunci, bobot, rubric, seed, atau ID opsi asli. */
+        /**
+         * Resume. Cache-Control private, no-store. Tidak memuat kunci, bobot, rubric, seed, atau ID opsi asli.
+         * @description Attempt yang masih berjalan memeriksa kebijakan perangkat jadwal. Simpan dan kirim jawaban tidak diperiksa.
+         */
         get: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Laporan perangkat dari browser, mis. "screen=1440;pointer=fine;touch=0" (screen = screen.width piksel CSS,
+                     *     pointer = (pointer: coarse|fine) utama, touch = navigator.maxTouchPoints). Wajib untuk jadwal desktop_only;
+                     *     kosong/rusak = ditolak di jadwal itu. Dapat dipalsukan: kebijakan, bukan jaminan anti-curang.
+                     *      */
+                    "X-Exam-Device"?: components["parameters"]["ExamDevice"];
+                };
                 path: {
                     id: components["parameters"]["Id"];
                 };
@@ -1830,6 +1861,15 @@ export interface paths {
                     };
                 };
                 404: components["responses"]["Error"];
+                /** @description device_not_allowed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
             };
         };
         put?: never;
@@ -2018,7 +2058,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Catatan perilaku peserta (pindah tab, keluar jendela, salin, tempel, koneksi); maks 50 per kiriman, 1000 per percobaan */
+        /**
+         * Catatan perilaku peserta (pindah tab, keluar jendela, salin, tempel, koneksi, layar penuh); maks 50 per kiriman, 1000 per percobaan
+         * @description Jenis yang tidak dikenal diabaikan tanpa galat (tidak dihitung di accepted) agar antrean klien tidak macet.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2036,7 +2079,7 @@ export interface paths {
                         events: {
                             seq: number;
                             /** @enum {string} */
-                            kind: "tab_hidden" | "tab_visible" | "window_blur" | "copy" | "paste" | "offline" | "online";
+                            kind: "tab_hidden" | "tab_visible" | "window_blur" | "copy" | "paste" | "offline" | "online" | "fullscreen_enter" | "fullscreen_exit";
                             /** Format: date-time */
                             at: string;
                             durationMs?: number | null;
@@ -2124,12 +2167,29 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Daftar jadwal */
+                /** @description Daftar jadwal (maks 100, terbaru dulu) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                /** Format: date-time */
+                                opensAt: string;
+                                /** Format: date-time */
+                                closesAt: string;
+                                devicePolicy: components["schemas"]["DevicePolicy"];
+                                pinRequired: boolean;
+                                packageKey: string;
+                                packageName: string;
+                                participantCount: number;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -2154,16 +2214,145 @@ export interface paths {
                         /** Format: date-time */
                         closesAt: string;
                         maxAttempts?: number;
+                        devicePolicy?: components["schemas"]["DevicePolicy"];
+                        /** @description Peserta wajib memasukkan PIN sesi dari pengawas untuk mulai */
+                        pinRequired?: boolean;
                     };
                 };
             };
             responses: {
-                /** @description Dibuat */
+                /** @description Dibuat (tanpa digest PIN) */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-schedules/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Terbitkan PIN sesi 6 digit (exams.proctor); PIN sebelumnya tidak berlaku lagi
+         * @description PIN mentah hanya ada di respons ini; database menyimpan HMAC berkunci. Mengganti PIN yang sudah ada wajib alasan.
+         *     Hanya gerbang untuk mulai; attempt yang sudah berjalan tidak terpengaruh kedaluwarsa.
+         *
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PinInput"];
+                };
+            };
+            responses: {
+                /** @description PIN diterbitkan */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            pin: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            issuedAt: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description pin_not_required */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-schedules/{id}/pin/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Perpanjang PIN sesi (exams.proctor); masa berlaku = sekarang + minutes; alasan wajib (BRD 5.8) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PinInput"];
+                };
+            };
+            responses: {
+                /** @description Diperpanjang */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description pin_not_issued */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
                 };
                 422: components["responses"]["Error"];
             };
@@ -4894,6 +5083,17 @@ export interface components {
             minGpa: number | null;
         };
         /**
+         * @description any = semua perangkat (bawaan); desktop_only = Laptop/PC dengan layar minimal 1024 px, tanpa ponsel/tablet/layar sentuh utama
+         * @enum {string}
+         */
+        DevicePolicy: "any" | "desktop_only";
+        PinInput: {
+            /** @default 10 */
+            minutes: number;
+            /** @description Wajib minimal 5 karakter untuk perpanjang dan untuk mengganti PIN yang sudah ada */
+            reason?: string;
+        };
+        /**
          * @description Jenjang minimum SMA_SMK < D3 < S1_D4 < S2 (D4 setara S1). null = tanpa syarat
          * @enum {string|null}
          */
@@ -5273,6 +5473,11 @@ export interface components {
         Id: string;
         IdempotencyKey: string;
         CSRF: string;
+        /** @description Laporan perangkat dari browser, mis. "screen=1440;pointer=fine;touch=0" (screen = screen.width piksel CSS,
+         *     pointer = (pointer: coarse|fine) utama, touch = navigator.maxTouchPoints). Wajib untuk jadwal desktop_only;
+         *     kosong/rusak = ditolak di jadwal itu. Dapat dipalsukan: kebijakan, bukan jaminan anti-curang.
+         *      */
+        ExamDevice: string;
     };
     requestBodies: {
         VersionReason: {

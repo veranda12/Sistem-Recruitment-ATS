@@ -9,6 +9,7 @@ import (
 
 	"ats/db/sqlc"
 	"ats/internal/auth"
+	"ats/internal/exam"
 	"ats/internal/identity"
 	"ats/internal/platform"
 	"ats/internal/workflow"
@@ -39,7 +40,7 @@ var rolePerms = map[string][]string{
 	"hr_admin": {auth.PermJobsRead, auth.PermJobsManage, auth.PermJobsPublish, auth.PermRequisitionsRead, auth.PermRequisitionsApprove,
 		auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermApplicationsAssign, auth.PermIdentityReveal, auth.PermPIIExport,
 		auth.PermWorkflowsRead, auth.PermWorkflowsManage, auth.PermWorkflowsPublish, auth.PermReportsRead, auth.PermReportsExport,
-		auth.PermResultsRelease, auth.PermExamsManage, auth.PermAuditRead},
+		auth.PermResultsRelease, auth.PermExamsManage, auth.PermExamsProctor, auth.PermAuditRead},
 	"recruiter":      {auth.PermJobsRead, auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermRequisitionsRead},
 	"hiring_manager": {auth.PermApplicationsRead, auth.PermApprovalsDecide, auth.PermRequisitionsRead, auth.PermRequisitionsManage},
 	"examiner":       {auth.PermExamsManage, auth.PermExamsGrade},
@@ -337,6 +338,7 @@ func seedExam(ctx context.Context, q *sqlc.Queries, orgID, examiner uuid.UUID) e
 	}
 	now := time.Now()
 	_, err = q.CreateSchedule(ctx, sqlc.CreateScheduleParams{OrgID: orgID, PackageVersionID: pv.ID, Name: "Gelombang November",
-		OpensAt: now.Add(-time.Hour), ClosesAt: now.AddDate(0, 0, 14), MaxAttempts: 1, CreatedBy: &examiner})
+		OpensAt: now.Add(-time.Hour), ClosesAt: now.AddDate(0, 0, 14), MaxAttempts: 1, CreatedBy: &examiner,
+		DevicePolicy: exam.DevicePolicyAny})
 	return err
 }

@@ -57,12 +57,24 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Aspek | Isi |
 |---|---|
 | Layar | Kandidat: `/akun/ujian`, `/ujian/:attemptId` (soal, opsi berlabel, status simpan, sisa waktu, navigator dijawab/ragu, drawer di ponsel, bukti penerimaan). Staf: `/staf/bank-soal`, `/staf/ujian`, `/staf/ujian/:id` (monitoring, undang, rilis), `/staf/penilaian/:attemptId` |
-| API | Kandidat: `GET /me/exam-invitations`, `POST /exam-invitations/{id}/start`, `GET /exam-attempts/{id}`, `PUT /exam-attempts/{id}/answers`, `POST /exam-attempts/{id}/submit|heartbeat`. Staf: `/exam-banks...`, `/questions/{id}/versions`, `/exam-packages/{key}/versions`, `/exam-schedules...`, `/exam-attempts/{id}/review|essay-grades` |
+| API | Kandidat: `GET /me/exam-invitations`, `POST /exam-invitations/{id}/start`, `GET /exam-attempts/{id}`, `PUT /exam-attempts/{id}/answers`, `POST /exam-attempts/{id}/submit|heartbeat`. Staf: `/exam-banks...`, `/questions/{id}/versions`, `/exam-packages/{key}/versions`, `/exam-schedules...`, `POST /exam-schedules/{id}/pin`, `POST /exam-schedules/{id}/pin/extend`, `/exam-attempts/{id}/review|essay-grades` |
 | Data | lihat ERD bagian ujian |
 | Akses | Peserta hanya attempt miliknya; examiner tanpa identitas kandidat; rilis butuh `results.release` per scope lamaran |
 | Validasi | Batch <= 50 item, body <= 256 KiB, opsi harus milik item, pilihan tunggal <= 1, esai <= 10.000 karakter; impor CSV divalidasi per baris dengan pratinjau |
 | Bersamaan | Lock attempt yang sama untuk save/submit/expiry; deadline dari jam DB setelah lock; receipt per opId; submit sekali; worker expiry vs submit serentak -> satu finalisasi |
-| Tes | `TestExamProtocolOnRealDB`, `TestExamBranchesDeadlineAndExpiry`, `TestBankImportAndPackageVersioning`, `bank_test.go`; Vitest `autosave.test.ts`, `draftStore.test.ts`; E2E ujian (offline/reconnect/refresh/submit), ponsel; k6 + rekonsiliasi |
+| Tes | `TestExamProtocolOnRealDB`, `TestExamBranchesDeadlineAndExpiry`, `TestBankImportAndPackageVersioning`, `bank_test.go`; Vitest `autosave.test.ts`, `draftStore.test.ts`; E2E ujian (offline/reconnect/refresh/submit), ponsel; k6 + rekonsiliasi. Paket 3: `TestDeviceDecision`, `TestParseDeviceHeader`, `TestNewPIN`, `TestExamDevicePolicy`, `TestExamFullscreenEvents`, `TestExamSessionPIN`; E2E `device-pin.spec.ts` |
+
+### Kebijakan perangkat, layar penuh, PIN sesi (Paket 3 BRD, Bab 5.1, 5.6, 5.8)
+
+| Aspek | Isi |
+|---|---|
+| Kebijakan perangkat | Per jadwal: `any` (bawaan) atau `desktop_only` (Laptop/PC, `screen.width` minimal 1024 px, pointer utama bukan sentuh, UA bukan ponsel/tablet, iPadOS yang melapor sebagai Mac ditolak lewat `maxTouchPoints`). Klien mengirim header `X-Exam-Device`; server memutuskan dengan fungsi murni `exam.DeviceDecision` |
+| Kapan diperiksa | Start, start ulang, dan `GET /exam-attempts/{id}` (tombol "Lanjutkan ujian"). **Tidak** diperiksa saat simpan/kirim jawaban, supaya jawaban yang sudah dikerjakan tidak pernah ditolak |
+| Penolakan | `409 device_not_allowed` dengan instruksi; tidak membuat percobaan, tidak memakai jatah, status peserta tetap. Dicatat di `audit_logs` (`exam.start_rejected`, outcome `denied`, kebijakan, alasan, lebar layar, golongan perangkat; tanpa user-agent mentah) |
+| Layar penuh | Tombol "Masuk layar penuh" di ruang ujian (tidak dipaksa; disembunyikan bila browser tidak mendukung). Masuk/keluar dicatat sebagai `fullscreen_enter`/`fullscreen_exit` di log perilaku dan ringkasan monitor |
+| PIN sesi | Opsional per jadwal (`pinRequired`). Pengawas (`exams.proctor`) menerbitkan PIN 6 digit (crypto/rand) berlaku 1 sampai 120 menit (bawaan 10); PIN tampil sekali, database menyimpan HMAC-SHA256 berkunci. Mengganti dan memperpanjang wajib alasan dan diaudit (`exam.pin_issue`, `exam.pin_extend`). PIN hanya gerbang untuk membuat percobaan baru; percobaan berjalan tidak terpengaruh kedaluwarsa. Tebakan dibatasi 10 per 10 menit per peserta (5 tanpa Redis); kode galat `pin_required`, `pin_invalid`, `pin_expired`, 429 |
+| Layar staf | `/staf/ujian`: form "Buat jadwal" (paket, waktu, kesempatan, perangkat, wajib PIN). `/staf/ujian/:id`: panel PIN sesi (terbitkan, ganti, perpanjang) |
+| Batasan (jujur) | Semua info perangkat berasal dari browser dan **dapat dipalsukan** (DevTools, ekstensi, emulator). Kebijakan ini mengarahkan peserta jujur dan memberi instruksi jelas; **bukan** pengaman anti-curang. PIN mencegah mulai dari luar ruang/sesi selama PIN tidak dibagikan. Gunakan bersama pengawasan langsung. Tidak ada deteksi DevTools, paksaan layar penuh, atau kamera |
 
 ## Dashboard dan pelaporan
 

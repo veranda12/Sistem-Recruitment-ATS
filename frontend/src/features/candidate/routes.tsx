@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { DocumentsSection } from "./documents";
 import { CvImport } from "./cv/CvImport";
+import { deviceHeaders, devicePolicyLabel } from "../exam/device";
 import { fmtPartial } from "./cv/model";
 
 const CvReviewPage = lazy(() => import("./cv/CvReview"));
@@ -589,6 +590,8 @@ type Invitation = {
   scheduleName: string;
   opensAt: string;
   closesAt: string;
+  devicePolicy: Schemas["DevicePolicy"];
+  pinRequired: boolean;
   durationMinutes: number;
   packageName: string;
   jobTitle: string;
@@ -602,15 +605,17 @@ function ExamInvitations() {
   const q = useQuery<{ items: Invitation[]; serverTime: string }>("/me/exam-invitations");
   const nav = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<ApiError | null>(null);
+  const [err, setErr] = useState<{ id: string; e: ApiError } | null>(null);
+  const [pins, setPins] = useState<Record<string, string>>({});
   const start = async (inv: Invitation) => {
     setBusy(inv.id);
     setErr(null);
     try {
-      const a = await post<{ id: string }>(`/exam-invitations/${inv.id}/start`);
+      const body = inv.pinRequired ? { pin: (pins[inv.id] ?? "").trim() } : {};
+      const a = await post<{ id: string }>(`/exam-invitations/${inv.id}/start`, body, deviceHeaders());
       nav(`/ujian/${a.id}`);
     } catch (e) {
-      setErr(e as ApiError);
+      setErr({ id: inv.id, e: e as ApiError });
     } finally {
       setBusy(null);
     }
@@ -619,11 +624,6 @@ function ExamInvitations() {
   return (
     <div className="max-w-3xl">
       <PageHeader title="Ujian" subtitle="Kerjakan dengan koneksi stabil. Jawaban disimpan otomatis dan waktu dihitung oleh server." />
-      {err ? (
-        <div className="mb-4">
-          <Alert tone="danger">{err.message}</Alert>
-        </div>
-      ) : null}
       <PageState loading={q.loading} error={q.error} onRetry={q.reload} empty={q.data?.items.length === 0} emptyText="Belum ada undangan ujian.">
         <ul className="divide-y divide-line border-y border-line">
           {q.data?.items.map((inv) => {
@@ -638,6 +638,36 @@ function ExamInvitations() {
                   <p className="text-sm text-ink-2">
                     Dibuka {fmtDateTime(inv.opensAt)} sampai {fmtDateTime(inv.closesAt)} · {invStatus[inv.status] ?? inv.status}
                   </p>
+                  {inv.devicePolicy !== "any" || inv.pinRequired ? (
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {inv.devicePolicy !== "any" ? <Badge status="active">{devicePolicyLabel[inv.devicePolicy] ?? inv.devicePolicy}</Badge> : null}
+                      {inv.pinRequired ? <Badge status="active">Memerlukan PIN sesi dari pengawas</Badge> : null}
+                    </div>
+                  ) : null}
+                  {inv.status === "invited" && inv.pinRequired && open ? (
+                    <div className="mt-3 max-w-56">
+                      <Field label="PIN sesi" required hint="6 digit, diberikan pengawas saat sesi dimulai.">
+                        {({ id: fid, describedBy }) => (
+                          <Input
+                            id={fid}
+                            aria-describedby={describedBy}
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            value={pins[inv.id] ?? ""}
+                            onChange={(e) => setPins({ ...pins, [inv.id]: e.target.value.replace(/[^0-9]/g, "") })}
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  ) : null}
+                  {err?.id === inv.id ? (
+                    <div className="mt-3">
+                      <Alert tone={err.e.code === "device_not_allowed" ? "warning" : "danger"} title={err.e.code === "device_not_allowed" ? "Perangkat tidak sesuai" : undefined}>
+                        {err.e.message}
+                      </Alert>
+                    </div>
+                  ) : null}
                 </div>
                 {inv.status === "started" && inv.attemptId ? (
                   <Button variant="primary" onClick={() => nav(`/ujian/${inv.attemptId}`)}>

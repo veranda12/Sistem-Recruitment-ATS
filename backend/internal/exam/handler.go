@@ -2,7 +2,9 @@ package exam
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +22,10 @@ type Handler struct {
 	Pool  *pgxpool.Pool
 	Q     *sqlc.Queries
 	OrgID uuid.UUID
+	// PinKey mengunci digest PIN sesi (HMAC). Limiter membatasi tebakan PIN per peserta.
+	PinKey         []byte
+	Limiter        *platform.Limiter
+	RateLimitScale int
 }
 
 func paramID(c *gin.Context) (uuid.UUID, bool) {
@@ -45,19 +51,32 @@ func (h *Handler) MyInvitations(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": rows, "serverTime": time.Now().UTC()})
 }
 
-// POST /exam-invitations/:id/start
+// POST /exam-invitations/:id/start: body opsional {"pin": "..."}; header X-Exam-Device wajib untuk jadwal desktop_only.
 func (h *Handler) Start(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
 		return
 	}
+	var req struct {
+		Pin string `json:"pin"`
+	}
+	if c.Request.ContentLength != 0 {
+		if err := platform.BindJSON(c, &req); err != nil {
+			platform.Fail(c, err)
+			return
+		}
+	}
 	p := auth.Current(c)
 	ctx := c.Request.Context()
+	gate := StartGate{Device: ParseDeviceHeader(c.GetHeader(DeviceHeader)), UserAgent: c.Request.UserAgent(),
+		CheckPIN: func(s sqlc.GetScheduleRow, participantID uuid.UUID) error {
+			return h.checkPIN(c, s, participantID, req.Pin)
+		}}
 	var dto AttemptDTO
 	created := false
 	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)
-		a, isNew, err := Start(ctx, q, id, p.UserID)
+		a, isNew, err := Start(ctx, q, id, p.UserID, gate)
 		if err != nil {
 			return err
 		}
@@ -72,7 +91,7 @@ func (h *Handler) Start(c *gin.Context) {
 		return err
 	})
 	if err != nil {
-		platform.Fail(c, err)
+		h.failDevice(c, err, gate)
 		return
 	}
 	noStore(c)
@@ -100,11 +119,46 @@ func (h *Handler) ownAttempt(c *gin.Context) (sqlc.ExamAttempt, bool) {
 	return a, true
 }
 
+// failDevice mencatat penolakan perangkat ke audit (di luar transaksi yang sudah di-rollback) lalu menjawab 409.
+// Galat lain diteruskan apa adanya.
+func (h *Handler) failDevice(c *gin.Context, err error, gate StartGate) {
+	var dr *DeviceRejected
+	if !errors.As(err, &dr) {
+		platform.Fail(c, err)
+		return
+	}
+	p := auth.Current(c)
+	if aerr := platform.WriteAudit(c.Request.Context(), h.Q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "candidate",
+		Action: "exam.start_rejected", TargetType: "exam_participant", TargetID: dr.ParticipantID.String(), Outcome: "denied",
+		RequestID: platform.RequestID(c), Detail: map[string]any{"schedule_id": dr.ScheduleID, "policy": dr.Policy, "reason": dr.Reason,
+			"screen_width": gate.Device.ScreenWidth, "pointer": gate.Device.Pointer, "device_class": deviceClass(gate.Device, gate.UserAgent)}}); aerr != nil {
+		platform.Fail(c, aerr)
+		return
+	}
+	e := platform.ErrConflict("device_not_allowed", deviceNotAllowedMsg)
+	e.Details = map[string]any{"policy": dr.Policy, "reason": dr.Reason, "minScreenWidth": MinDesktopWidth}
+	platform.Fail(c, e)
+}
+
 // GET /exam-attempts/:id: state, server_time, deadline, urutan soal, dan revisi jawaban committed.
+// Kebijakan perangkat juga berlaku di sini (tombol "Lanjutkan ujian" tidak lewat start). Simpan/kirim tidak diperiksa
+// agar jawaban yang sudah dikerjakan tidak pernah ditolak.
 func (h *Handler) Resume(c *gin.Context) {
 	a, ok := h.ownAttempt(c)
 	if !ok {
 		return
+	}
+	if a.Status == "in_progress" {
+		gate := StartGate{Device: ParseDeviceHeader(c.GetHeader(DeviceHeader)), UserAgent: c.Request.UserAgent()}
+		s, err := h.Q.GetScheduleByParticipant(c.Request.Context(), a.ParticipantID)
+		if err != nil {
+			platform.Fail(c, err)
+			return
+		}
+		if ok, reason := DeviceDecision(s.DevicePolicy, gate.Device, gate.UserAgent); !ok {
+			h.failDevice(c, &DeviceRejected{ScheduleID: s.ID, ParticipantID: a.ParticipantID, Policy: s.DevicePolicy, Reason: reason}, gate)
+			return
+		}
 	}
 	dto, err := Resume(c.Request.Context(), h.Q, a)
 	if err != nil {
@@ -206,6 +260,9 @@ type scheduleReq struct {
 	OpensAt     time.Time `json:"opensAt"`
 	ClosesAt    time.Time `json:"closesAt"`
 	MaxAttempts int32     `json:"maxAttempts"`
+	// DevicePolicy kosong = "any" (perilaku lama).
+	DevicePolicy string `json:"devicePolicy"`
+	PinRequired  bool   `json:"pinRequired"`
 }
 
 // POST /exam-schedules: memakai versi paket terbaru; perubahan bank soal setelahnya tidak memengaruhi jadwal.
@@ -229,6 +286,12 @@ func (h *Handler) CreateSchedule(c *gin.Context) {
 	if req.MaxAttempts < 1 || req.MaxAttempts > 5 {
 		f["maxAttempts"] = "Kesempatan 1 sampai 5."
 	}
+	if req.DevicePolicy == "" {
+		req.DevicePolicy = DevicePolicyAny
+	}
+	if !slices.Contains(devicePolicies, req.DevicePolicy) {
+		f["devicePolicy"] = "Kebijakan perangkat tidak dikenal (any atau desktop_only)."
+	}
 	ctx := c.Request.Context()
 	pkg, err := h.Q.GetExamPackageByKey(ctx, sqlc.GetExamPackageByKeyParams{OrgID: h.OrgID, Key: req.PackageKey})
 	if platform.IsNoRows(err) {
@@ -249,12 +312,14 @@ func (h *Handler) CreateSchedule(c *gin.Context) {
 			return platform.ErrConflict("package_unpublished", "Paket ujian belum memiliki versi terbit.")
 		}
 		s, err = q.CreateSchedule(ctx, sqlc.CreateScheduleParams{OrgID: h.OrgID, PackageVersionID: v.ID, Name: strings.TrimSpace(req.Name),
-			OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, MaxAttempts: req.MaxAttempts, CreatedBy: &p.UserID})
+			OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, MaxAttempts: req.MaxAttempts, CreatedBy: &p.UserID,
+			DevicePolicy: req.DevicePolicy, PinRequired: req.PinRequired})
 		if err != nil {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "exam.schedule_create",
-			TargetType: "exam_schedule", TargetID: s.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"package_version": v.VersionNo}})
+			TargetType: "exam_schedule", TargetID: s.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"package_version": v.VersionNo,
+				"device_policy": req.DevicePolicy, "pin_required": req.PinRequired}})
 	})
 	if err != nil {
 		platform.Fail(c, err)

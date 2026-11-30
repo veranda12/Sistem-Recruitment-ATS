@@ -14,6 +14,7 @@ Deny-by-default di service dan di query. Hak akses = gabungan *grant* (permissio
 | pii.export (khusus) | ya | ya | - | - | - | - |
 | workflows.read / manage / publish (khusus) | ya | ya | - | - | - | - |
 | exams.manage / exams.grade | ya | manage | - | - | ya / ya | - |
+| exams.proctor (PIN sesi; migrasi 0019) | ya | ya | - | - | - | - |
 | results.release (khusus) | ya | ya | - | - | - | - |
 | users.manage / roles.manage / settings.manage / credentials.manage (khusus) | ya | - | - | - | - | - |
 | audit.read | ya | ya (unit) | - | - | - | - |
@@ -33,5 +34,6 @@ Scope seed: HR Admin per unit (OPS, TI); Recruiter OPS per unit, Recruiter TI pe
 | Self-approval | Penyetuju bukan pelaku yang memindahkan ke tahap persetujuan; requisition tidak disetujui pemohon | `TestApprovalGuardsOnRealDB`, `TestRequisitionApprovalAndJob` |
 | Admin aktif terakhir | Lock baris super_admin aktif; cabut/nonaktifkan terakhir -> 409 | `TestAdminAccessSettingsAudit` |
 | Tindakan massal | Undangan ujian memeriksa scope tiap lamaran; hasil per item | `TestExamProtocolOnRealDB` |
+| PIN sesi ujian | `exams.proctor` terpisah dari `exams.manage`: examiner (penyusun soal) tidak dapat menerbitkan atau memperpanjang PIN. Jadwal ujian berlaku seluruh organisasi (tanpa unit), sehingga jadwal tidak dikenal = 404 dan tidak ada scope unit untuk jadwal | `TestExamSessionPIN` |
 | File, ekspor, metrik | Dokumen: pemilik atau staf dalam scope lamaran pemilik; ekspor: scope saat request/generate/download; `/metrics` hanya port internal | `TestDocumentUploadScanAndScopedDownload`, `TestReportsMatchFixtureAndExport`, `TestAdminAccessSettingsAudit` |
 | Dua unit, dua kandidat, ID valid | Recruiter OPS vs TI, kandidat A vs B memakai ID objek nyata | `TestCandidateToRecruiterSlice` |

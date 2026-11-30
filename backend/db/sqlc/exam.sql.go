@@ -121,9 +121,9 @@ func (q *Queries) CreateQuestionBank(ctx context.Context, arg CreateQuestionBank
 }
 
 const createSchedule = `-- name: CreateSchedule :one
-INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at
+INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, device_policy, pin_required)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at, device_policy, pin_required, pin_digest, pin_expires_at, pin_issued_at, pin_issued_by
 `
 
 type CreateScheduleParams struct {
@@ -134,6 +134,8 @@ type CreateScheduleParams struct {
 	ClosesAt         time.Time  `json:"closesAt"`
 	MaxAttempts      int32      `json:"maxAttempts"`
 	CreatedBy        *uuid.UUID `json:"createdBy"`
+	DevicePolicy     string     `json:"devicePolicy"`
+	PinRequired      bool       `json:"pinRequired"`
 }
 
 func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) (ExamSchedule, error) {
@@ -145,6 +147,8 @@ func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) 
 		arg.ClosesAt,
 		arg.MaxAttempts,
 		arg.CreatedBy,
+		arg.DevicePolicy,
+		arg.PinRequired,
 	)
 	var i ExamSchedule
 	err := row.Scan(
@@ -157,6 +161,12 @@ func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) 
 		&i.MaxAttempts,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.DevicePolicy,
+		&i.PinRequired,
+		&i.PinDigest,
+		&i.PinExpiresAt,
+		&i.PinIssuedAt,
+		&i.PinIssuedBy,
 	)
 	return i, err
 }
@@ -183,6 +193,25 @@ func (q *Queries) ExpiredAttemptIDs(ctx context.Context, limit int32) ([]uuid.UU
 		return nil, err
 	}
 	return items, nil
+}
+
+const extendSchedulePin = `-- name: ExtendSchedulePin :one
+UPDATE exam_schedules SET pin_expires_at = now() + make_interval(mins => $3::int)
+WHERE id = $1 AND org_id = $2 AND pin_digest IS NOT NULL
+RETURNING pin_expires_at
+`
+
+type ExtendSchedulePinParams struct {
+	ID      uuid.UUID `json:"id"`
+	OrgID   uuid.UUID `json:"orgId"`
+	Minutes int32     `json:"minutes"`
+}
+
+func (q *Queries) ExtendSchedulePin(ctx context.Context, arg ExtendSchedulePinParams) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, extendSchedulePin, arg.ID, arg.OrgID, arg.Minutes)
+	var pin_expires_at *time.Time
+	err := row.Scan(&pin_expires_at)
+	return pin_expires_at, err
 }
 
 const finalizeAttempt = `-- name: FinalizeAttempt :exec
@@ -359,7 +388,7 @@ func (q *Queries) GetSaveReceipt(ctx context.Context, arg GetSaveReceiptParams) 
 }
 
 const getSchedule = `-- name: GetSchedule :one
-SELECT s.id, s.org_id, s.package_version_id, s.name, s.opens_at, s.closes_at, s.max_attempts, s.created_by, s.created_at, v.duration_minutes, v.pass_score, p.key AS package_key, p.name AS package_name
+SELECT s.id, s.org_id, s.package_version_id, s.name, s.opens_at, s.closes_at, s.max_attempts, s.created_by, s.created_at, s.device_policy, s.pin_required, s.pin_digest, s.pin_expires_at, s.pin_issued_at, s.pin_issued_by, v.duration_minutes, v.pass_score, p.key AS package_key, p.name AS package_name
 FROM exam_schedules s
 JOIN exam_package_versions v ON v.id = s.package_version_id
 JOIN exam_packages p ON p.id = v.package_id
@@ -376,6 +405,12 @@ type GetScheduleRow struct {
 	MaxAttempts      int32      `json:"maxAttempts"`
 	CreatedBy        *uuid.UUID `json:"createdBy"`
 	CreatedAt        time.Time  `json:"createdAt"`
+	DevicePolicy     string     `json:"devicePolicy"`
+	PinRequired      bool       `json:"pinRequired"`
+	PinDigest        []byte     `json:"-"`
+	PinExpiresAt     *time.Time `json:"pinExpiresAt"`
+	PinIssuedAt      *time.Time `json:"pinIssuedAt"`
+	PinIssuedBy      *uuid.UUID `json:"pinIssuedBy"`
 	DurationMinutes  int32      `json:"durationMinutes"`
 	PassScore        float64    `json:"passScore"`
 	PackageKey       string     `json:"packageKey"`
@@ -395,11 +430,33 @@ func (q *Queries) GetSchedule(ctx context.Context, id uuid.UUID) (GetScheduleRow
 		&i.MaxAttempts,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.DevicePolicy,
+		&i.PinRequired,
+		&i.PinDigest,
+		&i.PinExpiresAt,
+		&i.PinIssuedAt,
+		&i.PinIssuedBy,
 		&i.DurationMinutes,
 		&i.PassScore,
 		&i.PackageKey,
 		&i.PackageName,
 	)
+	return i, err
+}
+
+const getScheduleByParticipant = `-- name: GetScheduleByParticipant :one
+SELECT s.id, s.device_policy FROM exam_schedules s JOIN exam_participants ep ON ep.schedule_id = s.id WHERE ep.id = $1
+`
+
+type GetScheduleByParticipantRow struct {
+	ID           uuid.UUID `json:"id"`
+	DevicePolicy string    `json:"devicePolicy"`
+}
+
+func (q *Queries) GetScheduleByParticipant(ctx context.Context, id uuid.UUID) (GetScheduleByParticipantRow, error) {
+	row := q.db.QueryRow(ctx, getScheduleByParticipant, id)
+	var i GetScheduleByParticipantRow
+	err := row.Scan(&i.ID, &i.DevicePolicy)
 	return i, err
 }
 
@@ -801,6 +858,39 @@ func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionPara
 	return i, err
 }
 
+const issueSchedulePin = `-- name: IssueSchedulePin :one
+UPDATE exam_schedules
+SET pin_digest = $3, pin_expires_at = now() + make_interval(mins => $5::int), pin_issued_at = now(), pin_issued_by = $4
+WHERE id = $1 AND org_id = $2
+RETURNING pin_expires_at, pin_issued_at
+`
+
+type IssueSchedulePinParams struct {
+	ID          uuid.UUID  `json:"id"`
+	OrgID       uuid.UUID  `json:"orgId"`
+	PinDigest   []byte     `json:"-"`
+	PinIssuedBy *uuid.UUID `json:"pinIssuedBy"`
+	Minutes     int32      `json:"minutes"`
+}
+
+type IssueSchedulePinRow struct {
+	PinExpiresAt *time.Time `json:"pinExpiresAt"`
+	PinIssuedAt  *time.Time `json:"pinIssuedAt"`
+}
+
+func (q *Queries) IssueSchedulePin(ctx context.Context, arg IssueSchedulePinParams) (IssueSchedulePinRow, error) {
+	row := q.db.QueryRow(ctx, issueSchedulePin,
+		arg.ID,
+		arg.OrgID,
+		arg.PinDigest,
+		arg.PinIssuedBy,
+		arg.Minutes,
+	)
+	var i IssueSchedulePinRow
+	err := row.Scan(&i.PinExpiresAt, &i.PinIssuedAt)
+	return i, err
+}
+
 const latestAttemptForParticipant = `-- name: LatestAttemptForParticipant :one
 SELECT id, org_id, participant_id, attempt_no, candidate_user_id, package_version_id, status, started_at, deadline_at, seed, algo_version, revision, last_seen_at, finalized_at FROM exam_attempts WHERE participant_id = $1 ORDER BY attempt_no DESC LIMIT 1
 `
@@ -1024,7 +1114,7 @@ func (q *Queries) ListAttemptItems(ctx context.Context, attemptID uuid.UUID) ([]
 
 const listCandidateInvitations = `-- name: ListCandidateInvitations :many
 SELECT ep.id, ep.status, ep.extra_minutes, ep.invited_at, s.name AS schedule_name, s.opens_at, s.closes_at,
-       v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
+       s.device_policy, s.pin_required, v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
 FROM exam_participants ep
 LEFT JOIN exam_attempts la ON la.participant_id = ep.id
      AND la.attempt_no = (SELECT max(x.attempt_no) FROM exam_attempts x WHERE x.participant_id = ep.id)
@@ -1045,6 +1135,8 @@ type ListCandidateInvitationsRow struct {
 	ScheduleName    string     `json:"scheduleName"`
 	OpensAt         time.Time  `json:"opensAt"`
 	ClosesAt        time.Time  `json:"closesAt"`
+	DevicePolicy    string     `json:"devicePolicy"`
+	PinRequired     bool       `json:"pinRequired"`
 	DurationMinutes int32      `json:"durationMinutes"`
 	PackageName     string     `json:"packageName"`
 	JobTitle        string     `json:"jobTitle"`
@@ -1069,6 +1161,8 @@ func (q *Queries) ListCandidateInvitations(ctx context.Context, candidateUserID 
 			&i.ScheduleName,
 			&i.OpensAt,
 			&i.ClosesAt,
+			&i.DevicePolicy,
+			&i.PinRequired,
 			&i.DurationMinutes,
 			&i.PackageName,
 			&i.JobTitle,
@@ -1169,7 +1263,7 @@ func (q *Queries) ListQuestionVersions(ctx context.Context, ids []uuid.UUID) ([]
 }
 
 const listSchedules = `-- name: ListSchedules :many
-SELECT s.id, s.name, s.opens_at, s.closes_at, p.key AS package_key, p.name AS package_name,
+SELECT s.id, s.name, s.opens_at, s.closes_at, s.device_policy, s.pin_required, p.key AS package_key, p.name AS package_name,
        (SELECT count(*) FROM exam_participants ep WHERE ep.schedule_id = s.id)::bigint AS participant_count
 FROM exam_schedules s
 JOIN exam_package_versions v ON v.id = s.package_version_id
@@ -1184,6 +1278,8 @@ type ListSchedulesRow struct {
 	Name             string    `json:"name"`
 	OpensAt          time.Time `json:"opensAt"`
 	ClosesAt         time.Time `json:"closesAt"`
+	DevicePolicy     string    `json:"devicePolicy"`
+	PinRequired      bool      `json:"pinRequired"`
 	PackageKey       string    `json:"packageKey"`
 	PackageName      string    `json:"packageName"`
 	ParticipantCount int64     `json:"participantCount"`
@@ -1203,6 +1299,8 @@ func (q *Queries) ListSchedules(ctx context.Context, orgID uuid.UUID) ([]ListSch
 			&i.Name,
 			&i.OpensAt,
 			&i.ClosesAt,
+			&i.DevicePolicy,
+			&i.PinRequired,
 			&i.PackageKey,
 			&i.PackageName,
 			&i.ParticipantCount,
@@ -1305,6 +1403,38 @@ func (q *Queries) LockResult(ctx context.Context, attemptID uuid.UUID) (ExamResu
 		&i.ReleasedBy,
 		&i.Version,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockSchedule = `-- name: LockSchedule :one
+SELECT id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at, device_policy, pin_required, pin_digest, pin_expires_at, pin_issued_at, pin_issued_by FROM exam_schedules WHERE id = $1 AND org_id = $2 FOR UPDATE
+`
+
+type LockScheduleParams struct {
+	ID    uuid.UUID `json:"id"`
+	OrgID uuid.UUID `json:"orgId"`
+}
+
+func (q *Queries) LockSchedule(ctx context.Context, arg LockScheduleParams) (ExamSchedule, error) {
+	row := q.db.QueryRow(ctx, lockSchedule, arg.ID, arg.OrgID)
+	var i ExamSchedule
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.PackageVersionID,
+		&i.Name,
+		&i.OpensAt,
+		&i.ClosesAt,
+		&i.MaxAttempts,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.DevicePolicy,
+		&i.PinRequired,
+		&i.PinDigest,
+		&i.PinExpiresAt,
+		&i.PinIssuedAt,
+		&i.PinIssuedBy,
 	)
 	return i, err
 }

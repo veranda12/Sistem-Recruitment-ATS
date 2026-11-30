@@ -21,6 +21,8 @@ sql:
             go_struct_tag: json:"-"
           - column: exam_save_receipts.payload_digest
             go_struct_tag: json:"-"
+          - column: exam_schedules.pin_digest
+            go_struct_tag: json:"-"
           - db_type: jsonb
             go_type: encoding/json.RawMessage
           - db_type: jsonb
