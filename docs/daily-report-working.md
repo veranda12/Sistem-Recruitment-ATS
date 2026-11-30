@@ -10,7 +10,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Di-commit di branch `feat/paket-2-pendidikan-histori` (turunan `feat/paket-1-track-ptk` setelah Paket 1 lanjutan), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 5 | (belum diisi) | | | |
+| 5 | Paket 3 BRD: kebijakan perangkat ujian, layar penuh, PIN sesi | Selesai dan diuji. Di-commit di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 6 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -18,7 +19,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0018` (branch `feat/paket-2-pendidikan-histori`); migrasi berikutnya `0019`.
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0019` (branch `feat/paket-2-pendidikan-histori`); migrasi berikutnya `0020`.
 
 ---
 
@@ -417,6 +418,101 @@ lowongan dibuat; `PATCH` tetap hanya kuota. Migrasi `0018`.
 
 ---
 
-## Pengerjaan 5: (belum diisi)
+## Pengerjaan 5: Paket 3 BRD, kebijakan perangkat ujian, layar penuh, PIN sesi (2026-11-30, Claude)
+
+### Status
+
+Selesai dan diuji di branch `feat/paket-2-pendidikan-histori` (di atas Paket 2). Belum di-merge. Rencana (keputusan E1 sampai E14) disetujui pemilik pada 2026-11-30. Migrasi `0019`; migrasi berikutnya `0020`.
+
+### Alur start ujian sebelum perubahan
+
+`POST /exam-invitations/:id/start` → `exam.Start` dalam satu transaksi: kunci peserta, cek pemilik (404), undangan dibatalkan (409), attempt `in_progress` dikembalikan apa adanya (start ulang), jendela jadwal dan kuota attempt, lalu membuat attempt dan item acak. Start tidak punya body. Tombol "Lanjutkan ujian" membuka `GET /exam-attempts/:id` tanpa lewat start. Examiner memegang `exams.manage`. Belum ada UI staf untuk membuat jadwal.
+
+### Keputusan (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| E1 | Kebijakan | Hanya `any` (bawaan) dan `desktop_only`. `mobile_only` tidak dibuat (tidak ada kebutuhan BRD) |
+| E2 | Ukuran layar | Memakai `screen.width`, bukan lebar jendela, ambang 1024 px |
+| E3 | Bukan desktop | Lebar < 1024, `(pointer: coarse)` sebagai pointer utama, UA ponsel/tablet, atau UA Macintosh dengan `maxTouchPoints > 1` (iPadOS). Data kosong/rusak: ditolak di `desktop_only`, boleh di `any` |
+| E4 | Kapan dicek | Header `X-Exam-Device` di start, start ulang, dan `GET /exam-attempts/:id`. Simpan, kirim, dan activity tidak dicek |
+| E5 | Penolakan | `409 device_not_allowed`; audit `exam.start_rejected` (outcome `denied`, tanpa UA mentah) ditulis di luar transaksi start yang di-rollback |
+| E6 | Izin | `exams.proctor` baru untuk PIN (HR Admin; Super Admin lewat trigger 0015; examiner tidak) |
+| E7 | Digest PIN | HMAC-SHA256 berkunci `SESSION_KEY` atas jadwal + PIN, dibandingkan `hmac.Equal` |
+| E8 | Penyimpanan PIN | Kolom di `exam_schedules`; PIN baru menimpa PIN lama |
+| E9 | Alasan | Terbit pertama tanpa alasan; ganti dan perpanjang wajib alasan minimal 5 karakter. Perpanjang = sekarang + N menit (1 sampai 120), juga untuk PIN yang sudah kedaluwarsa |
+| E10 | Kode galat | `pin_required`, `pin_invalid`, `pin_expired`, 429 (10 tebakan per 10 menit per peserta; 5 tanpa Redis karena limiter lokal membagi dua) |
+| E11 | Urutan cek | Pemilik → dibatalkan → perangkat → start ulang → kuota → jendela → PIN → buat attempt |
+| E12 | Kind tak dikenal | Tetap diabaikan (`accepted` tidak bertambah), bukan 4xx |
+| E13 | Scope | Jadwal berlaku seluruh organisasi; "di luar scope" diuji sebagai jadwal tak dikenal → 404 |
+| E14 | UI staf | Form "Buat jadwal" baru dan panel PIN sesi di monitor jadwal |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0019_exam_device_pin.up.sql` | Baru | Kolom kebijakan dan PIN di `exam_schedules` (+ CHECK digest/kedaluwarsa bersamaan), CHECK `exam_attempt_events.kind` diperluas, izin `exams.proctor` untuk HR Admin |
+| `backend/db/queries/exam.sql`, `backend/sqlc.yaml`, `backend/db/sqlc/*` | Diubah / generate | `CreateSchedule` (kebijakan, wajib PIN), `ListSchedules`/`ListCandidateInvitations` (kolom baru), `GetScheduleByParticipant`, `LockSchedule`, `IssueSchedulePin`, `ExtendSchedulePin`; `exam_schedules.pin_digest` → `json:"-"` (monitor dan respons buat jadwal memakai `s.*`) |
+| `backend/internal/exam/device.go` (+ `device_test.go`) | Baru | `ParseDeviceHeader`, `DeviceDecision` (fungsi murni), golongan perangkat untuk audit |
+| `backend/internal/exam/pin.go` | Baru | `newPIN` (crypto/rand), `pinDigest` (HMAC), `checkPIN` (rate limit), handler `IssuePin`, `ExtendPin` |
+| `backend/internal/exam/service.go` | Diubah | `Start` menerima `StartGate` (perangkat + PIN), `DeviceRejected` |
+| `backend/internal/exam/handler.go` | Diubah | Start membaca body opsional `{pin}` dan header perangkat; `failDevice` (audit + 409); `Resume` memeriksa perangkat untuk attempt berjalan; `CreateSchedule` memvalidasi kebijakan |
+| `backend/internal/exam/activity.go`, `frontend/src/features/exam/activity.ts` | Diubah | `fullscreen_enter`, `fullscreen_exit` (daftar yang sama ada di CHECK 0019; ubah ketiganya bersamaan) |
+| `backend/internal/auth/authz.go`, `backend/internal/app/seed.go`, `backend/internal/app/router.go`, `backend/cmd/loadseed/main.go` | Diubah | Izin dan katalog, seed HR Admin + jadwal seed `any`, dua rute PIN, `Handler` mendapat `PinKey`/`Limiter`, loadseed menulis kebijakan `any` |
+| `backend/internal/app/exam_device_pin_test.go` | Baru | 3 test integrasi Paket 3 |
+| `backend/internal/app/exam_test.go` | Diubah | `scheduleID()` memakai `ORDER BY created_at, id` (sebelumnya `LIMIT 1` tanpa urutan; jadwal baru di test bisa terpilih) |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Parameter `X-Exam-Device`, body start `{pin}`, schema `DevicePolicy`/`PinInput`, respons daftar jadwal, dua endpoint PIN, kode galat baru, kind layar penuh |
+| `frontend/src/features/exam/device.ts` | Baru | `deviceHeaders()`, label kebijakan |
+| `frontend/src/features/exam/ExamRoom.tsx` | Diubah | Header perangkat saat memuat attempt, judul "Perangkat tidak sesuai", tombol "Masuk layar penuh" |
+| `frontend/src/features/candidate/routes.tsx` | Diubah | Label kebijakan/PIN di undangan, input PIN, galat per undangan, header perangkat saat start |
+| `frontend/src/features/backoffice/exams.tsx` | Diubah | Form "Buat jadwal", panel PIN sesi, kebijakan di daftar dan monitor, label layar penuh di log perilaku |
+| `tests/e2e/device-pin.spec.ts` | Baru | 3 E2E |
+| `docs/product/{modules,authorization,assumptions}.md`, `docs/security/threat-model.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/architecture/erd.md`, `docs/MENJALANKAN-APLIKASI.md`, `docs/STATUS.md` | Diubah | Aturan + batasan kejujuran, izin baru, nilai awal, ancaman tebak PIN dan pemalsuan perangkat, panduan, UAT 20 dan 21, migrasi 0019, hasil uji |
+
+### Deviasi dari prompt Paket 3 (`Prompt-Paket-Ringan-BRD.md`)
+
+1. Tanpa `mobile_only` (E1); test unit memakai kasus iPadOS-sebagai-Mac dan laptop layar sentuh sebagai pengganti.
+2. Lebar layar (`screen.width`), bukan lebar viewport (E2).
+3. Perangkat juga dicek saat membuka attempt (E4); tanpa itu kebijakan mudah dilewati lewat "Lanjutkan ujian".
+4. Kind activity tak dikenal tetap diabaikan, bukan ditolak (E12).
+5. Test "staf di luar scope → 404" menjadi jadwal tak dikenal → 404 (E13).
+6. Izin baru `exams.proctor` (E6); tanpa itu test "examiner → 403" mustahil.
+7. Digest PIN memakai HMAC berkunci, bukan pola `email_tokens` (sha256 polos) (E7).
+8. Form "Buat jadwal" ditambahkan karena sebelumnya jadwal hanya bisa dibuat lewat API/seed (E14).
+
+### Ditemukan dan diperbaiki selama pengerjaan
+
+| Temuan | Perbaikan |
+|---|---|
+| PIN yang baru terbit hilang dari layar: muat ulang monitor memasang ulang panel PIN, padahal PIN hanya tampil sekali (ketahuan dari E2E) | State PIN yang ditampilkan dipindah ke `ScheduleMonitor` |
+| Seed dan loadseed mengirim kebijakan kosong ke `CreateSchedule` (melanggar CHECK) | Keduanya menulis `exam.DevicePolicyAny` |
+| `scheduleID()` di test Go dan `moveToExamAndInvite` (E2E, `items[0]` urut `opens_at DESC`) bisa memilih jadwal baru buatan test lain | Test Go diurutkan `created_at`; jadwal di E2E Paket 3 dibuka 30 hari lalu agar jadwal seed tetap pertama |
+
+### Hasil verifikasi
+
+Dijalankan di laptop pemilik (PostgreSQL 17.5 lokal, database `ats_test`; E2E juga memakai `ats_test` karena `ats_e2e` belum ada).
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (`sqlc diff` dilewati skrip karena `sqlc` tidak di PATH; dijalankan manual dari `tools/sqlc`: exit 0) |
+| Unit `TestDeviceDecision` (16 kasus), `TestParseDeviceHeader`, `TestNewPIN` | lulus |
+| `TestExamDevicePolicy`, `TestExamFullscreenEvents`, `TestExamSessionPIN` + `TestExamActivityLog`, `TestExamProtocolOnRealDB` | lulus |
+| Playwright `device-pin.spec.ts` | 3 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 40 lulus (desktop 37, mobile 3) |
+
+### Batasan yang diketahui
+
+| Hal | Catatan |
+|---|---|
+| Deteksi perangkat dapat dipalsukan | Disengaja dan tertulis di `modules.md` dan threat model; gunakan bersama pengawasan |
+| PIN per jadwal, bukan per ruang/gelombang | Satu PIN aktif per jadwal; ruang berbeda = jadwal berbeda |
+| Penolakan PIN salah tidak diaudit | Hanya dibatasi rate limit; penolakan perangkat diaudit |
+| Migrasi memeriksa ulang CHECK `exam_attempt_events` di bawah kunci | Jalankan di luar jam ujian |
+| `cv.spec.ts` dan lima test CV Go | Butuh Poppler + Tesseract |
+| `check-all.ps1` melewati `sqlc diff` bila `sqlc` tidak di PATH | Tambahkan `tools\sqlc` ke PATH sebelum menjalankan skrip |
+
+---
+
+## Pengerjaan 6: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

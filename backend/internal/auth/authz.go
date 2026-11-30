@@ -25,6 +25,7 @@ const (
 	PermWorkflowsPublish    = "workflows.publish"
 	PermExamsManage         = "exams.manage"
 	PermExamsGrade          = "exams.grade"
+	PermExamsProctor        = "exams.proctor"
 	PermResultsRelease      = "results.release"
 	PermUsersManage         = "users.manage"
 	PermRolesManage         = "roles.manage"
@@ -46,7 +47,7 @@ var PermissionCatalog = map[string]string{
 	PermIdentityReveal: "Membuka NIK tersamar", PermPIIExport: "Mengekspor data pribadi",
 	PermWorkflowsRead: "Melihat workflow", PermWorkflowsManage: "Mengubah draft workflow",
 	PermWorkflowsPublish: "Menerbitkan workflow", PermExamsManage: "Mengelola bank soal dan jadwal",
-	PermExamsGrade: "Menilai esai", PermResultsRelease: "Merilis nilai",
+	PermExamsGrade: "Menilai esai", PermExamsProctor: "Mengelola PIN sesi ujian", PermResultsRelease: "Merilis nilai",
 	PermUsersManage: "Mengelola pengguna internal", PermRolesManage: "Mengelola peran",
 	PermSettingsManage: "Mengubah pengaturan", PermAuditRead: "Membaca audit",
 	PermCredentialsManage: "Mengelola kredensial integrasi", PermReportsRead: "Melihat laporan",

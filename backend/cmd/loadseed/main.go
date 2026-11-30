@@ -18,6 +18,7 @@ import (
 	"ats/db/sqlc"
 	"ats/internal/app"
 	"ats/internal/auth"
+	"ats/internal/exam"
 	"ats/internal/identity"
 	"ats/internal/platform"
 	"ats/internal/workflow"
@@ -99,7 +100,8 @@ func main() {
 	hrUser, _ := q.GetUserByEmail(ctx, sqlc.GetUserByEmailParams{OrgID: orgID, Email: "hr.ops@arunika.example"})
 	now := time.Now()
 	sched, err := q.CreateSchedule(ctx, sqlc.CreateScheduleParams{OrgID: orgID, PackageVersionID: pv.ID, Name: "Uji beban " + *run,
-		OpensAt: now.Add(-time.Minute), ClosesAt: now.Add(time.Duration(*hours) * time.Hour), MaxAttempts: 1, CreatedBy: &hrUser.ID})
+		OpensAt: now.Add(-time.Minute), ClosesAt: now.Add(time.Duration(*hours) * time.Hour), MaxAttempts: 1, CreatedBy: &hrUser.ID,
+		DevicePolicy: exam.DevicePolicyAny})
 	if err != nil {
 		fail(err.Error())
 	}

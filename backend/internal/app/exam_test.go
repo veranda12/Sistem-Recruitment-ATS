@@ -20,7 +20,7 @@ type examCandidate struct {
 }
 
 func (e *env) scheduleID() string {
-	return fmt.Sprint(uuid.UUID(e.scalar(`SELECT id FROM exam_schedules LIMIT 1`).([16]byte)))
+	return fmt.Sprint(uuid.UUID(e.scalar(`SELECT id FROM exam_schedules ORDER BY created_at, id LIMIT 1`).([16]byte)))
 }
 
 func (e *env) startExam(email, nik string) examCandidate {

@@ -404,6 +404,12 @@ type ExamSchedule struct {
 	MaxAttempts      int32      `json:"maxAttempts"`
 	CreatedBy        *uuid.UUID `json:"createdBy"`
 	CreatedAt        time.Time  `json:"createdAt"`
+	DevicePolicy     string     `json:"devicePolicy"`
+	PinRequired      bool       `json:"pinRequired"`
+	PinDigest        []byte     `json:"-"`
+	PinExpiresAt     *time.Time `json:"pinExpiresAt"`
+	PinIssuedAt      *time.Time `json:"pinIssuedAt"`
+	PinIssuedBy      *uuid.UUID `json:"pinIssuedBy"`
 }
 
 type ExamSubmission struct {

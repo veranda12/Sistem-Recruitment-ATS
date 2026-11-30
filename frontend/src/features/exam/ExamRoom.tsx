@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useActivityLog } from "./activity";
 import { Link, useParams } from "react-router";
-import { ApiError, api, get, newIdempotencyKey } from "../../lib/api";
+import { ApiError, api, newIdempotencyKey } from "../../lib/api";
+import { deviceHeaders } from "./device";
 import { fmtDateTime, fmtTime } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { Alert, Button, Dialog, cx } from "../../ui";
@@ -50,6 +51,7 @@ export function ExamRoom() {
   const [submitErr, setSubmitErr] = useState("");
   const [now, setNow] = useState(Date.now());
   const [announce, setAnnounce] = useState("");
+  const fullscreen = useFullscreen();
   const offset = useRef(0);
   const revision = useRef(0);
   const submitKey = useRef<string>("");
@@ -59,7 +61,7 @@ export function ExamRoom() {
 
   const resume = useCallback(async () => {
     const sent = Date.now();
-    const d = await get<AttemptDTO>(`/exam-attempts/${id}`);
+    const d = await api<AttemptDTO>("GET", `/exam-attempts/${id}`, undefined, deviceHeaders());
     offset.current = clockOffset(d.serverTime, sent, Date.now());
     revision.current = d.revision;
     return d;
@@ -243,7 +245,10 @@ export function ExamRoom() {
   if (loadErr) {
     return (
       <div className="mx-auto max-w-2xl p-4">
-        <Alert tone={loadErr.status === 0 ? "warning" : "danger"} title={loadErr.status === 0 ? "Tidak ada koneksi" : "Ujian tidak dapat dibuka"}>
+        <Alert
+          tone={loadErr.status === 0 || loadErr.code === "device_not_allowed" ? "warning" : "danger"}
+          title={loadErr.status === 0 ? "Tidak ada koneksi" : loadErr.code === "device_not_allowed" ? "Perangkat tidak sesuai" : "Ujian tidak dapat dibuka"}
+        >
           {loadErr.message}
         </Alert>
         <Link to="/akun/ujian" className="mt-4 inline-block font-semibold text-primary underline">
@@ -312,6 +317,11 @@ export function ExamRoom() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {fullscreen.supported && !fullscreen.active ? (
+              <Button variant="secondary" size="sm" onClick={fullscreen.enter}>
+                Masuk layar penuh
+              </Button>
+            ) : null}
             <p className={cx("rounded-md px-3 py-1 text-[15px] font-semibold tabular-nums", lowTime ? "bg-danger-soft text-danger" : "bg-surface text-ink")}>
               <span className="sr-only">Sisa waktu </span>
               {fmtRemaining(left)}
@@ -329,7 +339,7 @@ export function ExamRoom() {
       <div className="mx-auto flex w-full max-w-5xl flex-1 gap-8 px-4 py-6">
         <main className="min-w-0 flex-1 pb-28">
           <p className="mb-4 text-[13px] text-ink-2">
-            Aktivitas berpindah tab, keluar dari jendela ujian, serta menyalin dan menempel teks dicatat untuk panitia. Kamera dan isi layar tidak direkam.
+            Aktivitas berpindah tab, keluar dari jendela ujian, masuk dan keluar layar penuh, serta menyalin dan menempel teks dicatat untuk panitia. Kamera dan isi layar tidak direkam.
           </p>
           {status.kind === "offline" ? (
             <div className="mb-4">
@@ -498,6 +508,22 @@ export function ExamRoom() {
       </Dialog>
     </div>
   );
+}
+
+// Layar penuh ditawarkan, tidak dipaksa. Disembunyikan bila browser tidak mendukung (mis. Safari iPhone).
+// Masuk/keluar dicatat oleh useActivityLog lewat event fullscreenchange.
+function useFullscreen() {
+  const supported = typeof document !== "undefined" && document.fullscreenEnabled === true;
+  const [active, setActive] = useState(() => typeof document !== "undefined" && !!document.fullscreenElement);
+  useEffect(() => {
+    const on = () => setActive(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const enter = () => {
+    void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+  return { supported, active, enter };
 }
 
 function describe(item: ExamItem, v: Value | undefined): string {

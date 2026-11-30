@@ -32,6 +32,8 @@ Ruang lingkup: aplikasi ATS sebagaimana di repository ini, dipasang on-premise d
 | Keputusan rekrutmen | Manipulasi tahap, self-approval | Edge workflow + guard, expected version, kuorum, larangan self-approval, histori append-only | `TestApprovalGuardsOnRealDB` |
 | Akun staf | Pengambilalihan | Argon2id, rate limit login, MFA TOTP (replay ditolak, kode pemulihan sekali pakai, reset oleh admin teraudit), rotasi sesi saat login, revoke saat reset/nonaktif | `TestAdminAccessSettingsAudit`, `TestMFAEnrollmentLoginRecoveryAndReset`, `TestMFAEnforcedForPrivilegedRoles` |
 | Ekspor | Formula injection, kebocoran lintas scope | `SafeCell`, scope 3 kali, tautan 60 s terikat pengguna, TTL 24 jam | `TestReportsMatchFixtureAndExport` |
+| PIN sesi ujian | Tebakan PIN 6 digit, PIN terbaca dari DB/backup, PIN bocor ke peserta di luar ruang | HMAC-SHA256 berkunci `SESSION_KEY` (bukan sha256 polos: sejuta kemungkinan langsung terbaca), perbandingan waktu konstan, rate limit 10 per 10 menit per peserta (5 tanpa Redis), masa berlaku 1 sampai 120 menit, ganti PIN membatalkan PIN lama, ganti/perpanjang beralasan + audit, PIN tidak masuk audit/log | `TestExamSessionPIN` |
+| Kebijakan perangkat ujian | Peserta memalsukan perangkat (DevTools, emulator, ekstensi) | Dianggap **tidak dapat dicegah**: kebijakan hanya menyaring peserta jujur; penolakan diaudit tanpa user-agent mentah; jawaban yang sudah tersimpan tidak pernah ditolak karena perangkat | `TestDeviceDecision`, `TestExamDevicePolicy` |
 | Ketersediaan saat ujian | Overload, Redis mati | Prioritas operasi (deadline per kelas), batas batch/body, limiter lokal saat Redis mati, Retry-After | k6 baseline; mode degraded aktif di semua uji (Redis tidak ada) |
 
 ## Risiko sisa (perlu keputusan/pekerjaan)
@@ -43,5 +45,5 @@ Ruang lingkup: aplikasi ATS sebagaimana di repository ini, dipasang on-premise d
 | Redis lintas instance | Redis tersedia di dev (manual) dan teruji untuk antrean CV; skenario dua instance API dengan Redis bersama belum diuji | Uji di staging dengan 2 replika + Redis |
 | Rotasi kunci NIK | Prosedur tertulis (`docs/operations/key-rotation.md`), belum ada perkakas otomatis | Kembangkan perintah rotasi bila diperlukan |
 | Race detector Go | Lulus di Windows dengan GCC WinLibs (2026-11-23, lihat `docs/STATUS.md`); belum ada CI | Jalankan `go test -race` di CI Linux |
-| Proctoring / anti-kecurangan | Hanya log perilaku peserta (pindah tab, keluar layar penuh, tempel teks) sebagai catatan penguji; proctoring kamera di luar lingkup | Keputusan pelanggan |
+| Proctoring / anti-kecurangan | Log perilaku peserta (pindah tab, masuk/keluar layar penuh, tempel teks) sebagai catatan penguji, kebijakan perangkat per jadwal, dan PIN sesi; semuanya dapat diakali peserta yang berniat curang tanpa pengawas. Proctoring kamera di luar lingkup | Keputusan pelanggan; untuk ujian bernilai tinggi pakai sesi terawasi + PIN |
 | Template email/WhatsApp dapat diedit admin | Editor berversi dengan pratinjau dan placeholder allowlist (`/staf/komunikasi`, `TestMessageTemplateEditor`) | Batasi `settings.manage` ke admin tepercaya; perubahan template tercatat versinya |

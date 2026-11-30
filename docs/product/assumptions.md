@@ -34,6 +34,8 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Kebijakan buka ulang posisi | Publikasi lowongan baru; lamaran lama tetap di histori | HR |
 | Cooldown histori per track | 6 bulan untuk OPERATOR, STAFF, MT_S1_D4 (`history.cooldown_months.*`); pemicu Kuning = lamaran ditolak di track sama, apa pun tahapnya | HR |
 | Syarat pendidikan | Opsional per lowongan; MT_S1_D4 wajib minimal S1/D4; IPK diperiksa pada riwayat yang memenuhi jenjang; jurusan tidak divalidasi otomatis | HR + User |
+| Perangkat ujian | Per jadwal `any` atau `desktop_only` (layar minimal 1024 px, tanpa ponsel/tablet/layar sentuh utama); dicek saat mulai dan saat membuka ujian, tidak saat menyimpan jawaban. Mode "wajib ponsel" tidak disediakan | HR + TI pelanggan |
+| PIN sesi ujian | Opsional per jadwal; 6 digit, berlaku bawaan 10 menit (1 sampai 120), diterbitkan peran berizin `exams.proctor` (HR Admin); hanya gerbang mulai; 10 tebakan per 10 menit per peserta | HR |
 | Kategori Merah (eks-karyawan) | Belum tersedia: butuh data disiplin eks-karyawan dan integrasi HRIS | HR + Legal |
 
 ## Organisasi fiktif seed

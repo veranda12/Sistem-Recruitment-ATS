@@ -31,8 +31,8 @@ FROM exam_package_versions v JOIN exam_packages p ON p.id = v.package_id WHERE v
 SELECT * FROM question_versions WHERE id = ANY(@ids::uuid[]);
 
 -- name: CreateSchedule :one
-INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, device_policy, pin_required)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
 -- name: GetSchedule :one
@@ -43,7 +43,7 @@ JOIN exam_packages p ON p.id = v.package_id
 WHERE s.id = $1;
 
 -- name: ListSchedules :many
-SELECT s.id, s.name, s.opens_at, s.closes_at, p.key AS package_key, p.name AS package_name,
+SELECT s.id, s.name, s.opens_at, s.closes_at, s.device_policy, s.pin_required, p.key AS package_key, p.name AS package_name,
        (SELECT count(*) FROM exam_participants ep WHERE ep.schedule_id = s.id)::bigint AS participant_count
 FROM exam_schedules s
 JOIN exam_package_versions v ON v.id = s.package_version_id
@@ -51,6 +51,23 @@ JOIN exam_packages p ON p.id = v.package_id
 WHERE s.org_id = $1
 ORDER BY s.opens_at DESC
 LIMIT 100;
+
+-- name: GetScheduleByParticipant :one
+SELECT s.id, s.device_policy FROM exam_schedules s JOIN exam_participants ep ON ep.schedule_id = s.id WHERE ep.id = $1;
+
+-- name: LockSchedule :one
+SELECT * FROM exam_schedules WHERE id = $1 AND org_id = $2 FOR UPDATE;
+
+-- name: IssueSchedulePin :one
+UPDATE exam_schedules
+SET pin_digest = $3, pin_expires_at = now() + make_interval(mins => @minutes::int), pin_issued_at = now(), pin_issued_by = $4
+WHERE id = $1 AND org_id = $2
+RETURNING pin_expires_at, pin_issued_at;
+
+-- name: ExtendSchedulePin :one
+UPDATE exam_schedules SET pin_expires_at = now() + make_interval(mins => @minutes::int)
+WHERE id = $1 AND org_id = $2 AND pin_digest IS NOT NULL
+RETURNING pin_expires_at;
 
 -- name: InsertParticipant :one
 INSERT INTO exam_participants (org_id, schedule_id, application_id, candidate_user_id, extra_minutes, invited_by)
@@ -66,7 +83,7 @@ UPDATE exam_participants SET status = $2 WHERE id = $1;
 
 -- name: ListCandidateInvitations :many
 SELECT ep.id, ep.status, ep.extra_minutes, ep.invited_at, s.name AS schedule_name, s.opens_at, s.closes_at,
-       v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
+       s.device_policy, s.pin_required, v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
 FROM exam_participants ep
 LEFT JOIN exam_attempts la ON la.participant_id = ep.id
      AND la.attempt_no = (SELECT max(x.attempt_no) FROM exam_attempts x WHERE x.participant_id = ep.id)

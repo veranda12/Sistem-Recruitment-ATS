@@ -55,7 +55,7 @@ func NewRouter(d Deps) *gin.Engine {
 	wf := &workflow.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID}
 	inbox := &notify.InboxHandler{Q: q}
 	prefs := &notify.PreferencesHandler{Q: q, OrgID: d.OrgID, WhatsAppEnabled: d.Cfg.WhatsAppMode != "off"}
-	ex := &exam.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID}
+	ex := &exam.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, PinKey: d.Cfg.SessionKey, Limiter: d.Limiter, RateLimitScale: d.Cfg.RateLimitScale}
 	docs := &documents.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir, SigningKey: d.Cfg.SessionKey}
 	rec.Docs = docs.ListForCandidate
 	cv := &cvreview.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir, Limits: cvparse.DefaultLimits(), Enq: d.CVQueue}
@@ -203,6 +203,8 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.POST("/exam-schedules", auth.RequireAnyPerm(auth.PermExamsManage), ex.CreateSchedule)
 	staff.POST("/exam-schedules/:id/invitations", ex.Invite)
 	staff.GET("/exam-schedules/:id/monitor", auth.RequireAnyPerm(auth.PermExamsManage), ex.Monitor)
+	staff.POST("/exam-schedules/:id/pin", auth.RequireAnyPerm(auth.PermExamsProctor), ex.IssuePin)
+	staff.POST("/exam-schedules/:id/pin/extend", auth.RequireAnyPerm(auth.PermExamsProctor), ex.ExtendPin)
 	staff.POST("/exam-schedules/:id/release", auth.RequireAnyPerm(auth.PermResultsRelease), ex.Release)
 	staff.GET("/exam-attempts/:id/review", auth.RequireAnyPerm(auth.PermExamsGrade), ex.Review)
 	staff.GET("/exam-attempts/:id/activity", auth.RequireAnyPerm(auth.PermExamsManage), ex.AttemptActivity)

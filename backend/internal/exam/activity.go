@@ -14,7 +14,8 @@ import (
 )
 
 // Log perilaku peserta (tanpa kamera). Bukan bukti kecurangan dengan sendirinya: hanya catatan untuk panitia.
-var activityKinds = []string{"tab_hidden", "tab_visible", "window_blur", "copy", "paste", "offline", "online"}
+// Daftar yang sama ada di CHECK exam_attempt_events (0019) dan frontend activity.ts; ubah ketiganya bersamaan.
+var activityKinds = []string{"tab_hidden", "tab_visible", "window_blur", "copy", "paste", "offline", "online", "fullscreen_enter", "fullscreen_exit"}
 
 const (
 	maxActivityPerAttempt = 1000

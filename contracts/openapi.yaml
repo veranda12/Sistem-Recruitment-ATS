@@ -607,7 +607,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, status, extraMinutes, scheduleName, opensAt, closesAt, durationMinutes, packageName, jobTitle, attemptId, attemptStatus]
+                      required: [id, status, extraMinutes, scheduleName, opensAt, closesAt, devicePolicy, pinRequired, durationMinutes, packageName, jobTitle, attemptId, attemptStatus]
                       properties:
                         id: { type: string, format: uuid }
                         status: { type: string, enum: [invited, started, submitted, expired, cancelled] }
@@ -615,6 +615,8 @@ paths:
                         scheduleName: { type: string }
                         opensAt: { type: string, format: date-time }
                         closesAt: { type: string, format: date-time }
+                        devicePolicy: { $ref: "#/components/schemas/DevicePolicy" }
+                        pinRequired: { type: boolean }
                         durationMinutes: { type: integer }
                         packageName: { type: string }
                         jobTitle: { type: string }
@@ -624,21 +626,41 @@ paths:
     post:
       tags: [ujian]
       summary: Mulai attempt. Retry mengembalikan attempt yang sama (200); attempt baru 201.
-      description: Mengunci undangan, memeriksa peserta, jendela jadwal, kuota attempt. started_at dan deadline_at dari jam server (termasuk akomodasi).
-      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      description: |
+        Mengunci undangan, memeriksa peserta, kebijakan perangkat, jendela jadwal, kuota attempt, lalu PIN sesi.
+        started_at dan deadline_at dari jam server (termasuk akomodasi).
+        Kebijakan perangkat diperiksa juga saat start ulang; PIN hanya saat membuat attempt baru.
+        Penolakan perangkat/PIN tidak memakai jatah attempt dan tidak mengubah status peserta; penolakan perangkat
+        dicatat di audit (exam.start_rejected). Tebakan PIN dibatasi per peserta (429).
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }, { $ref: "#/components/parameters/ExamDevice" }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pin: { type: string, description: PIN sesi 6 digit dari pengawas; wajib bila jadwal pinRequired }
       responses:
         "200": { description: Attempt berjalan, content: { application/json: { schema: { $ref: "#/components/schemas/Attempt" } } } }
         "201": { description: Attempt baru, content: { application/json: { schema: { $ref: "#/components/schemas/Attempt" } } } }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { description: schedule_not_open | schedule_closed | attempts_exhausted | invitation_cancelled, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "409":
+          description: |
+            schedule_not_open | schedule_closed | attempts_exhausted | invitation_cancelled |
+            device_not_allowed (details.policy, details.reason, details.minScreenWidth) | pin_required | pin_invalid | pin_expired
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+        "429": { $ref: "#/components/responses/Error" }
   /exam-attempts/{id}:
     get:
       tags: [ujian]
       summary: Resume. Cache-Control private, no-store. Tidak memuat kunci, bobot, rubric, seed, atau ID opsi asli.
-      parameters: [{ $ref: "#/components/parameters/Id" }]
+      description: Attempt yang masih berjalan memeriksa kebijakan perangkat jadwal. Simpan dan kirim jawaban tidak diperiksa.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/ExamDevice" }]
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Attempt" } } } }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { description: device_not_allowed, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /exam-attempts/{id}/answers:
     put:
       tags: [ujian]
@@ -698,7 +720,8 @@ paths:
   /exam-attempts/{id}/activity:
     post:
       tags: [ujian]
-      summary: Catatan perilaku peserta (pindah tab, keluar jendela, salin, tempel, koneksi); maks 50 per kiriman, 1000 per percobaan
+      summary: Catatan perilaku peserta (pindah tab, keluar jendela, salin, tempel, koneksi, layar penuh); maks 50 per kiriman, 1000 per percobaan
+      description: Jenis yang tidak dikenal diabaikan tanpa galat (tidak dihitung di accepted) agar antrean klien tidak macet.
       parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -716,7 +739,7 @@ paths:
                     required: [seq, kind, at]
                     properties:
                       seq: { type: integer, minimum: 1 }
-                      kind: { type: string, enum: [tab_hidden, tab_visible, window_blur, copy, paste, offline, online] }
+                      kind: { type: string, enum: [tab_hidden, tab_visible, window_blur, copy, paste, offline, online, fullscreen_enter, fullscreen_exit] }
                       at: { type: string, format: date-time }
                       durationMs: { type: [integer, "null"] }
       responses:
@@ -758,7 +781,30 @@ paths:
   /exam-schedules:
     get:
       tags: [ujian-staf]
-      responses: { "200": { description: Daftar jadwal } }
+      responses:
+        "200":
+          description: Daftar jadwal (maks 100, terbaru dulu)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, opensAt, closesAt, devicePolicy, pinRequired, packageKey, packageName, participantCount]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        opensAt: { type: string, format: date-time }
+                        closesAt: { type: string, format: date-time }
+                        devicePolicy: { $ref: "#/components/schemas/DevicePolicy" }
+                        pinRequired: { type: boolean }
+                        packageKey: { type: string }
+                        packageName: { type: string }
+                        participantCount: { type: integer }
     post:
       tags: [ujian-staf]
       summary: Jadwal baru memakai versi paket terbit terbaru (exams.manage)
@@ -776,8 +822,57 @@ paths:
                 opensAt: { type: string, format: date-time }
                 closesAt: { type: string, format: date-time }
                 maxAttempts: { type: integer, minimum: 1, maximum: 5 }
+                devicePolicy: { $ref: "#/components/schemas/DevicePolicy" }
+                pinRequired: { type: boolean, description: Peserta wajib memasukkan PIN sesi dari pengawas untuk mulai }
       responses:
-        "201": { description: Dibuat }
+        "201": { description: Dibuat (tanpa digest PIN) }
+        "422": { $ref: "#/components/responses/Error" }
+  /exam-schedules/{id}/pin:
+    post:
+      tags: [ujian-staf]
+      summary: Terbitkan PIN sesi 6 digit (exams.proctor); PIN sebelumnya tidak berlaku lagi
+      description: |
+        PIN mentah hanya ada di respons ini; database menyimpan HMAC berkunci. Mengganti PIN yang sudah ada wajib alasan.
+        Hanya gerbang untuk mulai; attempt yang sudah berjalan tidak terpengaruh kedaluwarsa.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PinInput" }
+      responses:
+        "201":
+          description: PIN diterbitkan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pin, expiresAt, issuedAt]
+                properties:
+                  pin: { type: string, pattern: "^[0-9]{6}$" }
+                  expiresAt: { type: string, format: date-time }
+                  issuedAt: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: pin_not_required, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /exam-schedules/{id}/pin/extend:
+    post:
+      tags: [ujian-staf]
+      summary: Perpanjang PIN sesi (exams.proctor); masa berlaku = sekarang + minutes; alasan wajib (BRD 5.8)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PinInput" }
+      responses:
+        "200":
+          description: Diperpanjang
+          content: { application/json: { schema: { type: object, required: [expiresAt], properties: { expiresAt: { type: string, format: date-time } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: pin_not_issued, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
   /exam-schedules/{id}/invitations:
     post:
@@ -1543,6 +1638,15 @@ components:
     Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 128 } }
     CSRF: { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+    ExamDevice:
+      name: X-Exam-Device
+      in: header
+      required: false
+      description: |
+        Laporan perangkat dari browser, mis. "screen=1440;pointer=fine;touch=0" (screen = screen.width piksel CSS,
+        pointer = (pointer: coarse|fine) utama, touch = navigator.maxTouchPoints). Wajib untuk jadwal desktop_only;
+        kosong/rusak = ditolak di jadwal itu. Dapat dipalsukan: kebijakan, bukan jaminan anti-curang.
+      schema: { type: string, maxLength: 100 }
   requestBodies:
     VersionReason:
       required: true
@@ -2001,6 +2105,15 @@ components:
         quota: { type: integer }
         minEducation: { $ref: "#/components/schemas/MinEducationOrNull" }
         minGpa: { type: [number, "null"] }
+    DevicePolicy:
+      type: string
+      enum: [any, desktop_only]
+      description: any = semua perangkat (bawaan); desktop_only = Laptop/PC dengan layar minimal 1024 px, tanpa ponsel/tablet/layar sentuh utama
+    PinInput:
+      type: object
+      properties:
+        minutes: { type: integer, minimum: 1, maximum: 120, default: 10 }
+        reason: { type: string, description: Wajib minimal 5 karakter untuk perpanjang dan untuk mengganti PIN yang sudah ada }
     MinEducationOrNull:
       type: [string, "null"]
       enum: [SMA_SMK, D3, S1_D4, S2, null]

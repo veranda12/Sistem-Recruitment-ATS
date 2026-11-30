@@ -8,10 +8,11 @@ Semua layar berbahasa Indonesia, mendukung keyboard penuh dan layar ponsel. Wakt
 2. **Lengkapi profil** di *Profil*: telepon, tanggal lahir, kota, minimal satu pendidikan. Unggah CV/dokumen (PDF, DOCX, JPG, PNG, maks 5 MB). Dokumen bisa dibuka setelah lolos pemindaian keamanan.
 3. **Melamar**: buka lowongan, tekan *Lamar posisi ini*, konfirmasi. Profil saat itu disalin ke lamaran; perubahan profil berikutnya tidak mengubah lamaran yang sudah terkirim. Satu lamaran per lowongan. Bila lowongan mencantumkan *Syarat pendidikan* (misalnya minimal S1/D4 dan IPK minimal), syarat itu diperiksa dari riwayat pendidikan di profil Anda saat melamar. Bila belum terpenuhi, alasannya tampil dan lamaran tidak terkirim; perbarui riwayat pendidikan bila datanya keliru.
 4. **Pantau** di *Lamaran saya* dan *Kotak masuk*. Lamaran aktif dapat *ditarik*; interview terjadwal ikut dibatalkan.
-5. **Ujian** di menu *Ujian*: tekan *Mulai ujian* saat jadwal terbuka. Selama ujian:
+5. **Ujian** di menu *Ujian*: tekan *Mulai ujian* saat jadwal terbuka. Bila undangan berlabel *Wajib Laptop/PC (layar minimal 1024 px)*, buka dari Laptop/PC; dari ponsel atau tablet ujian tidak dapat dimulai atau dilanjutkan, dan jawaban yang sudah tersimpan tidak hilang. Bila berlabel *Memerlukan PIN sesi dari pengawas*, isi PIN 6 digit yang diumumkan pengawas sebelum menekan *Mulai ujian*; PIN tidak diperlukan lagi setelah ujian dimulai. Selama ujian:
    - Jawaban tersimpan otomatis. Label *Tersimpan pukul ...* berarti server sudah menerima.
    - *Menunggu koneksi* / *Jawaban hanya di perangkat*: jawaban belum diterima server. Tetap kerjakan; jawaban dikirim otomatis saat tersambung. Jangan menutup peramban.
    - Waktu dihitung server. Mengubah jam perangkat tidak menambah waktu.
+   - Tombol *Masuk layar penuh* bersifat pilihan. Masuk dan keluar layar penuh, pindah tab, serta menyalin dan menempel teks dicatat untuk panitia.
    - Bila ada jawaban berbeda dari tab/perangkat lain, Anda diminta memilih versi yang dipakai.
    - *Selesai dan kirim* menampilkan jumlah soal belum dijawab dan ditandai ragu. Setelah dikirim, Anda mendapat **bukti penerimaan** (kode, waktu, jumlah dijawab). Simpan kodenya.
    - Bila waktu habis saat offline, jawaban terakhir yang diterima server yang dinilai. Ajukan keberatan ke tim rekrutmen dengan menyebut kode bukti.
@@ -30,7 +31,8 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 - *Lowongan*: buat draft, terbitkan, tutup. Lowongan hanya dapat diterbitkan bila dibuat dari permintaan tenaga kerja yang sudah disetujui. Workflow mengikuti track: lowongan Management Trainee wajib memakai workflow track MT. *Pendidikan minimum* dan *IPK minimum* diisi saat lowongan dibuat dan tidak dapat diubah sesudahnya; lowongan Management Trainee wajib minimal S1/D4.
 - *Pengaturan*: masa cooldown histori per track (`history.cooldown_months.*`, bawaan 6 bulan). Perubahan beralasan, berversi, dan dapat dijadwalkan; nilai terjadwal baru berlaku pada waktunya.
 - *Permintaan tenaga kerja*: setujui/tolak (tidak untuk permintaan sendiri).
-- *Ujian*: undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow).
+- *Ujian*: *Buat jadwal* (paket, waktu buka/tutup, kesempatan, perangkat peserta, wajib PIN sesi), undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow). Jadwal *Wajib Laptop/PC* menyaring perangkat dari laporan browser, yang dapat dipalsukan; tetap awasi sesi penting.
+- *PIN sesi* (jadwal yang mewajibkan PIN, izin `exams.proctor`): di monitor jadwal tekan *Terbitkan PIN*, umumkan PIN kepada peserta di ruang (PIN hanya tampil sekali). *Perpanjang PIN* untuk peserta terlambat dan *Ganti PIN* bila PIN tersebar wajib beralasan dan tercatat di audit. PIN kedaluwarsa tidak menghentikan peserta yang sudah mulai.
 - *Workflow*: ubah draft, validasi, simulasi, terbitkan, aktifkan kembali versi lama (untuk lamaran baru).
 - *Laporan*: funnel per kohort, ekspor funnel; ekspor data pelamar (izin khusus, tidak tersedia saat Redis mati).
 - *Tampilkan NIK* di detail lamaran: wajib alasan, tercatat di audit.

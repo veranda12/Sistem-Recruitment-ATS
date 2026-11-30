@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { post } from "../../lib/api";
 
 /** Jenis aktivitas yang dicatat. Peserta diberi tahu di ruang ujian; tidak ada kamera atau isi layar yang direkam. */
-export type ActivityKind = "tab_hidden" | "tab_visible" | "window_blur" | "copy" | "paste" | "offline" | "online";
+// Daftar yang sama ada di backend exam/activity.go dan CHECK exam_attempt_events (0019); ubah ketiganya bersamaan.
+export type ActivityKind = "tab_hidden" | "tab_visible" | "window_blur" | "copy" | "paste" | "offline" | "online" | "fullscreen_enter" | "fullscreen_exit";
 type Pending = { seq: number; kind: ActivityKind; at: string; durationMs?: number };
 type Stored = { seq: number; pending: Pending[]; hiddenAt?: number };
 
@@ -79,6 +80,7 @@ export function useActivityLog(attemptId: string, active: boolean) {
       add("online");
       void flush();
     };
+    const onFullscreen = () => add(document.fullscreenElement ? "fullscreen_enter" : "fullscreen_exit");
 
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", onBlur);
@@ -86,6 +88,7 @@ export function useActivityLog(attemptId: string, active: boolean) {
     document.addEventListener("paste", onPaste);
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
+    document.addEventListener("fullscreenchange", onFullscreen);
     const timer = setInterval(() => void flush(), FLUSH_MS);
     void flush();
     return () => {
@@ -95,6 +98,7 @@ export function useActivityLog(attemptId: string, active: boolean) {
       document.removeEventListener("paste", onPaste);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
+      document.removeEventListener("fullscreenchange", onFullscreen);
       clearInterval(timer);
       void flush();
     };
