@@ -4,7 +4,7 @@ Isi oleh penguji pelanggan di lingkungan staging. Hasil: Lulus / Gagal / Tidak d
 
 | No | Peran | Skenario | Langkah ringkas | Hasil diharapkan | Hasil | Catatan / requestId |
 |---|---|---|---|---|---|---|
-| 1 | HR Admin | Terbitkan lowongan | Lowongan -> Buat -> Terbitkan | Tampil di portal, filter unit/lokasi bekerja | | |
+| 1 | HR Admin | Terbitkan lowongan | Lowongan -> Buat dari permintaan tenaga kerja yang disetujui -> Terbitkan; ulangi tanpa permintaan | Lowongan dari permintaan tampil di portal, filter unit/lokasi bekerja; lowongan tanpa permintaan ditolak dengan pesan jelas | | |
 | 2 | Kandidat | Daftar dan verifikasi | /daftar -> email -> tautan | Email terverifikasi, NIK tampil tersamar | | |
 | 3 | Kandidat | Profil sekali, dua lamaran | Lengkapi profil, lamar 2 lowongan | 2 lamaran, snapshot tidak berubah saat profil diubah | | |
 | 4 | Recruiter | Proses lamaran | Pindah ke Ujian dengan catatan | Histori mencatat pelaku dan alasan | | |

@@ -80,7 +80,7 @@ func (q *Queries) CountApprovals(ctx context.Context, arg CountApprovalsParams) 
 }
 
 const createWorkflow = `-- name: CreateWorkflow :one
-INSERT INTO workflows (org_id, key, name, draft_definition, updated_by) VALUES ($1, $2, $3, $4, $5) RETURNING id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by
+INSERT INTO workflows (org_id, key, name, draft_definition, updated_by, track) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by, track
 `
 
 type CreateWorkflowParams struct {
@@ -89,6 +89,7 @@ type CreateWorkflowParams struct {
 	Name            string          `json:"name"`
 	DraftDefinition json.RawMessage `json:"draftDefinition"`
 	UpdatedBy       *uuid.UUID      `json:"updatedBy"`
+	Track           *string         `json:"track"`
 }
 
 func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) (Workflow, error) {
@@ -98,6 +99,7 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		arg.Name,
 		arg.DraftDefinition,
 		arg.UpdatedBy,
+		arg.Track,
 	)
 	var i Workflow
 	err := row.Scan(
@@ -111,12 +113,13 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Track,
 	)
 	return i, err
 }
 
 const getWorkflow = `-- name: GetWorkflow :one
-SELECT id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by FROM workflows WHERE id = $1
+SELECT id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by, track FROM workflows WHERE id = $1
 `
 
 func (q *Queries) GetWorkflow(ctx context.Context, id uuid.UUID) (Workflow, error) {
@@ -133,12 +136,13 @@ func (q *Queries) GetWorkflow(ctx context.Context, id uuid.UUID) (Workflow, erro
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Track,
 	)
 	return i, err
 }
 
 const getWorkflowByKey = `-- name: GetWorkflowByKey :one
-SELECT id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by FROM workflows WHERE org_id = $1 AND key = $2
+SELECT id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by, track FROM workflows WHERE org_id = $1 AND key = $2
 `
 
 type GetWorkflowByKeyParams struct {
@@ -160,6 +164,7 @@ func (q *Queries) GetWorkflowByKey(ctx context.Context, arg GetWorkflowByKeyPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Track,
 	)
 	return i, err
 }
@@ -476,7 +481,7 @@ func (q *Queries) ListWorkflowVersions(ctx context.Context, workflowID uuid.UUID
 }
 
 const listWorkflows = `-- name: ListWorkflows :many
-SELECT w.id, w.org_id, w.key, w.name, w.draft_definition, w.draft_revision, w.active_version_id, w.created_at, w.updated_at, w.updated_by, v.version_no AS active_version_no
+SELECT w.id, w.org_id, w.key, w.name, w.draft_definition, w.draft_revision, w.active_version_id, w.created_at, w.updated_at, w.updated_by, w.track, v.version_no AS active_version_no
 FROM workflows w LEFT JOIN workflow_versions v ON v.id = w.active_version_id
 WHERE w.org_id = $1 ORDER BY w.name
 `
@@ -492,6 +497,7 @@ type ListWorkflowsRow struct {
 	CreatedAt       time.Time       `json:"createdAt"`
 	UpdatedAt       time.Time       `json:"updatedAt"`
 	UpdatedBy       *uuid.UUID      `json:"updatedBy"`
+	Track           *string         `json:"track"`
 	ActiveVersionNo *int32          `json:"activeVersionNo"`
 }
 
@@ -515,6 +521,7 @@ func (q *Queries) ListWorkflows(ctx context.Context, orgID uuid.UUID) ([]ListWor
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.UpdatedBy,
+			&i.Track,
 			&i.ActiveVersionNo,
 		); err != nil {
 			return nil, err
@@ -565,7 +572,7 @@ func (q *Queries) LockActiveApplicationsOnVersion(ctx context.Context, workflowV
 }
 
 const lockWorkflow = `-- name: LockWorkflow :one
-SELECT id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by FROM workflows WHERE id = $1 FOR UPDATE
+SELECT id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by, track FROM workflows WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockWorkflow(ctx context.Context, id uuid.UUID) (Workflow, error) {
@@ -582,6 +589,7 @@ func (q *Queries) LockWorkflow(ctx context.Context, id uuid.UUID) (Workflow, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Track,
 	)
 	return i, err
 }
@@ -632,7 +640,7 @@ func (q *Queries) SetActiveWorkflowVersion(ctx context.Context, arg SetActiveWor
 const updateWorkflowDraft = `-- name: UpdateWorkflowDraft :one
 UPDATE workflows SET draft_definition = $3, name = $4, draft_revision = draft_revision + 1, updated_at = now(), updated_by = $5
 WHERE id = $1 AND draft_revision = $2
-RETURNING id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by
+RETURNING id, org_id, key, name, draft_definition, draft_revision, active_version_id, created_at, updated_at, updated_by, track
 `
 
 type UpdateWorkflowDraftParams struct {
@@ -663,6 +671,7 @@ func (q *Queries) UpdateWorkflowDraft(ctx context.Context, arg UpdateWorkflowDra
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Track,
 	)
 	return i, err
 }
