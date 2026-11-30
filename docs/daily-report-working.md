@@ -14,8 +14,9 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Ujung branch `d9f61c4`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 7 | Paket 5 BRD: laporan MPP Fulfillment per PTK; rekap status paket dan sisa pekerjaan | Selesai dan diuji. Ujung branch `67e8fe7`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main`. Branch dihapus 2026-11-30 (lihat Pengerjaan 8) | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 8 | Penutupan paket BRD ringan: semua paket selesai, branch paket 2 sampai 5 dihapus | Selesai (dokumen dan branch). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 9 | Merge `release/all-paket-ready` ke `main` dan lapisan demo manufaktur otomotif | Merge fast-forward di lokal (`c7eddc8`), diuji; push `main` menunggu pemilik. Lapisan demo diuji di `ats_demo_dev`, belum di-commit | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 10 | (belum diisi) | | | |
+| 9 | Merge `release/all-paket-ready` ke `main` dan lapisan demo manufaktur otomotif | Merge fast-forward di lokal (`c7eddc8`), diuji; push `main` menunggu pemilik (GitHub `main` masih `58731f3`). Lapisan demo di-commit `53ce9ae` di `feat/paket-6-kraepelin` dan di-push | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 10 | Paket 6 BRD: psikotes Kraepelin/Pauli digital | Selesai dan diuji. Commit `cbc5bbb` di `feat/paket-6-kraepelin`, di-push; belum di-merge. Migrasi `0022` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 11 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -23,7 +24,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0021` (branch `release/all-paket-ready`); migrasi berikutnya `0022`.
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0022` (branch `feat/paket-6-kraepelin`); migrasi berikutnya `0023`.
 
 ---
 
@@ -761,6 +762,70 @@ Branch yang tersisa: `main`, `feat/paket-1-track-ptk`, `release/all-paket-ready`
 
 ---
 
-## Pengerjaan 10: (belum diisi)
+## Pengerjaan 10: Paket 6 BRD, psikotes Kraepelin/Pauli digital (2026-11-30, Claude)
+
+### Status
+
+Selesai dan diuji di branch `feat/paket-6-kraepelin` (dari `main` lokal `c7eddc8`), commit `cbc5bbb`, di-push ke GitHub. Belum di-merge ke `main` atau `release/all-paket-ready`. Migrasi `0022`; migrasi berikutnya `0023`. Rincian modul di `docs/product/modules.md` bagian "Psikotes Kraepelin/Pauli digital".
+
+### Keputusan (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| H1 | Acuan waktu kolom | Timer kolom di perangkat (tahan putus koneksi); server memeriksa jejak waktu simpan dan memberi tanda untuk ditinjau manusia, bukan menolak jawaban |
+| H2 | Penilaian | Metrik saja, keputusan manusia: `score`/`passed` NULL, `review_required = true`; tanpa norma |
+| H3 | Isi paket | Paket Kraepelin hanya berisi satu soal Kraepelin (subtes terpisah) |
+| H4 | Pelaksana | Dikerjakan langsung di sesi ini, bukan Haiku |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0022_kraepelin.up.sql` | Baru | `question_versions.config`, CHECK `kind` + `kraepelin`; `exam_results.review_required`, `exam_results.metrics` |
+| `backend/db/queries/{exam,banks}.sql`, `backend/db/sqlc/*` | Diubah / generate | `InsertKraepelinVersion`; `config` di `ListAttemptItems` dan `ListBankLatestVersions`; `review_required`/`metrics` di `InsertResult`; `review_required` di `MonitorSchedule` |
+| `backend/internal/exam/kraepelin.go` (+ `kraepelin_test.go`) | Baru | Konfigurasi dan batas, pembangkit deret HMAC dari seed attempt, kunci, `BuildKraepelin` (metrik + regresi), tanda `speed_implausible`/`column_revisited`/`duration_exceeded` |
+| `backend/internal/exam/service.go` | Diubah | `Value.Digits`; start memecah soal menjadi satu butir per kolom; resume mengirim deret (tanpa kunci); validasi jawaban kolom; finalisasi menghitung metrik |
+| `backend/internal/exam/bank.go`, `handler.go`, `staff.go` | Diubah | `POST /exam-banks/{id}/kraepelin`; aturan paket (satu soal, durasi minimal); `GET /exam-attempts/{id}/kraepelin` (tanpa identitas, `exams.manage`/`exams.grade`); payload rilis `reviewRequired` |
+| `backend/internal/app/worker.go`, `router.go` | Diubah | Rilis hasil `reviewRequired` tidak menjalankan workflow, notifikasi tetap; dua route baru |
+| `backend/internal/app/kraepelin_test.go` | Baru | 4 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Dua endpoint, `kraepelin` di butir attempt, `digits` di `AnswerValue`, schema `KraepelinResult`/`KraepelinMetrics` |
+| `frontend/src/features/exam/kraepelin.ts` (+ test), `KraepelinBoard.tsx` | Baru | Jam kolom, waktu mulai cadangan, input digit, latihan; ruang tes (instruksi, latihan 30 detik, kolom berwaktu, papan angka, keyboard) |
+| `frontend/src/features/exam/ExamRoom.tsx`, `autosave.ts`, `draftStore.ts` | Diubah | Cabang Kraepelin; `sameValue` untuk `digits`; waktu mulai kolom di draft lokal |
+| `frontend/src/features/backoffice/kraepelinChart.ts` (+ test), `kraepelinResult.tsx` | Baru | Geometri kurva kerja; halaman `/staf/kraepelin/:id` |
+| `frontend/src/features/backoffice/banks.tsx`, `exams.tsx`, `routes.tsx` | Diubah | Formulir soal Kraepelin, "Paket baru...", durasi minimal; "Perlu ditinjau" dan tautan hasil di monitor; route |
+| `tests/e2e/kraepelin.spec.ts` | Baru | 2 E2E |
+| `docs/product/modules.md`, `docs/handover/user-guide.md`, `docs/architecture/erd.md`, file ini | Diubah | Modul, panduan kandidat/examiner/HR, migrasi 0022 |
+
+### Ditemukan dan diperbaiki selama pengerjaan
+
+| Temuan | Perbaikan |
+|---|---|
+| Workflow track (Operator/Staff/MT) tidak punya cabang "penilaian manual": hasil tanpa skor akan jatuh ke edge default "di bawah ambang -> ditolak" | Rilis hasil `reviewRequired` tidak menjalankan workflow sama sekali; diuji dengan kunci paket `tes-dasar` yang cocok dengan tahap ujian |
+| `RequireAnyPerm` hanya menerima satu izin | Pemeriksaan `exams.manage` atau `exams.grade` dipindah ke handler (pola endpoint undangan) |
+| Ekspektasi kemiringan di test integrasi salah hitung (-2,4) | Dihitung ulang manual: Sxy = -26, Sxx = 10, kemiringan -2,6, intercept 12,6 |
+| Latihan menampilkan "31 detik" karena jam render tertinggal satu tick | Sisa waktu dijepit ke waktu kolom |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit Go `TestKraepelin*`, `TestCheckKraepelinPackage`, `TestReleasedFactsReviewOnly` | 12 lulus |
+| `TestKraepelinBankAndPackageRules`, `TestKraepelinAttemptScoringAndReview`, `TestKraepelinReleaseDoesNotMoveApplication`, `TestKraepelinExpiryComputesMetrics` (DB riil) | 4 lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (termasuk `sqlc diff` dan seluruh `go test`) |
+| Vitest | 52 lulus (16 baru) |
+| Playwright `kraepelin.spec.ts` (ponsel 390 px: latihan, 5 kolom pindah otomatis, kirim otomatis; staf: hasil tanpa identitas, kurva, metrik) | 2 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 45 lulus |
+| `test-upgrade.ps1` (skema 21 ke 22 dengan data lama) | **Belum dijalankan** |
+
+### Belum dikerjakan
+
+- `test-upgrade.ps1` untuk migrasi 0022; baris Paket 6 di `docs/STATUS.md` dan `docs/handover/handover.md`.
+- Merge `feat/paket-6-kraepelin` (dan push `main`, lihat Pengerjaan 9).
+- Database `ats_dev` dan `ats_demo_dev` belum di migrasi 0022 (`migrate up`, atau `demo.ps1 start` untuk demo).
+- Dari Kraepelin sendiri: norma/konversi skor, ekspor metrik ke CSV/laporan, koreksi angka tercatat terpisah, kolom latihan yang dapat diatur, dan generator deret per batch (saat ini per peserta).
+
+---
+
+## Pengerjaan 11: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._
