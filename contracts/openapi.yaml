@@ -428,6 +428,48 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: stale_version | invalid_status, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
+  /reports/mpp:
+    get:
+      tags: [laporan]
+      summary: Laporan MPP Fulfillment per PTK (reports.read; scope unit/lowongan)
+      description: |
+        PTK berstatus approved dengan tanggal persetujuan (zona organisasi) dalam rentang, inklusif; maks 2 tahun.
+        Waktu hire dari histori transisi (to_status hired). Definisi tiap angka ada di respons (definitions).
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date }, description: Bawaan 89 hari sebelum hari ini }
+        - { name: to, in: query, schema: { type: string, format: date }, description: Inklusif; bawaan hari ini }
+        - { name: track, in: query, description: Nilai lain 422, schema: { $ref: "#/components/schemas/Track" } }
+        - { name: unit, in: query, description: Kode unit organisasi; tidak dikenal 422, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MPPReport" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /reports/exports:
+    post:
+      tags: [laporan]
+      summary: Minta ekspor CSV asinkron (diproses worker; scope dibaca ulang saat dibuat)
+      description: |
+        funnel dan mpp butuh reports.export; applications (data pribadi) butuh pii.export dan limiter global.
+        CSV memakai pemisah titik koma, BOM UTF-8, desimal koma (mpp), dan sel berawalan = + - @ dinetralkan.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [funnel, applications, mpp] }
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                track: { $ref: "#/components/schemas/Track" }
+                unit: { type: string, description: Kode unit (khusus mpp) }
+      responses:
+        "202": { description: Diterima, diproses worker }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /staff/jobs/{id}:
     patch:
       tags: [staf]
@@ -1966,6 +2008,63 @@ components:
         updatedByName: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    MPPRow:
+      type: object
+      required: [requisitionId, title, track, unitCode, unitName, location, approvedAt, approvedDate, headcount, totalQuota, applications, candidates, active, hired, gap, filledPercent, filledDate, timeToFillDays]
+      properties:
+        requisitionId: { type: string, format: uuid }
+        title: { type: string }
+        track: { $ref: "#/components/schemas/Track" }
+        unitCode: { type: string }
+        unitName: { type: string }
+        location: { type: string }
+        approvedAt: { type: string, format: date-time }
+        approvedDate: { type: string, format: date, description: Tanggal persetujuan di zona organisasi }
+        headcount: { type: integer }
+        totalQuota: { type: integer, description: Jumlah kuota semua lowongan dari PTK ini }
+        applications: { type: integer, description: Jumlah lamaran (satu kandidat di dua lowongan dihitung dua) }
+        candidates: { type: integer, description: Orang unik }
+        active: { type: integer }
+        hired: { type: integer }
+        gap: { type: integer, minimum: 0, description: "maks(headcount - hired, 0)" }
+        filledPercent: { type: number, minimum: 0, maximum: 100, description: "min(hired, headcount) / headcount, 2 desimal, setengah ke atas" }
+        filledDate: { type: [string, "null"], format: date, description: Tanggal hire ke-headcount (zona organisasi) }
+        timeToFillDays: { type: [integer, "null"], description: Hari kalender dari persetujuan ke hire ke-headcount; null bila belum penuh }
+    MPPTrackTotal:
+      type: object
+      required: [track, requisitions, headcount, totalQuota, applications, active, hired, gap, filledPercent]
+      properties:
+        track: { $ref: "#/components/schemas/Track" }
+        requisitions: { type: integer }
+        headcount: { type: integer }
+        totalQuota: { type: integer }
+        applications: { type: integer }
+        active: { type: integer }
+        hired: { type: integer }
+        gap: { type: integer, description: Jumlah gap per PTK (kelebihan satu PTK tidak menutup kekurangan PTK lain) }
+        filledPercent: { type: number }
+    MPPReport:
+      type: object
+      required: [range, filter, definitions, rows, tracks]
+      properties:
+        range:
+          type: object
+          required: [from, to, fromAt, toAt, timezone]
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            fromAt: { type: string, format: date-time }
+            toAt: { type: string, format: date-time }
+            timezone: { type: string }
+        filter:
+          type: object
+          required: [track, unit]
+          properties:
+            track: { type: [string, "null"] }
+            unit: { type: [string, "null"] }
+        definitions: { type: object, additionalProperties: { type: string } }
+        rows: { type: array, items: { $ref: "#/components/schemas/MPPRow" } }
+        tracks: { type: array, items: { $ref: "#/components/schemas/MPPTrackTotal" } }
     TalentPool:
       type: object
       required: [optedIn, since, agreedVersion, consentVersion, consentText]

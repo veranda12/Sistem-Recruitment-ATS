@@ -6,13 +6,14 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 
 | No | Pengerjaan | Status | Tanggal | Dikerjakan oleh |
 |---|---|---|---|---|
-| 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Di-commit di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
-| 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-1-track-ptk`, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Di-commit di branch `feat/paket-2-pendidikan-histori` (turunan `feat/paket-1-track-ptk` setelah Paket 1 lanjutan), belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Di-commit dan di-push di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 5 | Paket 3 BRD: kebijakan perangkat ujian, layar penuh, PIN sesi | Selesai dan diuji. Di-commit di branch `feat/paket-2-pendidikan-histori`, belum di-merge | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Di-commit di `feat/paket-4-pengumuman-talent-pool`, di-merge ke `release/all-paket-ready` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 7 | (belum diisi) | | | |
+| 1 | Paket 1 BRD: track, field PTK, batas kuota, template workflow default | Selesai di kode dan diuji. Review: 7 dari 7 temuan diperbaiki. Branch `feat/paket-1-track-ptk`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-27 | Claude (sesi ini) |
+| 2 | Paket 1 lanjutan: workflow sesuai track, terbit wajib PTK, gerbang check-all | Selesai dan diuji. Branch `feat/paket-1-track-ptk`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 3 | Perbaikan dokumen yang tertinggal dari kode | Selesai (hanya dokumen). Branch `feat/paket-2-pendidikan-histori`. Ikut merge Paket 2. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 4 | Paket 2 BRD: pendidikan minimum dan kategori histori lamaran | Selesai dan diuji. Branch `feat/paket-2-pendidikan-histori` (merge dari `a936ea8`). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 5 | Paket 3 BRD: kebijakan perangkat ujian, layar penuh, PIN sesi | Selesai dan diuji. Branch `feat/paket-3-perangkat-pin` (= `2f9a4f2`). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 6 | Paket 4 BRD: pengumuman bertarget dan opt-in talent pool; catatan branch rilis | Selesai dan diuji. Branch `feat/paket-4-pengumuman-talent-pool`. Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 7 | Paket 5 BRD: laporan MPP Fulfillment per PTK; rekap status paket dan sisa pekerjaan | Selesai dan diuji. Branch `feat/paket-5-laporan-mpp`, di-merge ke `release/all-paket-ready` | 2026-11-30 | Claude (sesi 2026-11-30) |
+| 8 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -20,7 +21,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0020` (branch `release/all-paket-ready`); migrasi berikutnya `0021`.
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0021` (branch `release/all-paket-ready`); migrasi berikutnya `0022`.
 
 ---
 
@@ -598,6 +599,103 @@ Selesai dan diuji di branch `feat/paket-4-pengumuman-talent-pool` (dibuat dari `
 
 ---
 
-## Pengerjaan 7: (belum diisi)
+## Pengerjaan 7: Paket 5 BRD, laporan MPP Fulfillment per PTK; rekap status paket (2026-11-30, Claude)
+
+### Status
+
+Selesai dan diuji di branch `feat/paket-5-laporan-mpp` (dari `release/all-paket-ready`), lalu di-merge `--no-ff` ke `release/all-paket-ready`. Rencana (keputusan G1 sampai G12) disetujui pemilik pada 2026-11-30. Migrasi `0021`; migrasi berikutnya `0022`. Dengan ini kelima paket di `Prompt-Paket-Ringan-BRD.md` selesai.
+
+### Rekap status paket BRD ringan
+
+| Paket | Isi | Branch | Migrasi | Status |
+|---|---|---|---|---|
+| 1 | Track, field PTK, kuota, template workflow; lanjutan: workflow sesuai track, terbit wajib PTK | `feat/paket-1-track-ptk` | 0016, 0017 | Di-merge ke `release/all-paket-ready` (merge `c0a1b18`) |
+| 2 | Pendidikan minimum, kategori histori lamaran (+ perbaikan dokumen) | `feat/paket-2-pendidikan-histori` (merge dari `a936ea8`) | 0018 | Di-merge (merge `a648a6f`) |
+| 3 | Kebijakan perangkat ujian, layar penuh, PIN sesi | `feat/paket-3-perangkat-pin` | 0019 | Di-merge (merge `d972a19`) |
+| 4 | Pengumuman bertarget, opt-in talent pool | `feat/paket-4-pengumuman-talent-pool` | 0020 | Di-merge (merge `2dd5f7a`) |
+| 5 | Laporan MPP Fulfillment per PTK | `feat/paket-5-laporan-mpp` | 0021 | Di-merge (pengerjaan ini) |
+
+Belum ada yang di-merge ke `main`. Langkah berikutnya bila disetujui: pull request `release/all-paket-ready` → `main`.
+
+### Sisa pekerjaan (gabungan dari semua pengerjaan)
+
+| Asal | Hal | Catatan |
+|---|---|---|
+| P1 (B3) | Track masih CHECK tetap tiga nilai; BRD meminta track dapat ditambah admin | Pindah ke master data saat paket konfigurasi |
+| P1 (B4) | Tahap MCU dan Offering di template workflow hanya placeholder | Paket MCU/Offering |
+| P1 (B5) | Kuota melebihi headcount ditolak keras; BRD membolehkan dengan approval tambahan | Catat sebagai pengecualian di matriks kepatuhan |
+| P1 (B6) | Perubahan kuota tidak mengirim notifikasi | Ditunda |
+| P1 (B7) | Nomor PTK, PKWT/PKWTT, JD berversi, approval PTK bertingkat | Paket PTK lanjutan |
+| P1 (B8) | `PATCH` lowongan 404/`expectedVersion` vs publish/close 403/`version` | Rapikan terpisah |
+| P2 | Kategori Merah, rehire, no-show, antrean Need Review, SLA/eskalasi/delegasi | Butuh data eks-karyawan dan modul approval |
+| P2 | Cooldown per jenis tes; validasi jurusan; ubah syarat pendidikan setelah lowongan dibuat | Ditunda / sengaja tidak ada |
+| P3 | PIN per ruang/gelombang; penolakan PIN salah tidak diaudit | Satu PIN per jadwal |
+| P4 | Pemanfaatan talent pool oleh staf; pengumuman lewat email/WhatsApp, lampiran; teks persetujuan final | Paket tersendiri / keputusan pelanggan |
+| P5 | Grafik; laporan BRD Bab 6 no. 2 dan seterusnya; indeks `requisitions(decided_at)` | Indeks bila terukur lambat |
+| Dokumen | Diagram mermaid ERD untuk tabel 0007 ke atas; endpoint admin lama dan `GET /reports/recruitment`, `/reports/exports` (GET), `/link`, `/download` belum di `openapi.yaml` | Celah lama |
+| Lingkungan | `cv.spec.ts` dan lima test CV Go belum jalan di laptop pemilik; `check-all.ps1` melewati `sqlc diff` bila `sqlc` tidak di PATH | Pasang Poppler + Tesseract; tambah `tools\sqlc` ke PATH |
+| BRD di luar paket ringan | Psikotes Kraepelin/CFIT/SJT, generator soal per batch, interpretasi AI, QR absensi, MCU/Offering/PKWT, migrasi HRIS, lamaran ulang ke lowongan sama, dokumen sensitif | Sengaja tidak masuk paket ringan (kompleks atau berisiko) |
+
+### Keputusan (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| G1 | PTK dalam laporan | Status `approved`, `decided_at` dalam rentang (tanggal zona organisasi, inklusif, maks 2 tahun) |
+| G2 | Scope | `reports.read`: org-wide, unit PTK dalam scope, atau lowongan PTK dalam scope lowongan |
+| G3 | Pelamar | Dua angka: lamaran dan kandidat unik |
+| G4 | Aktif, diterima | Status lamaran saat ini; satu kursi per lamaran diterima |
+| G5 | Gap, persen | Gap = maks(headcount − diterima, 0); terpenuhi = min(diterima, headcount)/headcount, 2 desimal, setengah ke atas dengan bilangan bulat |
+| G6 | Time-to-fill | Hari kalender zona organisasi dari persetujuan ke hire ke-headcount; null bila belum penuh |
+| G7 | Filter, ringkasan | `from`, `to`, `track`, `unit` (422 bila tidak dikenal); ringkasan per track tanpa kandidat unik |
+| G8 | Total kuota | Jumlah kuota semua lowongan dari PTK (draft, terbit, tutup) |
+| G9 | Perhitungan | Satu query CTE + fungsi Go murni `BuildMPP`, dipakai dashboard dan ekspor |
+| G10 | Ekspor | `kind = "mpp"` lewat `exports`, migrasi `0021` memperluas CHECK |
+| G11 | UI | Bagian baru di `/staf/laporan` |
+| G12 | Data uji | Seed tidak diubah; E2E membuat data lewat API; status diterima diuji di Go dengan fixture DB |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0021_ekspor_mpp.up.sql` | Baru | CHECK `exports.kind` + `mpp` |
+| `backend/db/queries/reporting.sql`, `backend/db/sqlc/*` | Diubah / generate | `MPPFulfillment` (CTE PTK, lamaran, hire berurutan dari histori) |
+| `backend/internal/reporting/mpp.go` (+ `mpp_test.go`) | Baru | `fillStats`, `daysBetween`, `resolveMPPFilter`, `BuildMPP`, handler `MPP`, `mppCSV` |
+| `backend/internal/reporting/reporting.go` | Diubah | `exportReq.track/unit`, cabang `mpp` di `CreateExport` dan `Generate` |
+| `backend/internal/app/router.go` | Diubah | `GET /reports/mpp` |
+| `backend/internal/app/mpp_report_test.go` | Baru | 3 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | `GET /reports/mpp`, `POST /reports/exports`, schema `MPPReport`/`MPPRow`/`MPPTrackTotal` |
+| `frontend/src/features/backoffice/reports.tsx` | Diubah | Bagian MPP, filter di URL, ekspor `mpp`, label ekspor |
+| `tests/e2e/mpp.spec.ts` | Baru | 1 E2E |
+| `docs/product/{modules,assumptions}.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/architecture/erd.md`, `docs/MENJALANKAN-APLIKASI.md`, `docs/STATUS.md`, file ini | Diubah | Definisi angka, nilai yang menunggu HR, panduan, UAT 24, migrasi 0021, hasil uji, rekap paket, status indeks |
+
+### Deviasi dari prompt Paket 5 (`Prompt-Paket-Ringan-BRD.md`)
+
+1. Test 8 memakai HR OPS vs HR TI (keduanya `reports.read` berscope unit), karena recruiter tidak punya `reports.read` dan hanya akan mendapat 403. Recruiter tetap diuji 403 (test 10).
+2. Time-to-fill memakai hire ke-headcount, bukan hire terakhir (G6). Untuk PTK yang terisi tepat (kasus prompt), hasilnya sama.
+3. E2E tidak memeriksa angka diterima karena jalur hire lewat UI terlalu panjang. Angka diterima, gap 0, dan time-to-fill diuji di test integrasi dengan fixture DB.
+4. Status indeks Pengerjaan 1 sampai 6 diperbarui (hanya kolom status) agar sesuai keadaan branch; isi bagian pengerjaan lain tidak diubah.
+
+### Ditemukan dan diperbaiki selama pengerjaan
+
+| Temuan | Perbaikan |
+|---|---|
+| Test integrasi melebihi batas laju login (20 per menit per IP, 10 tanpa Redis) karena 10 kandidat + helper `requisitionDisetujui` yang login ulang HM/HR | Fixture dibagi ke tiga test; klien HM/HR dipakai ulang (helper `ptkPada`) |
+| Endpoint laporan lama (`/reports/recruitment`, `/reports/exports`) tidak ada di `openapi.yaml` | `GET /reports/mpp` dan `POST /reports/exports` ditambahkan; sisanya dicatat sebagai celah lama |
+| Satu kasus unit test waktu (pergantian hari WIB) salah hitung di test, bukan di kode | Kasus diperbaiki dan ditambah kasus kebalikannya |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `check-all.ps1 -SkipE2E` | 10/10 lulus; `sqlc diff` manual exit 0 |
+| Unit `TestFillStats`, `TestDaysBetweenOrgZone` | lulus |
+| `TestMPPReportCountsAndFilters`, `TestMPPReportFillTimeTotalsAndExport`, `TestMPPReportScopeAndTimezone` (+ `TestReportsMatchFixtureAndExport`) | lulus |
+| Playwright `mpp.spec.ts` + `admin.spec.ts` | 4 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 43 lulus (desktop 40, mobile 3) |
+| `test-upgrade.ps1 -FromRef main` | Skema 15 → 21, data utuh |
+
+---
+
+## Pengerjaan 8: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

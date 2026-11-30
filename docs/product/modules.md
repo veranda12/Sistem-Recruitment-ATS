@@ -111,6 +111,19 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Validasi | Rentang <= 2 tahun; sel CSV dinetralkan dari formula injection; tautan 60 detik terikat pengguna; berkas dihapus setelah 24 jam |
 | Tes | `TestReportsMatchFixtureAndExport` (fixture: kandidat dua lamaran + satu withdrawal), `TestSafeCell`; E2E unduh ekspor |
 
+### MPP Fulfillment per PTK (Paket 5 BRD, Bab 6 laporan no. 1)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Bagian "MPP Fulfillment per PTK" di `/staf/laporan`: filter track dan unit (di URL), ringkasan per track, tabel per PTK, "Cara menghitung MPP", tombol ekspor |
+| API | `GET /reports/mpp?from&to&track&unit`; ekspor `POST /reports/exports {kind: "mpp", from, to, track, unit}` |
+| Data | `requisitions` (status `approved`, `decided_at`), `job_openings.quota`, `job_applications.status`, waktu hire dari `transition_history` (`to_status = 'hired'`). Tidak ada tabel baru; migrasi `0021` hanya menambah `mpp` ke CHECK `exports.kind` |
+| Definisi | PTK masuk bila disetujui dengan tanggal persetujuan (zona organisasi) dalam rentang, inklusif. Lamaran vs kandidat unik dipisah. Aktif dan diterima = status lamaran saat ini. Gap = maks(headcount − diterima, 0). Terpenuhi = min(diterima, headcount)/headcount, 2 desimal, setengah ke atas (aritmetika bilangan bulat). Time-to-fill = hari kalender (zona organisasi) dari persetujuan ke hire ke-headcount; kosong bila belum penuh. Ringkasan track menjumlahkan gap per PTK (kelebihan satu PTK tidak menutup kekurangan PTK lain) dan tidak menjumlahkan kandidat unik |
+| Akses | `reports.read` per scope (unit PTK, atau lowongan PTK dalam scope lowongan); ekspor `reports.export`, scope dibaca ulang di worker |
+| Validasi | Rentang ≤ 2 tahun, track allowlist, kode unit organisasi (422); CSV `;` + BOM, desimal koma, `SafeCell` |
+| Tes | Unit `TestFillStats`, `TestDaysBetweenOrgZone`; `TestMPPReportCountsAndFilters`, `TestMPPReportFillTimeTotalsAndExport`, `TestMPPReportScopeAndTimezone`; E2E `mpp.spec.ts` |
+| Catatan kontrak | `GET /reports/mpp` dan `POST /reports/exports` kini ada di `openapi.yaml`; `GET /reports/recruitment`, `GET /reports/exports`, `/link`, `/download` masih belum (celah lama) |
+
 ## Akses, komunikasi, pengaturan
 
 | Aspek | Isi |

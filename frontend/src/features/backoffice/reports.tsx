@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { ApiError, post } from "../../lib/api";
-import { fmtDateTime, getOrgTimeZone } from "../../lib/format";
+import { ApiError, post, type Schemas } from "../../lib/api";
+import { fmtDateTime, getOrgTimeZone, trackLabel } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
-import { Alert, Button, Field, Input, PageHeader, PageState, useToast } from "../../ui";
+import { Alert, Button, Field, Input, PageHeader, PageState, Select, useToast } from "../../ui";
 
 type JobRow = { jobId: string; jobTitle: string; applications: number; candidates: number; active: number; withdrawn: number; rejected: number; hired: number; reached: Record<string, number> };
 type Report = {
@@ -36,10 +36,12 @@ export function ReportsPage() {
   const [f, setF] = useState({ from, to });
   const [err, setErr] = useState<ApiError | null>(null);
 
-  const requestExport = async (kind: "funnel" | "applications") => {
+  const track = params.get("track") ?? "";
+  const unit = params.get("unit") ?? "";
+  const requestExport = async (kind: "funnel" | "applications" | "mpp") => {
     setErr(null);
     try {
-      await post("/reports/exports", { kind, from, to });
+      await post("/reports/exports", kind === "mpp" ? { kind, from, to, track: track || undefined, unit: unit || undefined } : { kind, from, to });
       toast("success", "Ekspor masuk antrean. Muat ulang daftar ekspor beberapa saat lagi.");
       exports.reload();
     } catch (e) {
@@ -64,7 +66,7 @@ export function ReportsPage() {
         className="mb-6 flex flex-wrap items-end gap-3 rounded-md border border-line bg-surface p-3"
         onSubmit={(e) => {
           e.preventDefault();
-          setParams({ from: f.from, to: f.to });
+          setParams({ from: f.from, to: f.to, ...(track ? { track } : {}), ...(unit ? { unit } : {}) });
         }}
       >
         <Field label="Dari tanggal" required>
@@ -161,6 +163,20 @@ export function ReportsPage() {
         ) : null}
       </PageState>
 
+      <MPPSection
+        from={from}
+        to={to}
+        track={track}
+        unit={unit}
+        onFilter={(k, v) => {
+          const next = new URLSearchParams(params);
+          if (v) next.set(k, v);
+          else next.delete(k);
+          setParams(next);
+        }}
+        onExport={can("reports.export") ? () => requestExport("mpp") : undefined}
+      />
+
       {can("reports.export") || can("pii.export") ? (
         <section className="mt-10">
           <h2 className="mb-3 text-[20px]">Ekspor</h2>
@@ -176,7 +192,7 @@ export function ReportsPage() {
               {exports.data?.items.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <span>
-                    {x.kind === "funnel" ? "Funnel" : "Data pelamar"} · {fmtDateTime(x.createdAt)} · {exportStatus[x.status] ?? x.status}
+                    {x.kind === "funnel" ? "Funnel" : x.kind === "mpp" ? "MPP per PTK" : "Data pelamar"} · {fmtDateTime(x.createdAt)} · {exportStatus[x.status] ?? x.status}
                     {x.rowCount !== null ? ` · ${x.rowCount} baris` : ""}
                     {x.error ? ` · ${x.error}` : ""}
                   </span>
@@ -193,5 +209,118 @@ export function ReportsPage() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+type MPP = Schemas["MPPReport"];
+const pct = (n: number) => `${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+
+/** Laporan MPP Fulfillment per PTK (BRD Bab 6 no. 1): PTK disetujui dalam rentang, angka per PTK dan ringkasan per track. */
+function MPPSection({ from, to, track, unit, onFilter, onExport }: {
+  from: string;
+  to: string;
+  track: string;
+  unit: string;
+  onFilter: (k: "track" | "unit", v: string) => void;
+  onExport?: () => void;
+}) {
+  const qs = new URLSearchParams({ from, to, ...(track ? { track } : {}), ...(unit ? { unit } : {}) }).toString();
+  const q = useQuery<MPP>(`/reports/mpp?${qs}`);
+  const org = useQuery<Schemas["PublicOrg"]>("/org");
+  return (
+    <section aria-labelledby="mpp" className="mt-10">
+      <h2 id="mpp" className="mb-1 text-[20px]">
+        MPP Fulfillment per PTK
+      </h2>
+      <p className="mb-3 text-sm text-ink-2">PTK yang disetujui pada rentang tanggal di atas. Hanya unit dan lowongan dalam akses Anda.</p>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Track
+          <Select value={track} onChange={(e) => onFilter("track", e.target.value)}>
+            <option value="">Semua track</option>
+            {Object.entries(trackLabel).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Unit
+          <Select value={unit} onChange={(e) => onFilter("unit", e.target.value)}>
+            <option value="">Semua unit</option>
+            {org.data?.units.map((u) => (
+              <option key={u.code} value={u.code}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        {onExport ? <Button onClick={onExport}>Ekspor MPP (CSV)</Button> : null}
+      </div>
+      <PageState loading={q.loading} error={q.error} onRetry={q.reload} empty={q.data?.rows.length === 0} emptyText="Tidak ada PTK disetujui pada rentang dan filter ini.">
+        {q.data ? (
+          <>
+            {q.data.tracks.length ? (
+              <dl className="mb-4 grid gap-3 sm:grid-cols-3">
+                {q.data.tracks.map((t) => (
+                  <div key={t.track} className="border-l-4 border-primary bg-surface px-3 py-2">
+                    <dt className="text-sm text-ink-2">Track {trackLabel[t.track] ?? t.track}</dt>
+                    <dd className="text-[15px]">
+                      <span className="text-[22px] font-bold">{pct(t.filledPercent)}</span> terpenuhi · {t.hired} dari {t.headcount} · gap {t.gap} · {t.requisitions} PTK
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[15px]">
+                <caption className="mb-2 text-left text-sm text-ink-2">
+                  Per PTK. Disetujui {q.data.range.from} sampai {q.data.range.to} ({q.data.range.timezone}).
+                </caption>
+                <thead>
+                  <tr className="border-b border-line text-sm text-ink-2">
+                    {["PTK", "Track", "Unit", "Disetujui", "Headcount", "Kuota", "Lamaran", "Kandidat unik", "Aktif", "Diterima", "Gap", "Terpenuhi", "Time-to-fill"].map((h) => (
+                      <th key={h} scope="col" className="py-2 pr-4 font-semibold">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {q.data.rows.map((r) => (
+                    <tr key={r.requisitionId} className="border-b border-line">
+                      <th scope="row" className="py-2 pr-4 font-semibold">
+                        {r.title}
+                      </th>
+                      <td className="py-2 pr-4">{trackLabel[r.track] ?? r.track}</td>
+                      <td className="py-2 pr-4">{r.unitName}</td>
+                      <td className="py-2 pr-4">{r.approvedDate}</td>
+                      <td className="py-2 pr-4">{r.headcount}</td>
+                      <td className="py-2 pr-4">{r.totalQuota}</td>
+                      <td className="py-2 pr-4">{r.applications}</td>
+                      <td className="py-2 pr-4">{r.candidates}</td>
+                      <td className="py-2 pr-4">{r.active}</td>
+                      <td className="py-2 pr-4">{r.hired}</td>
+                      <td className="py-2 pr-4">{r.gap}</td>
+                      <td className="py-2 pr-4">{pct(r.filledPercent)}</td>
+                      <td className="py-2 pr-4">{r.timeToFillDays === null ? "Belum penuh" : `${r.timeToFillDays} hari`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <details className="mt-4 text-sm text-ink-2">
+              <summary className="cursor-pointer font-semibold text-ink">Cara menghitung MPP</summary>
+              <ul className="mt-2 list-disc pl-5">
+                {Object.entries(q.data.definitions).map(([k, v]) => (
+                  <li key={k}>{v}</li>
+                ))}
+              </ul>
+            </details>
+          </>
+        ) : null}
+      </PageState>
+    </section>
   );
 }
