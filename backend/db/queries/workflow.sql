@@ -60,8 +60,9 @@ FROM approvals
 WHERE application_id = $1 AND stage_key = $2 AND stage_entry_seq = $3 AND invalidated_at IS NULL;
 
 -- name: InsertApproval :one
-INSERT INTO approvals (org_id, application_id, stage_key, stage_entry_seq, approver_user_id, decision, comment)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+-- ON CONFLICT mencakup dua indeks unik: satu keputusan per pelaku dan satu per orang yang diwakili (0030).
+INSERT INTO approvals (org_id, application_id, stage_key, stage_entry_seq, approver_user_id, decision, comment, on_behalf_of_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, sqlc.narg(on_behalf_of_user_id))
 ON CONFLICT DO NOTHING
 RETURNING id;
 
@@ -69,7 +70,8 @@ RETURNING id;
 UPDATE approvals SET invalidated_at = now() WHERE application_id = $1 AND invalidated_at IS NULL;
 
 -- name: ListApprovals :many
-SELECT a.*, u.display_name AS approver_name FROM approvals a JOIN users u ON u.id = a.approver_user_id
+SELECT a.*, u.display_name AS approver_name, ob.display_name AS on_behalf_of_name
+FROM approvals a JOIN users u ON u.id = a.approver_user_id LEFT JOIN users ob ON ob.id = a.on_behalf_of_user_id
 WHERE a.application_id = $1 ORDER BY a.created_at;
 
 -- name: LastStageEntrySeq :one

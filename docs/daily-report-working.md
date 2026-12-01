@@ -23,7 +23,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 15 | UAT jalur Assessment dan merge `feat/1-assessment` ke `main` | UAT otomatis 59 kasus lulus; merge ke `main` sesuai persetujuan pemilik | 2026-12-02 | Claude (Developer 1) |
 | 16 | Formulir lowongan: PTK wajib dipilih; perbaikan dialog Undang peserta untuk workflow track | Selesai dan diuji di `fix/lowongan-ptk-wajib-form`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-02 | Claude (Developer 1) |
 | 17 | Kunci di daftar bank soal tampil dengan teks opsi (opsi diacak per peserta) | Selesai dan diuji di `fix/kunci-bank-teks-opsi`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-03 | Claude (Developer 1) |
-| 18 | (belum diisi) | | | |
+| 18 | Pekerjaan 2-3 (Developer 2): SLA approval, pengingat dan eskalasi, delegasi kewenangan | Selesai dan diuji (QA Chrome 620/620). Di-commit dan di-push di `feat/2-3-sla-eskalasi`, belum di-merge ke `main`. Migrasi `0030` | 2026-12-01 | Claude (untuk Developer 2) |
+| 19 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -31,7 +32,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`; migrasi berikutnya `0030`. Cabang Developer 2 (`feat/2-*`) yang memakai `0023` sampai `0028` harus memberi nomor ulang saat merge. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3); migrasi berikutnya `0031`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -1136,6 +1137,113 @@ Pemilik menguji paket "Senior Developer" dengan mengikuti kunci yang tampil di d
 
 ---
 
-## Pengerjaan 18: (belum diisi)
+## Pengerjaan 18: Pekerjaan 2-3, SLA approval, eskalasi, delegasi (2026-12-01, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-3-sla-eskalasi` (dari `main` = `99ba892`), migrasi `0030_sla_delegasi`; migrasi berikutnya `0031`. Sumber: `docs/PEMBAGIAN-KERJA-2.md` pekerjaan 2-3; BRD 4.4, K-03, UAT-05/06. Rencana (keputusan S1 sampai S11 dan empat keputusan bisnis di bawah) disetujui pemilik. Di-commit dan di-push ke `feat/2-3-sla-eskalasi` atas persetujuan pemilik (2026-12-01); belum di-merge ke `main`.
+
+### Keputusan bisnis (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| B1 | Cakupan | UAT-13 (deteksi histori 500 NIK), UAT-19 (keberatan), UAT-20 (no-show) dipindah ke pekerjaan 2-2 karena isinya antrean Need Review dan histori. 2-3 menyediakan mesin SLA yang nanti dipakai antrean itu (Kuning 48 jam, Merah 72 jam) |
+| B2 | Hak baca delegasi | Penerima delegasi ikut mendapat `applications.read`/`requisitions.read` pemberi selama periode (perlu untuk memutus), tanpa `identity.reveal` |
+| B3 | Eskalasi | Penerima eskalasi mendapat email dan tab *Tereskalasi*, tidak otomatis berhak memutus; aturan peran dan kuorum workflow tetap. Jalan keluarnya membuat delegasi atas nama penyetuju yang berhalangan |
+| B4 | Satuan SLA | Jam kalender (2x24 jam = 48 jam), bukan hari kerja; kalender libur belum ada |
+
+### Keputusan desain
+
+| # | Keputusan | Isi |
+|---|---|---|
+| S1 | Delegasi = grant sementara | `auth.Sessions.loadGrants` menambah grant pemberi dari `ListDelegatedGrants` dengan tanda `OnBehalfOf`; `Can`/`Scope`/`RolesFor` bekerja tanpa jalur otorisasi kedua. Dibaca ulang tiap request, jadi cabut/berakhir langsung berlaku. `Roles()` hanya peran sendiri (MFA dan tampilan profil tidak berubah), `Permissions()` termasuk delegasi (menu) |
+| S2 | Batas delegasi | Hanya penugasan milik pemberi sendiri (tanpa berantai), pemberi aktif, pemberi wajib memegang kewenangan sesuai lingkup saat delegasi dibuat (`HasOwnApprovalGrant`), lingkup `all`/`application`/`requisition`, unit opsional (grant organisasi dipersempit ke unit itu), maks 90 hari (CHECK DB + validasi), mulai paling cepat 1 jam ke belakang |
+| S3 | Atas nama | `approvalCapacities` + `pickCapacity`: diri sendiri dulu, lalu tiap pemberi yang perannya cocok; >1 delegasi tanpa pilihan = 422 `onBehalfOf`; delegasi yang tidak dimiliki = 403. Kuorum per orang yang diwakili (indeks unik `approvals_principal_unique_idx`); setuju-sendiri berlaku untuk pelaku dan yang diwakili; pemohon PTK tidak dapat diwakili |
+| S4 | SLA per tahap | `approval.slaHours` (1 sampai 720) di definisi workflow, ikut versi yang dipin lamaran; bawaan `approval.sla_hours.default` (48); PTK `approval.sla_hours.requisition` (48) |
+| S5 | Awal SLA | Lamaran: baris `transition_history` terakhir ke tahap itu (sama dengan `LastStageEntrySeq` engine). PTK: kolom baru `submitted_at`; PTK lama yang sudah diajukan tidak diisi ulang agar upgrade tidak memicu email massal |
+| S6 | Deteksi | `app.RunApprovalSLA` tiap menit memanggil `recruitment.SweepApprovalSLA(asOf)`: query stateless jatuh tempo (tanpa timer yang dirawat di tiap transisi), lalu per subjek di transaksi sendiri: lock yang sama dengan engine, periksa ulang entri tahap, `approval_sla_breaches` (unik, append-only), audit `approval.sla_breached` (aktor sistem), outbox per penerima. `asOf` disuntikkan agar test tidak mengubah tabel append-only |
+| S7 | Tanpa efek ke kandidat | Sweep tidak pernah memanggil `workflow.Execute` dan tidak mengubah status PTK (diuji) |
+| S8 | Penerima | Pengingat: penyetuju yang belum memutus (peran tahap, scope unit/lowongan) + penerima delegasi aktifnya; PTK tanpa pemohon. Eskalasi: pemegang `approvals.escalation` di scope (seed: HR Admin unit, Super Admin). Template `approval_sla_reminder`/`approval_sla_escalated` (dapat diubah di editor), placeholder baru `judul`, isi tanpa nama/NIK kandidat, tautan `/staf/persetujuan`, satu event outbox per penerima (dedup pengiriman tetap per event + alamat) |
+| S9 | Antrean | `GET /approvals/queue` (items yang dapat saya putuskan, escalated untuk pemegang izin eskalasi), urut batas waktu; halaman `/staf/persetujuan`, PTK diputus langsung dari antrean |
+| S10 | Kelola delegasi | `GET|POST /approvals/delegations`, `POST /approvals/delegations/{id}/revoke` (pemberi, penerima, pembuat, atau pengelola; wajib alasan), `GET /approvals/delegate-candidates`; halaman `/staf/delegasi`. Atas nama orang lain butuh `approvals.delegate_manage` (organisasi, atau unit bila delegasi ber-unit) dan tidak boleh ke diri sendiri |
+| S11 | Builder dan pengaturan | Isian *SLA keputusan (jam)* pada tahap persetujuan; dua kunci pengaturan baru di `settings.Specs` |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0030_sla_delegasi.up.sql` | Baru | `approvals.on_behalf_of_user_id` + indeks unik orang yang diwakili; `requisitions.submitted_at`, `decided_on_behalf_of`; `approval_delegations`; `approval_sla_breaches` (append-only); izin `approvals.escalation`, `approvals.delegate_manage` untuk HR Admin |
+| `backend/db/queries/approvals.sql` | Baru | Grant delegasi, CRUD delegasi, `HasOwnApprovalGrant`, `DueApplicationApprovals`, `DueRequisitions`, `InsertSLABreach`, `ListUsersWithPermission`, `ListActiveDelegates`, bahan antrean |
+| `backend/db/queries/workflow.sql`, `requisitions.sql`, `backend/db/sqlc/*` | Diubah / generate | `InsertApproval` + `on_behalf`, `ListApprovals` + nama yang diwakili; `SetRequisitionStatus` mengisi `submitted_at` dan `decided_on_behalf_of` |
+| `backend/internal/auth/authz.go`, `session.go` | Diubah | Izin baru; `Grant.OnBehalfOf`; `RolesForAs`, `CanAs`, `Delegators`; `Roles()` tanpa delegasi; pemuatan grant delegasi |
+| `backend/internal/workflow/definition.go`, `engine.go` | Diubah | `ApprovalPolicy.SLAHours` + validasi; `Actor.OnBehalfOf`, setuju-sendiri untuk yang diwakili, `ruleRef.onBehalfOf` |
+| `backend/internal/recruitment/approvals.go` (+ `approvals_test.go`) | Baru | Kapasitas, delegasi, antrean, sweep SLA, penerima pengingat/eskalasi |
+| `backend/internal/recruitment/applications.go`, `requisitions.go` | Diubah | Approve memilih kapasitas; `approvalCapacities` di detail; audit `onBehalfOf`; PTK atas nama |
+| `backend/internal/notify/handlers.go`, `templates.go` | Diubah | Topik dan payload email staf, dua template, placeholder `judul` |
+| `backend/internal/settings/handler.go`, `internal/app/{router,worker,seed}.go`, `cmd/worker/main.go` | Diubah | Dua pengaturan SLA; lima route; `RunApprovalSLA`; izin seed HR Admin |
+| `backend/internal/app/approval_sla_test.go` | Baru | 4 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Empat endpoint baru, `onBehalfOf` di dua endpoint keputusan, `approvalCapacities`, `slaHours`, schema antrean dan delegasi |
+| `frontend/src/features/backoffice/approvals.tsx` | Baru | Halaman Persetujuan (status SLA berteks, tab Tereskalasi, keputusan PTK) dan Delegasi (buat, cabut, tampilkan semua untuk pengelola) |
+| `frontend/src/features/backoffice/applications.tsx`, `workflows.tsx`, `routes.tsx` | Diubah | *Memutus sebagai*; riwayat "atas nama"; isian SLA (field approval lain dipertahankan lewat `approvalOf`); dua menu (izin salah satu dari daftar) |
+| `tests/e2e/approval.spec.ts` | Baru | 4 E2E |
+| `tests/e2e/slice.spec.ts` | Diubah | Menu HM kini memuat Persetujuan dan Delegasi |
+| `docs/product/{modules,authorization,assumptions}.md`, `docs/architecture/erd.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Modul, matriks izin dan aturan, asumsi SLA/eskalasi/delegasi, migrasi 0030, panduan HR/HM, UAT 25 dan 26, UAT-13/19/20 dipindah ke 2-2 |
+
+### Ditemukan dan diperbaiki selama pengerjaan
+
+| Temuan | Perbaikan |
+|---|---|
+| Nama query `GetStaffUser` sudah ada di `interviews.sql` | Memakai query yang ada (memuat `org_id` dan `status`) |
+| Unit grant delegasi hasil `CASE ... ::uuid` dibuat sqlc tidak nullable | Kolom `a.unit_id` dan `d.unit_id` dikembalikan terpisah, penyempitan dilakukan di Go |
+| `RequireAnyPerm` hanya menerima satu izin | Pemeriksaan izin daftar kandidat delegasi di handler |
+| Editor workflow membuat ulang objek approval tiap isian berubah, sehingga `slaHours` akan hilang saat peran/kuorum diubah | Helper `approvalOf` mempertahankan field lain |
+| Pengelola delegasi berlingkup organisasi saja membuat izin seed HR Admin unit tidak berguna | Pengelola unit diizinkan untuk delegasi ber-unit itu |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit Go `TestValidateDelegation`, `TestApprovalCapacitiesAndPick`, `TestDelegationStatus` | lulus |
+| Integrasi DB riil `TestDelegationOnBehalfApproval`, `TestDelegationGuards`, `TestApplicationSLASweep`, `TestRequisitionDelegationAndSLA` | 4 lulus |
+| `check-all.ps1 -SkipE2E` (ats_test) | 10/10 lulus; `sqlc diff` dilewati skrip (tidak di PATH) dan dijalankan manual dengan `tools/sqlc/sqlc.exe diff`: exit 0 |
+| Vitest | 52 lulus |
+| Playwright `approval.spec.ts` (ats_e2e, database baru sesuai gerbang `PEMBAGIAN-KERJA`) | 4 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 48 lulus, 1 gagal (`slice.spec.ts` keyboard: menu HM kini memuat Persetujuan dan Delegasi, perubahan yang disengaja); ekspektasi diperbarui lalu `slice.spec.ts` diulang: 6 lulus |
+| `test-upgrade.ps1 -FromRef main` (`ats_upgrade_test`, dihapus sesudahnya) | Skema 22 ke 23, dirty=false, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### QA Claude in Chrome dan perbaikan defect (2026-12-01)
+
+Atas permintaan pemilik: QA standar (positif/negatif, nilai batas, RBAC, kontrak, konkurensi, keamanan, regresi, audit, UI) lewat Claude in Chrome pada stack QA terisolasi (DB `ats_e2e` reset + seed fiktif, worker SLA sungguhan, fixture lewat API, mundur waktu 49 jam untuk 2 PTK dan 2 lamaran). Laporan lengkap per case di `.data/qa-report-2-3.md` (putaran 1) dan `.data/qa-report-2-3-ulang.md` (putaran 2), di luar git.
+
+| Putaran | Case | Lulus | Gagal |
+|---|---|---|---|
+| 1 | 617 | 608 | 9 (7 defect) |
+| 2 sesudah perbaikan | 620 | 620 | 0 |
+
+| Defect | Keparahan | Perbaikan |
+|---|---|---|
+| D-01 formulir delegasi kosong tanpa pesan per kolom | Sedang | UI mengirim `null` untuk penerima kosong |
+| D-02 Audit tanpa "atas nama" dan jumlah pengingat/eskalasi | Sedang | `ListAudit` mengirim `detail` hanya untuk allowlist aksi persetujuan (`application.approval`, `requisition.*`, `approval.*`) + nama orang yang diwakili, pemberi, penerima; kolom *Rincian* di `/staf/audit`. Aksi lain tetap `detail = null` (privasi) |
+| D-03 tombol Kirim pemberitahuan tampil untuk penerima delegasi | Rendah | Flag server `canNotifyDecision` |
+| D-04 detail menawarkan Setujui ke pemindah lamaran | Rendah | `decidedOrSelf` menerapkan aturan antrean di detail |
+| D-05 label "(opsional) (opsional)" | Rendah | Label diperbaiki |
+| D-06 tombol antrean 34 px | Rendah | Ukuran bawaan 41 px (44 px penuh butuh perubahan `Button` global, di luar cakupan) |
+| D-07 `POST /workflows/{id}/validate` menerima tipe salah | Rendah (lama) | Body yang tidak dapat diurai ditolak 400; body kosong tetap memvalidasi draft |
+
+File tambahan: `backend/db/queries/admin.sql`, `backend/db/sqlc/admin.sql.go` (hasil generate `ListAuditRow`), `backend/internal/workflow/handler.go`, `frontend/src/features/backoffice/admin.tsx`, test `TestApprovalQADefectRegressions`, langkah regresi di `tests/e2e/approval.spec.ts`, kontrak `canNotifyDecision`.
+
+Verifikasi sesudah perbaikan: `check-all.ps1 -SkipE2E` 10/10 + `sqlc diff` manual exit 0; Playwright penuh tanpa `cv.spec.ts` 49/49; QA Chrome putaran 2 620/620.
+
+### Belum dikerjakan
+
+- Merge ke `main` (menunggu pemilik/tinjauan Developer 1; sebelum merge `git pull origin main` dan cek nomor migrasi 0030 belum dipakai Developer 1).
+- Antrean Need Review Kuning/Merah (2-2) memakai mesin SLA ini dengan subjek baru di `approval_sla_breaches.subject_type`.
+- Pengingat berulang dan eskalasi bertingkat, SLA hari kerja (kalender libur), notifikasi dalam aplikasi untuk staf.
+- Approval PTK bertingkat (2-4) akan menambah entri pengajuan; `entry_ref` PTK = epoch `submitted_at` sudah unik per pengajuan.
+- Database `ats_dev` dan `ats_demo_dev` belum di migrasi 0030.
+
+---
+
+## Pengerjaan 19: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

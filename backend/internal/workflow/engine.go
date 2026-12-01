@@ -19,6 +19,8 @@ type Actor struct {
 	UserID *uuid.UUID
 	Kind   string // staff | candidate | system
 	Roles  []string
+	// OnBehalfOf: keputusan approval diberikan atas nama pemberi delegasi; Roles adalah peran milik orang itu.
+	OnBehalfOf *uuid.UUID
 }
 
 // Command adalah satu perintah atau event untuk satu lamaran. ExecutionID unik membuat event duplikat menjadi no-op.
@@ -167,15 +169,21 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 				return res, err
 			}
 			for _, t := range entry {
-				if t.ID == seq && t.ActorUserID != nil && *t.ActorUserID == *cmd.Actor.UserID {
+				if t.ID != seq || t.ActorUserID == nil {
+					continue
+				}
+				if *t.ActorUserID == *cmd.Actor.UserID {
 					return res, conflict("self_approval", "Anda memindahkan lamaran ke tahap ini sehingga tidak dapat menyetujuinya sendiri.")
+				}
+				if cmd.Actor.OnBehalfOf != nil && *t.ActorUserID == *cmd.Actor.OnBehalfOf {
+					return res, conflict("self_approval", "Orang yang Anda wakili memindahkan lamaran ke tahap ini sehingga keputusan atas namanya tidak diizinkan.")
 				}
 			}
 		}
 		id, err := q.InsertApproval(ctx, sqlc.InsertApprovalParams{OrgID: app.OrgID, ApplicationID: app.ID, StageKey: app.StageKey,
-			StageEntrySeq: seq, ApproverUserID: *cmd.Actor.UserID, Decision: cmd.Decision, Comment: cmd.Reason})
+			StageEntrySeq: seq, ApproverUserID: *cmd.Actor.UserID, Decision: cmd.Decision, Comment: cmd.Reason, OnBehalfOfUserID: cmd.Actor.OnBehalfOf})
 		if platform.IsNoRows(err) || id == uuid.Nil {
-			return res, conflict("already_decided", "Anda sudah memberikan keputusan pada tahap ini.")
+			return res, conflict("already_decided", "Anda, atau orang yang Anda wakili, sudah memberikan keputusan pada tahap ini.")
 		}
 		if err != nil {
 			return res, err
@@ -192,6 +200,9 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 		}
 		if outcome == "" {
 			res.Note = fmt.Sprintf("persetujuan tercatat (%d/%d)", counts.Approves, cur.Approval.Quorum)
+			if cmd.Actor.OnBehalfOf != nil {
+				res.Note += " atas nama pemberi delegasi"
+			}
 			res.Changed = false
 			return res, nil
 		}
@@ -204,6 +215,9 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 		target, _ = def.Stage(edge.To)
 		cmd.Facts = facts
 		ruleRef = map[string]any{"edgeId": edge.ID, "matchedBy": why, "quorum": cur.Approval.Quorum, "approves": counts.Approves, "rejects": counts.Rejects}
+		if cmd.Actor.OnBehalfOf != nil {
+			ruleRef["onBehalfOf"] = cmd.Actor.OnBehalfOf.String()
+		}
 	default:
 		return res, platform.ErrBadRequest("Jenis perintah tidak dikenal.")
 	}

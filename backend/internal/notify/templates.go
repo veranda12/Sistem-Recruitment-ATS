@@ -20,32 +20,35 @@ type TemplateMeta struct {
 }
 
 var TemplateCatalog = map[string]TemplateMeta{
-	"verify_email":          {"Verifikasi email", "Setelah kandidat mendaftar"},
-	"password_reset":        {"Atur ulang kata sandi", "Saat pengguna meminta atur ulang sandi"},
-	"account_exists":        {"Akun sudah terdaftar", "Saat seseorang mendaftar dengan email yang sudah punya akun"},
-	"application_submitted": {"Lamaran diterima", "Setelah kandidat mengirim lamaran"},
-	"stage_changed":         {"Tahap lamaran berubah", "Saat lamaran pindah ke tahap aktif lain"},
-	"exam_invited":          {"Undangan ujian", "Saat HR mengundang kandidat ke jadwal ujian"},
-	"result_released":       {"Hasil ujian dirilis", "Saat HR merilis nilai"},
-	"interview_scheduled":   {"Jadwal interview", "Saat interview dijadwalkan"},
-	"interview_rescheduled": {"Perubahan jadwal interview", "Saat interview dijadwalkan ulang"},
-	"interview_cancelled":   {"Interview dibatalkan", "Saat interview dibatalkan"},
-	"decision_hired":        {"Keputusan: diterima", "Saat recruiter mengirim pemberitahuan keputusan diterima"},
-	"decision_rejected":     {"Keputusan: tidak dilanjutkan", "Saat recruiter mengirim pemberitahuan keputusan ditolak"},
-	"application_withdrawn": {"Lamaran ditarik", "Saat kandidat menarik lamaran"},
+	"verify_email":           {"Verifikasi email", "Setelah kandidat mendaftar"},
+	"password_reset":         {"Atur ulang kata sandi", "Saat pengguna meminta atur ulang sandi"},
+	"account_exists":         {"Akun sudah terdaftar", "Saat seseorang mendaftar dengan email yang sudah punya akun"},
+	"application_submitted":  {"Lamaran diterima", "Setelah kandidat mengirim lamaran"},
+	"stage_changed":          {"Tahap lamaran berubah", "Saat lamaran pindah ke tahap aktif lain"},
+	"exam_invited":           {"Undangan ujian", "Saat HR mengundang kandidat ke jadwal ujian"},
+	"result_released":        {"Hasil ujian dirilis", "Saat HR merilis nilai"},
+	"interview_scheduled":    {"Jadwal interview", "Saat interview dijadwalkan"},
+	"interview_rescheduled":  {"Perubahan jadwal interview", "Saat interview dijadwalkan ulang"},
+	"interview_cancelled":    {"Interview dibatalkan", "Saat interview dibatalkan"},
+	"decision_hired":         {"Keputusan: diterima", "Saat recruiter mengirim pemberitahuan keputusan diterima"},
+	"decision_rejected":      {"Keputusan: tidak dilanjutkan", "Saat recruiter mengirim pemberitahuan keputusan ditolak"},
+	"application_withdrawn":  {"Lamaran ditarik", "Saat kandidat menarik lamaran"},
+	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
+	"approval_sla_escalated": {"Eskalasi persetujuan lewat SLA", "Ke pemegang izin eskalasi saat persetujuan melewati batas waktu"},
 }
 
 // PlaceholderLabels menjelaskan isi setiap placeholder di editor.
 var PlaceholderLabels = map[string]string{
 	"nama": "Nama penerima", "lowongan": "Judul lowongan", "tahap": "Tahap lamaran saat ini", "tautan": "Tautan tindakan",
-	"organisasi": "Nama organisasi", "waktu": "Waktu interview", "waktu_lama": "Waktu interview sebelumnya",
+	"organisasi": "Nama organisasi", "waktu": "Waktu interview, atau batas waktu persetujuan", "waktu_lama": "Waktu interview sebelumnya",
+	"judul": "Judul lamaran atau PTK yang menunggu persetujuan",
 }
 
 // SampleVars dipakai untuk pratinjau; jelas fiktif.
 var SampleVars = map[string]string{
 	"nama": "Nadia Pratama", "lowongan": "Staf Administrasi Operasional", "tahap": "Interview",
 	"tautan": "https://karier.contoh.id/akun/lamaran/contoh", "organisasi": "PT Contoh Sejahtera",
-	"waktu": "24 November 2026 10.00 WIB", "waktu_lama": "23 November 2026 14.00 WIB",
+	"waktu": "24 November 2026 10.00 WIB", "waktu_lama": "23 November 2026 14.00 WIB", "judul": "lamaran Staf Administrasi Operasional",
 }
 
 // essential: placeholder yang membawa informasi wajib (tautan sekali pakai, waktu interview). Bila ada di template

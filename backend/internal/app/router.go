@@ -191,6 +191,13 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.POST("/requisitions/:id/cancel", rec.RequisitionAction("cancel"))
 	staff.POST("/requisitions/:id/approve", auth.RequireAnyPerm(auth.PermRequisitionsApprove), rec.RequisitionAction("approve"))
 	staff.POST("/requisitions/:id/reject", auth.RequireAnyPerm(auth.PermRequisitionsApprove), rec.RequisitionAction("reject"))
+	// Pekerjaan 2-3: antrean persetujuan dan delegasi. Tanpa RequireAnyPerm karena penerima delegasi boleh tidak
+	// memegang izin approval sendiri; handler menyaring per scope.
+	staff.GET("/approvals/queue", rec.ApprovalQueue)
+	staff.GET("/approvals/delegations", rec.ListDelegations)
+	staff.POST("/approvals/delegations", rec.CreateDelegation)
+	staff.POST("/approvals/delegations/:id/revoke", rec.RevokeDelegation)
+	staff.GET("/approvals/delegate-candidates", rec.DelegateCandidates)
 
 	staff.GET("/workflows", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.List)
 	staff.GET("/workflows/:id", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.Get)

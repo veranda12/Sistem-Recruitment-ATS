@@ -76,6 +76,7 @@ func main() {
 	// Retensi data pelamar: tidak melakukan apa pun sampai retention.auto_enabled diaktifkan di Pengaturan.
 	if org, err := q.GetOrganizationBySlug(ctx, cfg.OrgSlug); err == nil {
 		go privacy.RunRetention(ctx, pool, org.ID, cfg.ObjectDir, 6*time.Hour)
+		go app.RunApprovalSLA(ctx, pool, org.ID, time.Minute)
 	} else {
 		slog.Warn("retensi tidak dijalankan: organisasi belum ada", "org", cfg.OrgSlug)
 	}

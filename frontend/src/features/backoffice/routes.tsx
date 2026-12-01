@@ -17,9 +17,11 @@ import { SecurityPage } from "./security";
 import { RequisitionsPage } from "./interviews";
 import { JobsPage } from "./jobs";
 import { AnnouncementsPage } from "./announcements";
+import { ApprovalsPage, DelegationsPage } from "./approvals";
 import { WorkflowEditor, WorkflowsPage } from "./workflows";
 
-type NavItem = { to: string; label: string; perm: string };
+// perm: cukup salah satu izin (array) untuk menampilkan menu.
+type NavItem = { to: string; label: string; perm: string | string[] };
 const roleLabel: Record<string, string> = { super_admin: "Super Admin", hr_admin: "HR Admin", recruiter: "Recruiter", hiring_manager: "Hiring Manager", examiner: "Examiner" };
 
 const items: NavItem[] = [
@@ -28,6 +30,8 @@ const items: NavItem[] = [
   { to: "/staf/lowongan", label: "Lowongan", perm: "jobs.read" },
   { to: "/staf/pengumuman", label: "Pengumuman", perm: "announcements.manage" },
   { to: "/staf/permintaan", label: "Permintaan tenaga kerja", perm: "requisitions.read" },
+  { to: "/staf/persetujuan", label: "Persetujuan", perm: ["approvals.decide", "requisitions.approve", "approvals.escalation"] },
+  { to: "/staf/delegasi", label: "Delegasi", perm: ["approvals.decide", "requisitions.approve", "approvals.delegate_manage"] },
   { to: "/staf/workflow", label: "Workflow", perm: "workflows.read" },
   { to: "/staf/ujian", label: "Ujian", perm: "exams.manage" },
   { to: "/staf/bank-soal", label: "Bank soal", perm: "exams.manage" },
@@ -46,7 +50,7 @@ export default function BackofficeRoutes() {
   const nav = useNavigate();
   const [menu, setMenu] = useState(false);
   const mustEnroll = !!session?.mfa.required && !session.mfa.enabled;
-  const visible = mustEnroll ? [] : items.filter((i) => can(i.perm));
+  const visible = mustEnroll ? [] : items.filter((i) => (Array.isArray(i.perm) ? i.perm.some(can) : can(i.perm)));
   const first = visible[0]?.to;
 
   const sidebar = (
@@ -116,6 +120,8 @@ export default function BackofficeRoutes() {
             <Route path="lowongan" element={<JobsPage />} />
             <Route path="pengumuman" element={<AnnouncementsPage />} />
             <Route path="permintaan" element={<RequisitionsPage />} />
+            <Route path="persetujuan" element={<ApprovalsPage />} />
+            <Route path="delegasi" element={<DelegationsPage />} />
             <Route path="workflow" element={<WorkflowsPage />} />
             <Route path="workflow/:id" element={<WorkflowEditor />} />
             <Route path="ujian" element={<SchedulesPage />} />

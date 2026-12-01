@@ -25,7 +25,20 @@ type Template struct {
 	Body    string
 }
 
-var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama"}
+var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul"}
+
+// Email staf untuk persetujuan yang lewat SLA (pekerjaan 2-3). Satu event per penerima.
+const (
+	TopicApprovalSLAReminder  = "approval.sla_reminder"
+	TopicApprovalSLAEscalated = "approval.sla_escalated"
+)
+
+// StaffEmailPayload: penerima staf, nilai placeholder, dan path tautan (origin ditambahkan worker).
+type StaffEmailPayload struct {
+	UserID uuid.UUID         `json:"userId"`
+	Vars   map[string]string `json:"vars"`
+	Path   string            `json:"path"`
+}
 
 var placeholderRe = regexp.MustCompile(`\{\{\s*([a-z_]+)\s*\}\}`)
 
@@ -54,6 +67,10 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nSelamat, Anda dinyatakan diterima untuk posisi {{lowongan}}. Tim kami akan menghubungi Anda untuk langkah berikutnya."},
 	"decision_rejected": {Key: "decision_rejected", Version: 1, Subject: "Hasil seleksi: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nTerima kasih atas minat Anda pada posisi {{lowongan}}. Saat ini kami belum dapat melanjutkan lamaran Anda."},
+	"approval_sla_reminder": {Key: "approval_sla_reminder", Version: 1, Subject: "Persetujuan lewat batas waktu: {{judul}}",
+		Body: "Halo {{nama}},\n\nPersetujuan untuk {{judul}} (tahap {{tahap}}) belum diputuskan dan sudah melewati batas waktu {{waktu}}. Sistem tidak meloloskan atau menolak secara otomatis. Mohon beri keputusan di antrean persetujuan:\n{{tautan}}"},
+	"approval_sla_escalated": {Key: "approval_sla_escalated", Version: 1, Subject: "Eskalasi persetujuan: {{judul}}",
+		Body: "Halo {{nama}},\n\nPersetujuan untuk {{judul}} (tahap {{tahap}}) melewati batas waktu {{waktu}} tanpa keputusan. Anda menerima eskalasi ini sebagai penanggung jawab: hubungi penyetuju, atau atur delegasi bila penyetuju berhalangan. Lihat antrean persetujuan:\n{{tautan}}"},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nLamaran Anda untuk posisi {{lowongan}} sudah ditarik sesuai permintaan Anda."},
 }
@@ -115,6 +132,18 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 			return nil
 		}
 		return h.applicationEvent(ctx, ev, "decision_"+p.Status, "")
+	case TopicApprovalSLAReminder, TopicApprovalSLAEscalated:
+		var p StaffEmailPayload
+		if err := json.Unmarshal(ev.Payload, &p); err != nil {
+			return err
+		}
+		vars := map[string]string{}
+		for k, v := range p.Vars {
+			vars[k] = v
+		}
+		vars["tautan"] = h.Origin + p.Path
+		tpl := map[string]string{TopicApprovalSLAReminder: "approval_sla_reminder", TopicApprovalSLAEscalated: "approval_sla_escalated"}[ev.Topic]
+		return h.userEmail(ctx, ev, tpl, vars)
 	case "exam.invited":
 		return h.applicationEvent(ctx, ev, "exam_invited", "")
 	case "exam.result_released":

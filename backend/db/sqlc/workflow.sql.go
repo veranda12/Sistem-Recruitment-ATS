@@ -191,22 +191,24 @@ func (q *Queries) GetWorkflowVersion(ctx context.Context, id uuid.UUID) (Workflo
 }
 
 const insertApproval = `-- name: InsertApproval :one
-INSERT INTO approvals (org_id, application_id, stage_key, stage_entry_seq, approver_user_id, decision, comment)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO approvals (org_id, application_id, stage_key, stage_entry_seq, approver_user_id, decision, comment, on_behalf_of_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT DO NOTHING
 RETURNING id
 `
 
 type InsertApprovalParams struct {
-	OrgID          uuid.UUID `json:"orgId"`
-	ApplicationID  uuid.UUID `json:"applicationId"`
-	StageKey       string    `json:"stageKey"`
-	StageEntrySeq  int64     `json:"stageEntrySeq"`
-	ApproverUserID uuid.UUID `json:"approverUserId"`
-	Decision       string    `json:"decision"`
-	Comment        string    `json:"comment"`
+	OrgID            uuid.UUID  `json:"orgId"`
+	ApplicationID    uuid.UUID  `json:"applicationId"`
+	StageKey         string     `json:"stageKey"`
+	StageEntrySeq    int64      `json:"stageEntrySeq"`
+	ApproverUserID   uuid.UUID  `json:"approverUserId"`
+	Decision         string     `json:"decision"`
+	Comment          string     `json:"comment"`
+	OnBehalfOfUserID *uuid.UUID `json:"onBehalfOfUserId"`
 }
 
+// ON CONFLICT mencakup dua indeks unik: satu keputusan per pelaku dan satu per orang yang diwakili (0030).
 func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertApproval,
 		arg.OrgID,
@@ -216,6 +218,7 @@ func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) 
 		arg.ApproverUserID,
 		arg.Decision,
 		arg.Comment,
+		arg.OnBehalfOfUserID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -338,22 +341,25 @@ func (q *Queries) LastStageEntrySeq(ctx context.Context, arg LastStageEntrySeqPa
 }
 
 const listApprovals = `-- name: ListApprovals :many
-SELECT a.id, a.org_id, a.application_id, a.stage_key, a.stage_entry_seq, a.approver_user_id, a.decision, a.comment, a.created_at, a.invalidated_at, u.display_name AS approver_name FROM approvals a JOIN users u ON u.id = a.approver_user_id
+SELECT a.id, a.org_id, a.application_id, a.stage_key, a.stage_entry_seq, a.approver_user_id, a.decision, a.comment, a.created_at, a.invalidated_at, a.on_behalf_of_user_id, u.display_name AS approver_name, ob.display_name AS on_behalf_of_name
+FROM approvals a JOIN users u ON u.id = a.approver_user_id LEFT JOIN users ob ON ob.id = a.on_behalf_of_user_id
 WHERE a.application_id = $1 ORDER BY a.created_at
 `
 
 type ListApprovalsRow struct {
-	ID             uuid.UUID  `json:"id"`
-	OrgID          uuid.UUID  `json:"orgId"`
-	ApplicationID  uuid.UUID  `json:"applicationId"`
-	StageKey       string     `json:"stageKey"`
-	StageEntrySeq  int64      `json:"stageEntrySeq"`
-	ApproverUserID uuid.UUID  `json:"approverUserId"`
-	Decision       string     `json:"decision"`
-	Comment        string     `json:"comment"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	InvalidatedAt  *time.Time `json:"invalidatedAt"`
-	ApproverName   string     `json:"approverName"`
+	ID               uuid.UUID  `json:"id"`
+	OrgID            uuid.UUID  `json:"orgId"`
+	ApplicationID    uuid.UUID  `json:"applicationId"`
+	StageKey         string     `json:"stageKey"`
+	StageEntrySeq    int64      `json:"stageEntrySeq"`
+	ApproverUserID   uuid.UUID  `json:"approverUserId"`
+	Decision         string     `json:"decision"`
+	Comment          string     `json:"comment"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	InvalidatedAt    *time.Time `json:"invalidatedAt"`
+	OnBehalfOfUserID *uuid.UUID `json:"onBehalfOfUserId"`
+	ApproverName     string     `json:"approverName"`
+	OnBehalfOfName   *string    `json:"onBehalfOfName"`
 }
 
 func (q *Queries) ListApprovals(ctx context.Context, applicationID uuid.UUID) ([]ListApprovalsRow, error) {
@@ -376,7 +382,9 @@ func (q *Queries) ListApprovals(ctx context.Context, applicationID uuid.UUID) ([
 			&i.Comment,
 			&i.CreatedAt,
 			&i.InvalidatedAt,
+			&i.OnBehalfOfUserID,
 			&i.ApproverName,
+			&i.OnBehalfOfName,
 		); err != nil {
 			return nil, err
 		}

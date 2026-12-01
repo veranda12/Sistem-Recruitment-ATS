@@ -25,6 +25,8 @@ SELECT * FROM requisitions WHERE id = $1 FOR UPDATE;
 -- name: SetRequisitionStatus :one
 UPDATE requisitions SET status = @status, decided_by = CASE WHEN @status IN ('approved', 'rejected') THEN sqlc.narg(decided_by) ELSE decided_by END,
        decided_at = CASE WHEN @status IN ('approved', 'rejected') THEN now() ELSE decided_at END,
+       decided_on_behalf_of = CASE WHEN @status IN ('approved', 'rejected') THEN sqlc.narg(decided_on_behalf_of)::uuid ELSE decided_on_behalf_of END,
+       submitted_at = CASE WHEN @status = 'submitted' THEN now() ELSE submitted_at END,
        decision_note = @note, version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version
 RETURNING *;

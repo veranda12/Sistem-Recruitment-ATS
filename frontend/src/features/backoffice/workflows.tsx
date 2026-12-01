@@ -11,6 +11,10 @@ type Stage = Schemas["WorkflowStage"];
 type Edge = Schemas["WorkflowEdge"];
 type Rule = Schemas["Rule"];
 type Issue = Schemas["Issue"];
+type Approval = NonNullable<Stage["approval"]>;
+
+/** Kebijakan approval tahap dengan nilai bawaan; field lain (mis. slaHours) dipertahankan saat satu field diubah. */
+const approvalOf = (s: Stage): Approval => ({ roles: [], quorum: 1, allowSelfApproval: false, ...s.approval });
 type Detail = Schemas["WorkflowDetail"];
 
 export function WorkflowsPage() {
@@ -254,7 +258,7 @@ export function WorkflowEditor() {
                               id={fid}
                               aria-describedby={describedBy}
                               value={s.approval?.roles.join(",") ?? ""}
-                              onChange={(e) => setStage(i, { approval: { roles: e.target.value.split(",").map((x) => x.trim()).filter(Boolean), quorum: s.approval?.quorum ?? 1, allowSelfApproval: s.approval?.allowSelfApproval ?? false } })}
+                              onChange={(e) => setStage(i, { approval: { ...approvalOf(s), roles: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) } })}
                             />
                           )}
                         </Field>
@@ -264,7 +268,18 @@ export function WorkflowEditor() {
                               id={fid}
                               inputMode="numeric"
                               value={s.approval?.quorum ?? 1}
-                              onChange={(e) => setStage(i, { approval: { roles: s.approval?.roles ?? [], quorum: Number(e.target.value) || 0, allowSelfApproval: s.approval?.allowSelfApproval ?? false } })}
+                              onChange={(e) => setStage(i, { approval: { ...approvalOf(s), quorum: Number(e.target.value) || 0 } })}
+                            />
+                          )}
+                        </Field>
+                        <Field label="SLA keputusan (jam)" hint="Kosongkan untuk memakai SLA bawaan di Pengaturan (48 jam). Lewat SLA hanya mengirim pengingat dan eskalasi.">
+                          {({ id: fid, describedBy }) => (
+                            <Input
+                              id={fid}
+                              aria-describedby={describedBy}
+                              inputMode="numeric"
+                              value={s.approval?.slaHours || ""}
+                              onChange={(e) => setStage(i, { approval: { ...approvalOf(s), slaHours: Number(e.target.value) || 0 } })}
                             />
                           )}
                         </Field>

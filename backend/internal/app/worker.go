@@ -11,9 +11,11 @@ import (
 	"ats/internal/exam"
 	"ats/internal/notify"
 	"ats/internal/platform"
+	"ats/internal/recruitment"
 	"ats/internal/reporting"
 	"ats/internal/workflow"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -113,6 +115,25 @@ func ExpireDue(ctx context.Context, pool *pgxpool.Pool) int {
 		}
 	}
 	return n
+}
+
+// RunApprovalSLA mencatat persetujuan yang lewat SLA dan mengantrekan pengingat + eskalasi (pekerjaan 2-3).
+// Tidak pernah memindahkan lamaran atau mengubah status PTK.
+func RunApprovalSLA(ctx context.Context, pool *pgxpool.Pool, orgID uuid.UUID, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if n, err := recruitment.SweepApprovalSLA(ctx, pool, orgID, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("sweep SLA persetujuan gagal", "err", err.Error())
+		} else if n > 0 {
+			slog.Info("persetujuan lewat SLA dicatat", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // RunHousekeeping: pembersihan ekspor kedaluwarsa dan gauge antrean outbox untuk dashboard.

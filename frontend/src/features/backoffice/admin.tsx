@@ -351,7 +351,41 @@ export function SettingsPage() {
   );
 }
 
-type AuditRow = { id: number; actorName: string | null; actorKind: string; action: string; targetType: string; targetId: string | null; outcome: string; reason: string | null; requestId: string | null; createdAt: string };
+type AuditRow = {
+  id: number;
+  actorName: string | null;
+  actorKind: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  outcome: string;
+  reason: string | null;
+  requestId: string | null;
+  createdAt: string;
+  // Hanya untuk aksi persetujuan (application.approval, requisition.*, approval.*); lainnya null.
+  detail: Record<string, unknown> | null;
+  onBehalfName: string | null;
+  delegatorName: string | null;
+  delegateName: string | null;
+};
+
+const scopeText: Record<string, string> = { all: "lamaran dan PTK", application: "lamaran", requisition: "PTK" };
+
+/** Ringkasan rincian audit persetujuan dalam bahasa biasa (tanpa ID mentah). */
+function auditDetail(a: AuditRow): string {
+  const d = a.detail ?? {};
+  const out: string[] = [];
+  if (a.onBehalfName) out.push(`atas nama ${a.onBehalfName}`);
+  if (typeof d.decision === "string" && d.decision) out.push(d.decision === "approve" ? "setuju" : "tidak setuju");
+  if (a.delegatorName && a.delegateName) out.push(`${a.delegatorName} kepada ${a.delegateName}`);
+  if (typeof d.scopeKind === "string") out.push(`lingkup ${scopeText[d.scopeKind] ?? d.scopeKind}`);
+  if (typeof d.startsAt === "string" && typeof d.endsAt === "string") out.push(`${fmtDateTime(d.startsAt)} sampai ${fmtDateTime(d.endsAt)}`);
+  if (typeof d.slaHours === "number") out.push(`SLA ${d.slaHours} jam`);
+  if (typeof d.dueAt === "string") out.push(`batas ${fmtDateTime(d.dueAt)}`);
+  if (typeof d.reminders === "number") out.push(`${d.reminders} pengingat`);
+  if (typeof d.escalations === "number") out.push(`${d.escalations} eskalasi`);
+  return out.join(" · ");
+}
 
 export function AuditPage() {
   const [action, setAction] = useState("");
@@ -377,7 +411,8 @@ export function AuditPage() {
                 <th scope="col" className="py-2 pr-3">Tindakan</th>
                 <th scope="col" className="py-2 pr-3">Target</th>
                 <th scope="col" className="py-2 pr-3">Hasil</th>
-                <th scope="col" className="py-2">Alasan</th>
+                <th scope="col" className="py-2 pr-3">Alasan</th>
+                <th scope="col" className="py-2">Rincian</th>
               </tr>
             </thead>
             <tbody>
@@ -390,7 +425,8 @@ export function AuditPage() {
                     {a.targetType} {a.targetId?.slice(0, 8)}
                   </td>
                   <td className="py-2 pr-3">{a.outcome}</td>
-                  <td className="py-2">{a.reason}</td>
+                  <td className="py-2 pr-3">{a.reason}</td>
+                  <td className="py-2">{auditDetail(a)}</td>
                 </tr>
               ))}
             </tbody>

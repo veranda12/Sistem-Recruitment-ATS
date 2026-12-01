@@ -9,7 +9,7 @@ Dokumen kerja teknis untuk pemilik kebijakan pelanggan. **Bukan nasihat hukum da
 | Akun dan komunikasi | Email, nama, sandi (hash) | Kandidat -> DB -> email | Usulan: persetujuan saat mendaftar / langkah pra-kontrak |
 | Verifikasi identitas internal | NIK (terenkripsi), nama | Kandidat -> DB (AES-GCM) | *keputusan* |
 | Seleksi | Profil, pendidikan, pengalaman, dokumen, jawaban ujian, nilai, interview, scorecard | Kandidat/staf -> DB, object storage | *keputusan* |
-| Keamanan dan audit | IP, user agent (sesi), log audit | Sistem -> DB | Kepentingan sah keamanan (*keputusan*) |
+| Keamanan dan audit | IP, user agent (sesi), log audit. Halaman Audit menampilkan rincian hanya untuk aksi persetujuan (ID, jumlah, waktu, nama staf), tanpa data kandidat | Sistem -> DB | Kepentingan sah keamanan (*keputusan*) |
 | Pelaporan agregat | Hitungan per tahap | DB -> laporan | Data agregat, tanpa identitas pada funnel |
 | Ekspor data pelamar | Nama, email, tahap | DB -> CSV (24 jam) | Izin khusus `pii.export`, teraudit |
 | Talent pool | Profil dan riwayat lamaran yang sudah ada (tanpa data baru) | Kandidat -> `talent_pool_consents` | Persetujuan terpisah (BRD 7.5), bawaan tidak setuju, dapat dicabut kapan saja |

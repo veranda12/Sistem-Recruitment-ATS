@@ -271,8 +271,13 @@ func (q *Queries) ListAssignments(ctx context.Context, orgID uuid.UUID) ([]ListA
 
 const listAudit = `-- name: ListAudit :many
 SELECT l.id, l.actor_user_id, l.actor_kind, l.action, l.target_type, l.target_id, l.outcome, l.reason, l.request_id, l.created_at,
-       u.display_name AS actor_name
+       u.display_name AS actor_name,
+       (CASE WHEN l.action = 'application.approval' OR l.action LIKE 'approval.%' OR l.action LIKE 'requisition.%' THEN l.detail END)::jsonb AS detail,
+       ob.display_name AS on_behalf_name, dg.display_name AS delegator_name, de.display_name AS delegate_name
 FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_user_id
+LEFT JOIN users ob ON ob.id::text = l.detail->>'onBehalfOf' AND l.org_id = ob.org_id
+LEFT JOIN users dg ON dg.id::text = l.detail->>'delegator' AND l.action LIKE 'approval.delegation%' AND l.org_id = dg.org_id
+LEFT JOIN users de ON de.id::text = l.detail->>'delegate' AND l.action LIKE 'approval.delegation%' AND l.org_id = de.org_id
 WHERE l.org_id = $1
   AND ($2::bool OR l.scope_unit_id = ANY($3::uuid[]))
   AND ($4::text IS NULL OR l.action LIKE $4 || '%')
@@ -293,19 +298,25 @@ type ListAuditParams struct {
 }
 
 type ListAuditRow struct {
-	ID          int64      `json:"id"`
-	ActorUserID *uuid.UUID `json:"actorUserId"`
-	ActorKind   string     `json:"actorKind"`
-	Action      string     `json:"action"`
-	TargetType  string     `json:"targetType"`
-	TargetID    *string    `json:"targetId"`
-	Outcome     string     `json:"outcome"`
-	Reason      *string    `json:"reason"`
-	RequestID   *string    `json:"requestId"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	ActorName   *string    `json:"actorName"`
+	ID            int64           `json:"id"`
+	ActorUserID   *uuid.UUID      `json:"actorUserId"`
+	ActorKind     string          `json:"actorKind"`
+	Action        string          `json:"action"`
+	TargetType    string          `json:"targetType"`
+	TargetID      *string         `json:"targetId"`
+	Outcome       string          `json:"outcome"`
+	Reason        *string         `json:"reason"`
+	RequestID     *string         `json:"requestId"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	ActorName     *string         `json:"actorName"`
+	Detail        json.RawMessage `json:"detail"`
+	OnBehalfName  *string         `json:"onBehalfName"`
+	DelegatorName *string         `json:"delegatorName"`
+	DelegateName  *string         `json:"delegateName"`
 }
 
+// detail hanya untuk allowlist aksi persetujuan (isinya ID, jumlah, dan waktu; tanpa PII). Aksi lain tidak mengirim
+// detail karena isinya belum ditinjau untuk privasi.
 func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]ListAuditRow, error) {
 	rows, err := q.db.Query(ctx, listAudit,
 		arg.OrgID,
@@ -335,6 +346,10 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]ListAud
 			&i.RequestID,
 			&i.CreatedAt,
 			&i.ActorName,
+			&i.Detail,
+			&i.OnBehalfName,
+			&i.DelegatorName,
+			&i.DelegateName,
 		); err != nil {
 			return nil, err
 		}
