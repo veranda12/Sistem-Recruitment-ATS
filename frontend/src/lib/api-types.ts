@@ -6416,6 +6416,359 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcu/clinics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Klinik MCU (master data, mcu.manage). all=true menyertakan yang nonaktif. */
+        get: {
+            parameters: {
+                query?: {
+                    all?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["McuClinic"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Tambah klinik MCU (mcu.manage); nama unik per organisasi */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["McuClinicInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["McuClinic"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcu/clinics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Ubah atau nonaktifkan klinik MCU (tidak dihapus agar rujukan lama tetap utuh) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["McuClinicInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["McuClinic"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/mcu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rincian rujukan dan hasil MCU (data kesehatan). mcu.read atau mcu.manage dalam scope lamaran; setiap akses dicatat di audit (mcu.view). Tanpa izin 403, di luar scope 404. Cache-Control private, no-store. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["McuReferral"][];
+                            canManage: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Buat rujukan MCU (mcu.manage); klinik aktif disalin ke rujukan; satu rujukan terjadwal per lamaran; kandidat menerima email mcu_scheduled */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        clinicId: string;
+                        /** @enum {string} */
+                        kind: "awal" | "ulang";
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        /** @description IANA */
+                        timezone: string;
+                        /**
+                         * Format: date
+                         * @description Tidak sebelum tanggal jadwal dan paling lama 90 hari sesudahnya
+                         */
+                        referralValidUntil: string;
+                        /** @description null = instruksi bawaan klinik */
+                        instructions?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["McuReferral"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description application_inactive | mcu_scheduled */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcu/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat hasil MCU (mcu.manage) - status kelayakan dan ringkasan pembatasan, tanpa diagnosis. Hasil unfit tidak menolak lamaran otomatis. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        fitStatus: components["schemas"]["McuFitStatus"];
+                        /** @description Wajib (min 5) untuk fit_restricted; kosong untuk fit; tanpa diagnosis */
+                        restrictionSummary?: string;
+                        /**
+                         * Format: date
+                         * @description Tidak boleh di masa depan
+                         */
+                        examinedOn: string;
+                        /**
+                         * Format: date
+                         * @description Opsional; tidak sebelum examinedOn
+                         */
+                        resultValidUntil?: string;
+                        /** @description Nomor surat hasil dari klinik */
+                        authorizedRef: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["McuReferral"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcu/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batalkan rujukan terjadwal (mcu.manage), alasan wajib; kandidat menerima email mcu_cancelled */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{id}/no-shows": {
         parameters: {
             query?: never;
@@ -7922,6 +8275,8 @@ export interface components {
             stageType: string;
         };
         Timeline: {
+            /** @description Surat rujukan MCU (terjadwal/selesai); hasil MCU tidak pernah dikirim ke kandidat */
+            mcu: components["schemas"]["CandidateMcuReferral"][];
             /** @description Sedang verifikasi administrasi (Need Review); kategori/alasan tidak ditampilkan ke kandidat */
             inReview: boolean;
             objections: components["schemas"]["CandidateObjection"][];
@@ -8499,7 +8854,104 @@ export interface components {
             /** @description Penolakan terakhir otomatis (event) atau lewat review histori */
             reopenEligible: boolean;
         };
+        /** @enum {string} */
+        McuFitStatus: "fit" | "fit_restricted" | "unfit";
+        McuClinicInput: {
+            name: string;
+            address: string;
+            city: string;
+            phone?: string;
+            instructions?: string;
+            /** @description Hanya untuk PUT */
+            active?: boolean;
+            /** @description Wajib untuk PUT */
+            expectedVersion?: number;
+        };
+        McuClinic: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            address: string;
+            city: string;
+            phone: string;
+            instructions: string;
+            active: boolean;
+            version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        McuReferral: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            clinicName: string;
+            clinicAddress: string;
+            clinicCity: string;
+            clinicPhone: string;
+            /** @enum {string} */
+            kind: "awal" | "ulang";
+            /** Format: date-time */
+            scheduledAt: string;
+            timezone: string;
+            /** Format: date-time */
+            referralValidUntil: string;
+            instructions: string;
+            /** @enum {string} */
+            status: "scheduled" | "completed" | "cancelled";
+            cancelReason: string;
+            fitStatus: components["schemas"]["McuFitStatus"] | null;
+            restrictionSummary: string;
+            /** Format: date-time */
+            examinedOn: string | null;
+            /** Format: date-time */
+            resultValidUntil: string | null;
+            authorizedRef: string;
+            /** Format: date-time */
+            recordedAt: string | null;
+            createdByName?: string;
+            recordedByName?: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        } & {
+            [key: string]: unknown;
+        };
+        CandidateMcuReferral: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "scheduled" | "completed";
+            /** @enum {string} */
+            kind: "awal" | "ulang";
+            clinicName: string;
+            clinicAddress: string;
+            clinicCity: string;
+            clinicPhone: string;
+            /** Format: date-time */
+            scheduledAt: string;
+            timezone: string;
+            /** Format: date-time */
+            referralValidUntil: string;
+            instructions: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Ringkasan MCU di detail lamaran tanpa data kesehatan */
+        McuSummary: {
+            scheduled: number;
+            completed: number;
+            /** Format: date-time */
+            nextAt: string | null;
+            /** @description Ada hasil fit/fit_restricted yang masih berlaku */
+            gateOk: boolean;
+            /** @description Lamaran sedang di tahap bertipe mcu */
+            atStage: boolean;
+            canManage: boolean;
+            canRead: boolean;
+        };
         ApplicationDetail: {
+            mcu: components["schemas"]["McuSummary"];
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -8623,8 +9075,11 @@ export interface components {
         WorkflowStage: {
             key: string;
             name: string;
-            /** @enum {string} */
-            type: "screening" | "interview" | "assessment" | "approval" | "decision" | "terminal";
+            /**
+             * @description mcu = gerbang hasil MCU fit/fit_restricted yang masih berlaku untuk keluar dari tahap (kecuali ke penolakan)
+             * @enum {string}
+             */
+            type: "screening" | "interview" | "assessment" | "approval" | "decision" | "terminal" | "mcu";
             /** @enum {string} */
             outcome?: "hired" | "rejected";
             assessmentKey?: string;

@@ -45,6 +45,8 @@ const (
 	PermHistoryManage       = "history.manage"
 	PermObjectionsHandle    = "objections.handle"
 	PermRequisitionsMgmt    = "requisitions.approve_mgmt"
+	PermMcuManage           = "mcu.manage"
+	PermMcuRead             = "mcu.read"
 )
 
 var PermissionCatalog = map[string]string{
@@ -71,6 +73,8 @@ var PermissionCatalog = map[string]string{
 	PermHistoryManage:       "Mengelola data eks-karyawan untuk histori",
 	PermObjectionsHandle:    "Menangani keberatan kandidat",
 	PermRequisitionsMgmt:    "Menyetujui PTK dan amandemen di level Manajemen",
+	PermMcuManage:           "Mengelola klinik MCU, membuat rujukan, dan mencatat hasil MCU",
+	PermMcuRead:             "Melihat rincian hasil MCU (data kesehatan, setiap akses diaudit)",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.

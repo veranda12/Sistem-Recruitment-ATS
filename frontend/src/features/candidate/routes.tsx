@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { DocumentsSection } from "./documents";
 import { ExamCardPanel } from "./ExamCard";
+import { McuLetters } from "./mcuLetter";
 import { CvImport } from "./cv/CvImport";
 import { deviceHeaders, devicePolicyLabel } from "../exam/device";
 import { AnnouncementList } from "../career/announcements";
@@ -491,6 +492,7 @@ function ExtrasSection({ form, set, fe }: { form: ProfileInput; set: <K extends 
 
 function ApplicationPage() {
   const { id = "" } = useParams();
+  const { session } = useSession();
   const [params] = useSearchParams();
   const q = useQuery<Schemas["Timeline"]>(`/me/applications/${id}/timeline`);
   const toast = useToast();
@@ -545,6 +547,7 @@ function ApplicationPage() {
               </Alert>
             </div>
           ) : null}
+          <McuLetters items={q.data.mcu} jobTitle={q.data.jobTitle} candidateName={session?.user.name ?? ""} />
           <h2 className="mb-3 text-[20px]">Riwayat</h2>
           <ol className="border-l-2 border-line pl-5">
             {q.data.items.map((it, i) => (

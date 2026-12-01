@@ -26,7 +26,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 18 | Pekerjaan 2-3 (Developer 2): SLA approval, pengingat dan eskalasi, delegasi kewenangan | Selesai dan diuji (QA Chrome 620/620). Di-commit dan di-push di `feat/2-3-sla-eskalasi`, belum di-merge ke `main`. Migrasi `0030` | 2026-12-01 | Claude (untuk Developer 2) |
 | 19 | Pekerjaan 2-2 (Developer 2): histori NIK lanjutan, Need Review Kuning/Merah, no-show, keberatan, UAT 500 NIK | Selesai dan diuji. Di-commit dan di-push di `feat/2-2-histori-need-review` (di atas 2-3), belum di-merge ke `main`. Migrasi `0031` | 2026-12-01 | Claude (untuk Developer 2) |
 | 20 | Pekerjaan 2-4 (Developer 2): PTK lanjutan, nomor PTK, PKWT/PKWTT, JD + kualifikasi, approval HR lalu Manajemen, amandemen headcount, versi dan notifikasi lowongan | Selesai dan diuji. Di-commit dan di-push di `feat/2-4-ptk-lanjutan` (di atas 2-2), belum di-merge ke `main`. Migrasi `0032` | 2026-12-01 | Claude (untuk Developer 2) |
-| 21 | (belum diisi) | | | |
+| 21 | Pekerjaan 2-5 (Developer 2): tahap MCU nyata, klinik, rujukan + surat kandidat, hasil tanpa diagnosis, gerbang tahap, akses terbatas + audit | Selesai dan diuji. Di-commit dan di-push di `feat/2-5-mcu` (di atas 2-4), belum di-merge ke `main`. Migrasi `0033` | 2026-12-01 | Claude (untuk Developer 2) |
+| 22 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -34,7 +35,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4); migrasi berikutnya `0033`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5); migrasi berikutnya `0034`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -1385,6 +1386,72 @@ Binary lama di skema 25 tetap jalan (kolom baru berdefault, nomor dari trigger, 
 
 ---
 
-## Pengerjaan 21: (belum diisi)
+## Pengerjaan 21: Pekerjaan 2-5, tahap MCU nyata (2026-12-01, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-5-mcu`, **bertumpuk di atas `feat/2-4-ptk-lanjutan`** (rantai 2-3, 2-2, 2-4), migrasi `0033_mcu`; migrasi berikutnya `0034`. Urutan merge: 2-3, 2-2, 2-4, 2-5. Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-5; BRD Bab 3 tahap 4, Bab 4 pengaman (kegagalan MCU tidak auto-reject), 7 (data kesehatan: status kelayakan, bukan diagnosis; akses khusus; audit akses), 8.5 (Surat MCU), M-4 (klinik MCU), model data MCU/Health Status, UAT-22. Di-commit dan di-push ke `origin/feat/2-5-mcu` (2026-12-01), belum di-merge ke `main`.
+
+### Keputusan bisnis (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| M1 | Akses hasil | Hanya HR Admin (`mcu.read`, `mcu.manage`) melihat rincian hasil; recruiter/HM hanya status; setiap pembukaan rincian diaudit |
+| M2 | Data yang disimpan | Status kelayakan, ringkasan pembatasan, tanggal, masa berlaku, nomor surat klinik; tanpa diagnosis dan tanpa unggah berkas hasil lab |
+| M3 | Gerbang | Tahap MCU dilanjutkan hanya dengan hasil fit/fit dengan pembatasan yang masih berlaku; tidak fit tidak menolak otomatis |
+| M4 | Surat rujukan | Halaman cetak di portal kandidat + email, bukan PDF |
+
+### Keputusan desain
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Tipe tahap `mcu` | Ditambahkan ke `workflow.StageTypes` dan CHECK `workflow_stages.type`; gerbang di `workflow.Execute` cabang `manual` lewat query `McuGateSatisfied` (tanggal database), sehingga modul workflow tetap tidak mengimpor recruitment. Ke terminal penolakan dan `kind = reject` tidak terkena gerbang |
+| D2 | Workflow terbit tidak diubah | Template seed track memakai tipe `mcu`; versi workflow yang sudah terbit immutable, jadi pelanggan lama mengganti tipe tahap di editor lalu menerbitkan versi baru (tidak ada migrasi diam-diam atas definisi workflow) |
+| D3 | Rujukan menyalin klinik | Nama/alamat/kota/telepon klinik disalin ke rujukan agar surat yang sudah dikirim tidak berubah saat master diubah; klinik nonaktif tidak dapat dipilih |
+| D4 | Rujukan tidak terikat tahap | Rujukan boleh dibuat di tahap mana pun selama lamaran aktif (MCU kadang dijadwalkan paralel dengan interview); gerbang hanya berlaku saat keluar dari tahap bertipe `mcu` |
+| D5 | Audit tanpa data kesehatan | `mcu.schedule`, `mcu.result_record`, `mcu.cancel` tanpa status kelayakan di detail; `mcu.view` dicatat setiap rincian dibuka; detail audit `mcu.%` masuk allowlist tampilan audit |
+| D6 | Privasi | Anonimisasi mengosongkan ringkasan pembatasan (`[dihapus]` menjaga CHECK fit_restricted), nomor surat, dan instruksi; ekspor DSAR memuat rujukan + hasil (hak akses subjek) |
+| D7 | E2E tanpa akses DB | Gerbang tahap dibuktikan di test integrasi (lamaran ditaruh di `interview_user` via SQL lalu transisi lewat API); E2E menguji alur UI pada lamaran seed |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0033_mcu.up.sql` | Baru | `mcu_clinics`, `mcu_referrals`, CHECK tipe tahap + `mcu`, izin `mcu.manage`/`mcu.read` untuk HR Admin |
+| `backend/db/queries/mcu.sql`, `workflow.sql` (`McuGateSatisfied`), `admin.sql` (allowlist `mcu.%`), `backend/db/sqlc/*` | Baru / diubah / generate | Klinik, rujukan, hasil, ringkasan, surat kandidat, gerbang |
+| `backend/internal/recruitment/mcu.go` (+ `mcu_test.go`) | Baru | Validasi murni rujukan/hasil, handler klinik, rujukan, rincian diaudit, hasil, batal, ringkasan |
+| `backend/internal/workflow/{engine,definition}.go` | Diubah | Tipe `mcu` dan gerbang `mcu_required` |
+| `backend/internal/recruitment/applications.go` | Diubah | `mcu` di detail lamaran (ringkasan) dan timeline kandidat (surat) |
+| `backend/internal/app/{router,seed,seed_track}.go`, `auth/authz.go`, `notify/{handlers,templates}.go`, `privacy/{privacy,export}.go` | Diubah | Rute, izin HR Admin + dua klinik fiktif, tipe tahap template, dua template email, anonimisasi + ekspor |
+| `backend/internal/app/mcu_test.go` | Baru | 2 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | 6 operasi baru, schema `McuClinic`, `McuReferral`, `CandidateMcuReferral`, `McuSummary`, `McuFitStatus`; tipe tahap `mcu` |
+| `frontend/src/features/backoffice/mcu.tsx`, `frontend/src/features/candidate/mcuLetter.tsx` | Baru | Bagian MCU detail lamaran + dialog rujukan/hasil/batal, halaman Klinik MCU; surat rujukan kandidat yang dapat dicetak |
+| `frontend/src/features/backoffice/{applications,routes,workflows}.tsx`, `features/candidate/routes.tsx`, `src/index.css` | Diubah | Penempatan bagian MCU, menu Klinik MCU, label tipe tahap, surat di halaman lamaran, CSS cetak hanya surat |
+| `tests/e2e/mcu.spec.ts` | Baru | 4 E2E (termasuk surat di 390 px) |
+| `docs/product/{modules,authorization,assumptions,privacy}.md`, `docs/architecture/erd.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Termasuk UAT 36-38 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `TestValidateReferral`, `TestValidateResult` | lulus |
+| Integrasi DB riil `TestMcuReferralResultAndGate` (gerbang: tanpa hasil, unfit, kedaluwarsa = 409; fit_restricted berlaku = lanjut; unfit tidak menolak), `TestMcuAccessAuditCancelAndPrivacy` (recruiter 403, unit lain 404, audit 3 akses, batal + jadwal ulang, tolak dari tahap MCU, anonimisasi tanpa sisa data kesehatan) | 2 lulus |
+| Seluruh `go test` DB riil | 158 lulus (28 paket) |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus; `sqlc diff` manual exit 0 |
+| Playwright penuh tanpa `cv.spec.ts` | 61 lulus |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 ke 26, dirty=false, data utuh; DB hasil upgrade tanpa klinik (master diisi pelanggan) |
+
+### Rollback
+
+Binary lama di skema 26 tetap jalan (tabel baru tidak dibaca). Batasnya: binary lama tidak mengenal tipe tahap `mcu`, sehingga workflow yang memakai tipe itu ditolak saat divalidasi ulang dan gerbang tidak berlaku; rujukan dan hasil tetap tersimpan.
+
+### Belum dikerjakan
+
+- Merge berurutan 2-3, 2-2, 2-4, 2-5 (tanpa PR dulu, atas permintaan pemilik); sesudah masuk `main` semua branch tugas dihapus.
+- R-H4 temuan fisik (menunggu pengesahan HR/Legal/HSE), field `mcu.fit_status` di rule DSL (2-8), durasi MCU di dashboard, no-show MCU ke R-H3.
+
+---
+
+## Pengerjaan 22: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

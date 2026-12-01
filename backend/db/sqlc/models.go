@@ -783,6 +783,51 @@ type Location struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+type McuClinic struct {
+	ID           uuid.UUID `json:"id"`
+	OrgID        uuid.UUID `json:"orgId"`
+	Name         string    `json:"name"`
+	Address      string    `json:"address"`
+	City         string    `json:"city"`
+	Phone        string    `json:"phone"`
+	Instructions string    `json:"instructions"`
+	Active       bool      `json:"active"`
+	Version      int32     `json:"version"`
+	CreatedBy    uuid.UUID `json:"createdBy"`
+	UpdatedBy    uuid.UUID `json:"updatedBy"`
+	CreatedAt    time.Time `json:"createdAt"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+}
+
+type McuReferral struct {
+	ID                 uuid.UUID  `json:"id"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	ApplicationID      uuid.UUID  `json:"applicationId"`
+	ClinicID           uuid.UUID  `json:"clinicId"`
+	ClinicName         string     `json:"clinicName"`
+	ClinicAddress      string     `json:"clinicAddress"`
+	ClinicCity         string     `json:"clinicCity"`
+	ClinicPhone        string     `json:"clinicPhone"`
+	Kind               string     `json:"kind"`
+	ScheduledAt        time.Time  `json:"scheduledAt"`
+	Timezone           string     `json:"timezone"`
+	ReferralValidUntil time.Time  `json:"referralValidUntil"`
+	Instructions       string     `json:"instructions"`
+	Status             string     `json:"status"`
+	CancelReason       string     `json:"cancelReason"`
+	FitStatus          *string    `json:"fitStatus"`
+	RestrictionSummary string     `json:"restrictionSummary"`
+	ExaminedOn         *time.Time `json:"examinedOn"`
+	ResultValidUntil   *time.Time `json:"resultValidUntil"`
+	AuthorizedRef      string     `json:"authorizedRef"`
+	RecordedBy         *uuid.UUID `json:"recordedBy"`
+	RecordedAt         *time.Time `json:"recordedAt"`
+	CreatedBy          uuid.UUID  `json:"createdBy"`
+	Version            int32      `json:"version"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	UpdatedAt          time.Time  `json:"updatedAt"`
+}
+
 type MessageTemplate struct {
 	ID        uuid.UUID  `json:"id"`
 	OrgID     uuid.UUID  `json:"orgId"`

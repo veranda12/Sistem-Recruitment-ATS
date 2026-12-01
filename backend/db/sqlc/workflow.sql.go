@@ -614,6 +614,21 @@ func (q *Queries) LockWorkflow(ctx context.Context, id uuid.UUID) (Workflow, err
 	return i, err
 }
 
+const mcuGateSatisfied = `-- name: McuGateSatisfied :one
+SELECT EXISTS (
+    SELECT 1 FROM mcu_referrals WHERE application_id = $1 AND status = 'completed'
+      AND fit_status IN ('fit', 'fit_restricted') AND (result_valid_until IS NULL OR result_valid_until >= current_date)
+)::bool
+`
+
+// Pekerjaan 2-5: gerbang tahap bertipe mcu. Hasil fit/fit_restricted yang masih berlaku (tanggal database).
+func (q *Queries) McuGateSatisfied(ctx context.Context, applicationID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, mcuGateSatisfied, applicationID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const migrateApplicationVersion = `-- name: MigrateApplicationVersion :exec
 UPDATE job_applications SET workflow_version_id = $2, stage_key = $3,
        stage_entered_at = CASE WHEN stage_key <> $3 THEN now() ELSE stage_entered_at END,

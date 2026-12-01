@@ -2237,6 +2237,113 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: already_decided | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
+  /mcu/clinics:
+    get:
+      tags: [staf]
+      summary: Klinik MCU (master data, mcu.manage). all=true menyertakan yang nonaktif.
+      parameters: [{ name: all, in: query, schema: { type: boolean } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/McuClinic" } } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Tambah klinik MCU (mcu.manage); nama unik per organisasi
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/McuClinicInput" } } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/McuClinic" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /mcu/clinics/{id}:
+    put:
+      tags: [staf]
+      summary: Ubah atau nonaktifkan klinik MCU (tidak dihapus agar rujukan lama tetap utuh)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/McuClinicInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/McuClinic" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /applications/{id}/mcu:
+    get:
+      tags: [staf]
+      summary: Rincian rujukan dan hasil MCU (data kesehatan). mcu.read atau mcu.manage dalam scope lamaran; setiap akses dicatat di audit (mcu.view). Tanpa izin 403, di luar scope 404. Cache-Control private, no-store.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items, canManage], properties: { items: { type: array, items: { $ref: "#/components/schemas/McuReferral" } }, canManage: { type: boolean } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Buat rujukan MCU (mcu.manage); klinik aktif disalin ke rujukan; satu rujukan terjadwal per lamaran; kandidat menerima email mcu_scheduled
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clinicId, kind, scheduledAt, timezone, referralValidUntil]
+              properties:
+                clinicId: { type: string, format: uuid }
+                kind: { type: string, enum: [awal, ulang] }
+                scheduledAt: { type: string, format: date-time }
+                timezone: { type: string, description: IANA, contoh Asia/Jakarta }
+                referralValidUntil: { type: string, format: date, description: Tidak sebelum tanggal jadwal dan paling lama 90 hari sesudahnya }
+                instructions: { type: [string, "null"], maxLength: 2000, description: null = instruksi bawaan klinik }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/McuReferral" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: application_inactive | mcu_scheduled, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /mcu/{id}/result:
+    post:
+      tags: [staf]
+      summary: Catat hasil MCU (mcu.manage) - status kelayakan dan ringkasan pembatasan, tanpa diagnosis. Hasil unfit tidak menolak lamaran otomatis.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fitStatus, examinedOn, authorizedRef, version]
+              properties:
+                fitStatus: { $ref: "#/components/schemas/McuFitStatus" }
+                restrictionSummary: { type: string, maxLength: 500, description: Wajib (min 5) untuk fit_restricted; kosong untuk fit; tanpa diagnosis }
+                examinedOn: { type: string, format: date, description: Tidak boleh di masa depan }
+                resultValidUntil: { type: string, format: date, description: Opsional; tidak sebelum examinedOn }
+                authorizedRef: { type: string, minLength: 3, maxLength: 100, description: Nomor surat hasil dari klinik }
+                version: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/McuReferral" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /mcu/{id}/cancel:
+    post:
+      tags: [staf]
+      summary: Batalkan rujukan terjadwal (mcu.manage), alasan wajib; kandidat menerima email mcu_cancelled
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, version]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+                version: { type: integer }
+      responses:
+        "200": { description: OK }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /applications/{id}/no-shows:
     post:
       tags: [staf]
@@ -3247,8 +3354,9 @@ components:
         stageType: { type: string }
     Timeline:
       type: object
-      required: [jobTitle, status, stageName, items, version, inReview, objections, canObject]
+      required: [jobTitle, status, stageName, items, version, inReview, objections, canObject, mcu]
       properties:
+        mcu: { type: array, description: Surat rujukan MCU (terjadwal/selesai); hasil MCU tidak pernah dikirim ke kandidat, items: { $ref: "#/components/schemas/CandidateMcuReferral" } }
         inReview: { type: boolean, description: Sedang verifikasi administrasi (Need Review); kategori/alasan tidak ditampilkan ke kandidat }
         objections: { type: array, items: { $ref: "#/components/schemas/CandidateObjection" } }
         canObject: { type: boolean }
@@ -3730,10 +3838,94 @@ components:
             version: { type: integer }
             breached: { type: boolean }
             reopenEligible: { type: boolean, description: Penolakan terakhir otomatis (event) atau lewat review histori, <= 30 hari, lowongan masih terbit }
+    McuFitStatus:
+      type: string
+      enum: [fit, fit_restricted, unfit]
+    McuClinicInput:
+      type: object
+      required: [name, address, city]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 150 }
+        address: { type: string, minLength: 5, maxLength: 500 }
+        city: { type: string, minLength: 2, maxLength: 100 }
+        phone: { type: string, maxLength: 30 }
+        instructions: { type: string, maxLength: 2000 }
+        active: { type: boolean, description: Hanya untuk PUT }
+        expectedVersion: { type: integer, description: Wajib untuk PUT }
+    McuClinic:
+      type: object
+      required: [id, name, address, city, phone, instructions, active, version]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: string }
+        city: { type: string }
+        phone: { type: string }
+        instructions: { type: string }
+        active: { type: boolean }
+        version: { type: integer }
+    McuReferral:
+      type: object
+      required: [id, applicationId, clinicName, clinicAddress, clinicCity, clinicPhone, kind, scheduledAt, timezone, referralValidUntil, instructions, status, cancelReason, fitStatus, restrictionSummary, examinedOn, resultValidUntil, authorizedRef, recordedAt, version, createdAt]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        clinicName: { type: string }
+        clinicAddress: { type: string }
+        clinicCity: { type: string }
+        clinicPhone: { type: string }
+        kind: { type: string, enum: [awal, ulang] }
+        scheduledAt: { type: string, format: date-time }
+        timezone: { type: string }
+        referralValidUntil: { type: string, format: date-time }
+        instructions: { type: string }
+        status: { type: string, enum: [scheduled, completed, cancelled] }
+        cancelReason: { type: string }
+        fitStatus: { oneOf: [{ $ref: "#/components/schemas/McuFitStatus" }, { type: "null" }] }
+        restrictionSummary: { type: string }
+        examinedOn: { type: [string, "null"], format: date-time }
+        resultValidUntil: { type: [string, "null"], format: date-time }
+        authorizedRef: { type: string }
+        recordedAt: { type: [string, "null"], format: date-time }
+        createdByName: { type: string }
+        recordedByName: { type: [string, "null"] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    CandidateMcuReferral:
+      type: object
+      required: [id, status, kind, clinicName, clinicAddress, clinicCity, clinicPhone, scheduledAt, timezone, referralValidUntil, instructions, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [scheduled, completed] }
+        kind: { type: string, enum: [awal, ulang] }
+        clinicName: { type: string }
+        clinicAddress: { type: string }
+        clinicCity: { type: string }
+        clinicPhone: { type: string }
+        scheduledAt: { type: string, format: date-time }
+        timezone: { type: string }
+        referralValidUntil: { type: string, format: date-time }
+        instructions: { type: string }
+        createdAt: { type: string, format: date-time }
+    McuSummary:
+      type: object
+      description: Ringkasan MCU di detail lamaran tanpa data kesehatan
+      required: [scheduled, completed, nextAt, gateOk, atStage, canManage, canRead]
+      properties:
+        scheduled: { type: integer }
+        completed: { type: integer }
+        nextAt: { type: [string, "null"], format: date-time }
+        gateOk: { type: boolean, description: Ada hasil fit/fit_restricted yang masih berlaku }
+        atStage: { type: boolean, description: Lamaran sedang di tahap bertipe mcu }
+        canManage: { type: boolean }
+        canRead: { type: boolean }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions, mcu]
       properties:
+        mcu: { $ref: "#/components/schemas/McuSummary" }
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
         jobTitle: { type: string }
@@ -3859,7 +4051,7 @@ components:
       properties:
         key: { type: string }
         name: { type: string }
-        type: { type: string, enum: [screening, interview, assessment, approval, decision, terminal] }
+        type: { type: string, enum: [screening, interview, assessment, approval, decision, terminal, mcu], description: "mcu = gerbang hasil MCU fit/fit_restricted yang masih berlaku untuk keluar dari tahap (kecuali ke penolakan)" }
         outcome: { type: string, enum: [hired, rejected] }
         assessmentKey: { type: string }
         approval:

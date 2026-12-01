@@ -97,3 +97,19 @@
     margin-top: 12px;
   }
 }
+
+/* Cetak surat rujukan MCU (pekerjaan 2-5): hanya surat yang dipilih yang tercetak. */
+@media print {
+  body[data-print-mcu] * {
+    visibility: hidden;
+  }
+  body[data-print-mcu] .mcu-letter.print-target,
+  body[data-print-mcu] .mcu-letter.print-target * {
+    visibility: visible;
+  }
+  body[data-print-mcu] .mcu-letter.print-target {
+    position: absolute;
+    inset: 0 0 auto 0;
+    border: 0;
+  }
+}

@@ -209,6 +209,14 @@ func NewRouter(d Deps) *gin.Engine {
 	// Pekerjaan 2-2: Need Review, no-show, data eks-karyawan, keberatan. Izin diperiksa di handler (per kategori/scope).
 	staff.POST("/history-reviews/:id/decide", rec.DecideHistoryReview)
 	staff.POST("/applications/:id/no-shows", auth.RequireAnyPerm(auth.PermApplicationsMove), rec.RecordNoShow)
+	// Pekerjaan 2-5: MCU. Rincian hasil diaudit setiap dibaca; handler memeriksa scope lamaran (404) dan izin (403).
+	staff.GET("/mcu/clinics", auth.RequireAnyPerm(auth.PermMcuManage), rec.ListMcuClinics)
+	staff.POST("/mcu/clinics", auth.RequireAnyPerm(auth.PermMcuManage), rec.CreateMcuClinic)
+	staff.PUT("/mcu/clinics/:id", auth.RequireAnyPerm(auth.PermMcuManage), rec.UpdateMcuClinic)
+	staff.GET("/applications/:id/mcu", rec.ListMcu)
+	staff.POST("/applications/:id/mcu", rec.CreateMcuReferral)
+	staff.POST("/mcu/:id/result", rec.RecordMcuResult)
+	staff.POST("/mcu/:id/cancel", rec.CancelMcuReferral)
 	staff.GET("/history/former-employees", rec.ListFormerEmployees)
 	staff.POST("/history/former-employees", rec.CreateFormerEmployee)
 	staff.PUT("/history/former-employees/:id", rec.UpdateFormerEmployee)

@@ -79,6 +79,21 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Bersamaan | Sweep mengunci lamaran/PTK dengan lock yang sama dengan engine lalu memeriksa ulang entri tahap; tabel breach unik membuat sweep aman diulang dan paralel |
 | Tes | Unit `TestValidateDelegation`, `TestApprovalCapacitiesAndPick`, `TestDelegationStatus`; integrasi `TestDelegationOnBehalfApproval`, `TestDelegationGuards`, `TestApplicationSLASweep`, `TestRequisitionDelegationAndSLA`; E2E `approval.spec.ts` |
 
+### MCU (pekerjaan 2-5, BRD Bab 3 tahap 4, 7, 8.5, M-4, UAT-22)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Detail lamaran staf: bagian *MCU* (status tanpa data kesehatan, *Buat rujukan MCU*, *Lihat rincian MCU* yang diaudit, *Catat hasil*, *Batalkan rujukan*). `/staf/klinik-mcu`: master klinik (tambah, ubah, nonaktifkan). Kandidat: *Surat rujukan MCU* di halaman lamaran, dapat dicetak (hanya surat yang tercetak). Editor workflow: tipe tahap *MCU (gerbang hasil)* |
+| Klinik | `mcu_clinics`: nama unik per organisasi, alamat, kota, telepon, instruksi bawaan; dinonaktifkan, tidak dihapus. Seed: dua klinik fiktif |
+| Rujukan | `mcu_referrals`: klinik (disalin saat dibuat agar surat tetap sama), jenis awal/ulang, jadwal + zona waktu, masa berlaku rujukan (tidak sebelum tanggal jadwal, maks 90 hari), instruksi (bawaan klinik atau khusus). Satu rujukan `scheduled` per lamaran; jadwal ulang = batalkan (alasan) lalu buat baru. Email `mcu_scheduled` / `mcu_cancelled` ke kandidat tanpa data kesehatan |
+| Hasil | `fit`, `fit_restricted` (ringkasan pembatasan wajib, tanpa diagnosis), `unfit`; tanggal pemeriksaan (tidak di masa depan), berlaku sampai (opsional), nomor surat hasil klinik. Diagnosis dan berkas hasil laboratorium tidak disimpan (BRD 7). Audit `mcu.result_record` tanpa status kelayakan |
+| Gerbang | Tipe tahap workflow `mcu`: transisi manual keluar dari tahap itu (kecuali ke terminal penolakan) butuh hasil `fit`/`fit_restricted` yang masih berlaku (tanggal database), selain itu 409 `mcu_required`. Hasil `unfit` tidak menolak otomatis; penolakan tetap manual dan beralasan (pengaman BRD Bab 4). Template track seed memakai tipe ini; workflow yang sudah terbit tidak berubah sampai HR mengganti tipe tahap dan menerbitkan versi baru |
+| Akses | `mcu.manage` (klinik, rujukan, hasil) dan `mcu.read` (rincian hasil), keduanya HR Admin; Super Admin lewat katalog. Recruiter/HM hanya melihat ringkasan (`McuSummary`). `GET /applications/{id}/mcu` menulis audit `mcu.view` setiap akses, `Cache-Control: private, no-store`. Kandidat tidak pernah menerima hasil di portal (hasil ada di ekspor data subjek) |
+| Privasi | Anonimisasi mengosongkan ringkasan pembatasan (`[dihapus]` untuk `fit_restricted`), nomor surat, dan instruksi; status dan jadwal tetap untuk statistik. Ekspor DSAR memuat rujukan + hasil |
+| API | `GET|POST /mcu/clinics`, `PUT /mcu/clinics/{id}`, `GET|POST /applications/{id}/mcu`, `POST /mcu/{id}/result`, `POST /mcu/{id}/cancel`; `mcu` di `GET /applications/{id}` (ringkasan) dan di timeline kandidat (surat) |
+| Di luar cakupan | R-H4 (temuan fisik ke histori) menunggu pengesahan HR/Legal/HSE (BRD 7.6); field `mcu.fit_status` di rule DSL masuk 2-8 |
+| Tes | Unit `TestValidateReferral`, `TestValidateResult`; integrasi `TestMcuReferralResultAndGate`, `TestMcuAccessAuditCancelAndPrivacy`; E2E `mcu.spec.ts` |
+
 ### PTK lanjutan (pekerjaan 2-4, BRD 3.1, sisa Paket 1 B5/B6/B7)
 
 | Aspek | Isi |

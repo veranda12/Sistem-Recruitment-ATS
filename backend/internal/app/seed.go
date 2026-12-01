@@ -41,7 +41,8 @@ var rolePerms = map[string][]string{
 		auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermApplicationsAssign, auth.PermIdentityReveal, auth.PermPIIExport,
 		auth.PermWorkflowsRead, auth.PermWorkflowsManage, auth.PermWorkflowsPublish, auth.PermReportsRead, auth.PermReportsExport,
 		auth.PermResultsRelease, auth.PermExamsManage, auth.PermExamsProctor, auth.PermAuditRead, auth.PermAnnouncementsManage, auth.PermAIInterpretation,
-		auth.PermApprovalsEscalation, auth.PermDelegationsManage, auth.PermHistoryReview, auth.PermHistoryManage, auth.PermObjectionsHandle},
+		auth.PermApprovalsEscalation, auth.PermDelegationsManage, auth.PermHistoryReview, auth.PermHistoryManage, auth.PermObjectionsHandle,
+		auth.PermMcuManage, auth.PermMcuRead},
 	"recruiter":      {auth.PermJobsRead, auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermRequisitionsRead},
 	"hiring_manager": {auth.PermApplicationsRead, auth.PermApprovalsDecide, auth.PermRequisitionsRead, auth.PermRequisitionsManage},
 	"examiner":       {auth.PermExamsManage, auth.PermExamsGrade},
@@ -141,6 +142,17 @@ func Seed(ctx context.Context, tx pgx.Tx, slug, pwHash string, keys identity.Key
 			return err
 		}
 		trackWF[t.key] = tw.ID
+	}
+
+	// Klinik MCU fiktif (pekerjaan 2-5).
+	for _, cl := range [][4]string{
+		{"Klinik Sehat Arunika Karawang", "Jl. Industri Raya No. 12, Kawasan Industri Fiktif", "Karawang", "Datang puasa 10 jam, bawa KTP dan surat rujukan."},
+		{"Klinik Pratama Contoh Jakarta", "Jl. Contoh Sehat No. 5", "Jakarta", "Bawa KTP dan surat rujukan; pemeriksaan sekitar 2 jam."},
+	} {
+		if _, err := q.InsertMcuClinic(ctx, sqlc.InsertMcuClinicParams{OrgID: orgID, Name: cl[0], Address: cl[1], City: cl[2], Phone: "021-0000000",
+			Instructions: cl[3], Actor: users["admin@arunika.example"]}); err != nil {
+			return err
+		}
 	}
 
 	type job struct {

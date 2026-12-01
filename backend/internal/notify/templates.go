@@ -34,6 +34,8 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"decision_rejected":      {"Keputusan: tidak dilanjutkan", "Saat recruiter mengirim pemberitahuan keputusan ditolak"},
 	"application_withdrawn":  {"Lamaran ditarik", "Saat kandidat menarik lamaran"},
 	"objection_resolved":     {"Tanggapan keberatan", "Saat staf menyelesaikan keberatan kandidat"},
+	"mcu_scheduled":          {"Rujukan MCU", "Saat HR membuat rujukan MCU untuk kandidat (tanpa data kesehatan)"},
+	"mcu_cancelled":          {"Jadwal MCU dibatalkan", "Saat HR membatalkan rujukan MCU yang masih terjadwal"},
 	"job_content_changed":    {"Perubahan informasi lowongan", "Ke pelamar aktif saat JD atau kualifikasi lowongan tayang diubah"},
 	"job_quota_changed":      {"Kuota lowongan diubah", "Ke hiring manager PTK saat kuota lowongan tayang diubah"},
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},

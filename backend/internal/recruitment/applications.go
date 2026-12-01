@@ -202,8 +202,14 @@ func (h *Handler) MyApplicationTimeline(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
+	// Surat rujukan MCU (pekerjaan 2-5): klinik, jadwal, instruksi, masa berlaku; hasil MCU tidak ditampilkan.
+	mcu, err := h.Q.CandidateMcuReferrals(ctx, app.ID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"jobTitle": app.JobTitle, "status": app.Status, "stageName": app.StageName, "items": items, "version": app.Version,
-		"inReview": hv["inReview"], "objections": hv["objections"], "canObject": hv["canObject"]})
+		"inReview": hv["inReview"], "objections": hv["objections"], "canObject": hv["canObject"], "mcu": mcu})
 }
 
 type withdrawReq struct {
@@ -443,6 +449,11 @@ func (h *Handler) GetApplication(c *gin.Context) {
 			return
 		}
 	}
+	mcu, err := mcuSummary(ctx, h.Q, p, app)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	def, err := workflow.LoadVersion(ctx, h.Q, app.WorkflowVersionID)
 	if err != nil {
 		platform.Fail(c, err)
@@ -527,7 +538,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"candidate": gin.H{"id": app.CandidateUserID, "name": app.CandidateName, "email": app.CandidateEmail},
 		"snapshot":  json.RawMessage(snap.Profile), "snapshotAt": snap.CapturedAt,
 		"history": ts, "approvals": approvals, "approvalCapacities": capacities, "historyReview": review, "onHold": onHold,
-		"noShows": noShows, "noShowOptions": noShowOptions, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
+		"noShows": noShows, "noShowOptions": noShowOptions, "mcu": mcu, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,

@@ -75,6 +75,10 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nKeberatan Anda atas lamaran {{lowongan}} sudah selesai ditinjau. Baca tanggapan tim rekrutmen di:\n{{tautan}}"},
 	"job_content_changed": {Key: "job_content_changed", Version: 1, Subject: "Perubahan informasi lowongan: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nDeskripsi pekerjaan atau kualifikasi lowongan {{lowongan}} yang Anda lamar telah diperbarui. Lamaran Anda tetap berjalan; silakan baca informasi terbaru dan hubungi tim rekrutmen bila ada pertanyaan:\n{{tautan}}"},
+	"mcu_scheduled": {Key: "mcu_scheduled", Version: 1, Subject: "Rujukan MCU: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nAnda dijadwalkan menjalani pemeriksaan kesehatan (MCU) untuk lamaran {{lowongan}} pada {{waktu}}. Surat rujukan berisi nama dan alamat klinik serta instruksi persiapan dapat dibuka dan dicetak di:\n{{tautan}}"},
+	"mcu_cancelled": {Key: "mcu_cancelled", Version: 1, Subject: "Jadwal MCU dibatalkan: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nJadwal pemeriksaan kesehatan (MCU) Anda untuk lamaran {{lowongan}} pada {{waktu}} dibatalkan. Tim rekrutmen akan menghubungi Anda bila ada jadwal baru. Lihat status lamaran:\n{{tautan}}"},
 	"job_quota_changed": {Key: "job_quota_changed", Version: 1, Subject: "Kuota lowongan diubah: {{judul}}",
 		Body: "Halo {{nama}},\n\nKuota lowongan {{judul}} dari PTK Anda diubah dari {{kuota}}. Lihat daftar lowongan:\n{{tautan}}"},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
@@ -150,6 +154,10 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		vars["tautan"] = h.Origin + p.Path
 		tpl := map[string]string{TopicApprovalSLAReminder: "approval_sla_reminder", TopicApprovalSLAEscalated: "approval_sla_escalated"}[ev.Topic]
 		return h.userEmail(ctx, ev, tpl, vars)
+	case "mcu.scheduled":
+		return h.applicationEvent(ctx, ev, "mcu_scheduled", "")
+	case "mcu.cancelled":
+		return h.applicationEvent(ctx, ev, "mcu_cancelled", "")
 	case "job.content_changed":
 		return h.applicationEvent(ctx, ev, "job_content_changed", "")
 	case "job.quota_changed":
