@@ -41,7 +41,7 @@ var rolePerms = map[string][]string{
 		auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermApplicationsAssign, auth.PermIdentityReveal, auth.PermPIIExport,
 		auth.PermWorkflowsRead, auth.PermWorkflowsManage, auth.PermWorkflowsPublish, auth.PermReportsRead, auth.PermReportsExport,
 		auth.PermResultsRelease, auth.PermExamsManage, auth.PermExamsProctor, auth.PermAuditRead, auth.PermAnnouncementsManage, auth.PermAIInterpretation,
-		auth.PermApprovalsEscalation, auth.PermDelegationsManage},
+		auth.PermApprovalsEscalation, auth.PermDelegationsManage, auth.PermHistoryReview, auth.PermHistoryManage, auth.PermObjectionsHandle},
 	"recruiter":      {auth.PermJobsRead, auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermRequisitionsRead},
 	"hiring_manager": {auth.PermApplicationsRead, auth.PermApprovalsDecide, auth.PermRequisitionsRead, auth.PermRequisitionsManage},
 	"examiner":       {auth.PermExamsManage, auth.PermExamsGrade},

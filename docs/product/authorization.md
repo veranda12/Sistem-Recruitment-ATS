@@ -17,6 +17,8 @@ Deny-by-default di service dan di query. Hak akses = gabungan *grant* (permissio
 | exams.proctor (PIN sesi; migrasi 0019) | ya | ya | - | - | - | - |
 | announcements.manage (migrasi 0020) | ya | ya | - | - | - | - |
 | approvals.escalation / approvals.delegate_manage (migrasi 0030) | ya | ya / ya (unit) | - | - | - | - |
+| history.review / history.manage / objections.handle (migrasi 0031) | ya | ya | - | - | - | - |
+| history.review_restricted (memutus Merah, migrasi 0031) | ya | - (tetapkan lewat peran kustom, mis. HR Manager) | - | - | - | - |
 | results.release (khusus) | ya | ya | - | - | - | - |
 | users.manage / roles.manage / settings.manage / credentials.manage (khusus) | ya | - | - | - | - | - |
 | audit.read | ya | ya (unit) | - | - | - | - |
@@ -36,6 +38,8 @@ Scope seed: HR Admin per unit (OPS, TI); Recruiter OPS per unit, Recruiter TI pe
 | Self-approval | Penyetuju bukan pelaku yang memindahkan ke tahap persetujuan; requisition tidak disetujui pemohon | `TestApprovalGuardsOnRealDB`, `TestRequisitionApprovalAndJob` |
 | Delegasi approval | Grant pemberi (`approvals.decide` + `applications.read`, `requisitions.approve` + `requisitions.read`) dimuat untuk penerima selama periode aktif, ditandai atas nama; tanpa delegasi berantai; pencabutan langsung berlaku. Membuat delegasi atas nama orang lain butuh `approvals.delegate_manage` (organisasi, atau unit bila delegasi ber-unit) dan tidak boleh ke diri sendiri. Delegasi tidak memberi `identity.reveal` | `TestDelegationOnBehalfApproval`, `TestDelegationGuards`, `TestRequisitionDelegationAndSLA` |
 | Eskalasi SLA | Pemegang `approvals.escalation` menerima email dan tab *Tereskalasi* untuk scope-nya; tidak otomatis berhak memutus (aturan peran dan kuorum workflow tetap) | `TestApplicationSLASweep` |
+| Need Review dan data histori | Kasus dan rincian lamaran lain mengikuti scope `applications.read`; catatan disiplin dan rujukan bukti hanya untuk `history.review_restricted` (disamarkan untuk yang lain); kandidat hanya melihat "Dalam verifikasi administrasi". Data eks-karyawan: `history.manage` (tanpa NIK utuh di respons) | `TestNeedReviewHoldDecisionAndSLA`, `TestFormerEmployeeCRUDAndImport` |
+| Keberatan | Kandidat hanya atas lamarannya sendiri; staf `objections.handle` dalam scope unit/lowongan lamaran (di luar scope 404) | `TestNoShowAndObjectionReopen` |
 | Rincian audit | `GET /admin/audit` mengirim `detail` hanya untuk allowlist aksi persetujuan (`application.approval`, `requisition.*`, `approval.*`) beserta nama orang yang diwakili, pemberi, dan penerima delegasi; aksi lain `detail = null` karena isinya belum ditinjau untuk privasi | `TestApprovalQADefectRegressions` |
 | Tombol sesuai scope | Detail lamaran mengirim `canNotifyDecision` dan kapasitas approval yang sudah menerapkan aturan setuju-sendiri, sehingga UI tidak menawarkan tindakan yang akan ditolak server | `TestApprovalQADefectRegressions` |
 | Admin aktif terakhir | Lock baris super_admin aktif; cabut/nonaktifkan terakhir -> 409 | `TestAdminAccessSettingsAudit` |

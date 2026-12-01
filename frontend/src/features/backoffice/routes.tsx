@@ -18,6 +18,7 @@ import { RequisitionsPage } from "./interviews";
 import { JobsPage } from "./jobs";
 import { AnnouncementsPage } from "./announcements";
 import { ApprovalsPage, DelegationsPage } from "./approvals";
+import { FormerEmployeesPage, ObjectionsPage } from "./history";
 import { WorkflowEditor, WorkflowsPage } from "./workflows";
 
 // perm: cukup salah satu izin (array) untuk menampilkan menu.
@@ -30,7 +31,9 @@ const items: NavItem[] = [
   { to: "/staf/lowongan", label: "Lowongan", perm: "jobs.read" },
   { to: "/staf/pengumuman", label: "Pengumuman", perm: "announcements.manage" },
   { to: "/staf/permintaan", label: "Permintaan tenaga kerja", perm: "requisitions.read" },
-  { to: "/staf/persetujuan", label: "Persetujuan", perm: ["approvals.decide", "requisitions.approve", "approvals.escalation"] },
+  { to: "/staf/persetujuan", label: "Persetujuan", perm: ["approvals.decide", "requisitions.approve", "approvals.escalation", "history.review", "history.review_restricted", "objections.handle"] },
+  { to: "/staf/keberatan", label: "Keberatan kandidat", perm: "objections.handle" },
+  { to: "/staf/eks-karyawan", label: "Data eks-karyawan", perm: "history.manage" },
   { to: "/staf/delegasi", label: "Delegasi", perm: ["approvals.decide", "requisitions.approve", "approvals.delegate_manage"] },
   { to: "/staf/workflow", label: "Workflow", perm: "workflows.read" },
   { to: "/staf/ujian", label: "Ujian", perm: "exams.manage" },
@@ -122,6 +125,8 @@ export default function BackofficeRoutes() {
             <Route path="permintaan" element={<RequisitionsPage />} />
             <Route path="persetujuan" element={<ApprovalsPage />} />
             <Route path="delegasi" element={<DelegationsPage />} />
+            <Route path="keberatan" element={<ObjectionsPage />} />
+            <Route path="eks-karyawan" element={<FormerEmployeesPage />} />
             <Route path="workflow" element={<WorkflowsPage />} />
             <Route path="workflow/:id" element={<WorkflowEditor />} />
             <Route path="ujian" element={<SchedulesPage />} />

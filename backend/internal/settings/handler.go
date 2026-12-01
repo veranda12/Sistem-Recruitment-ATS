@@ -434,6 +434,11 @@ var Specs = map[string]settingSpec{
 	// Tahap persetujuan workflow boleh menimpa nilai bawaan lewat approval.slaHours.
 	"approval.sla_hours.default":     {"SLA persetujuan lamaran bawaan (jam)", intRange(1, 720)},
 	"approval.sla_hours.requisition": {"SLA persetujuan PTK (jam)", intRange(1, 720)},
+	// Need Review histori (BRD 4.4): bawaan Kuning 48 jam, Merah 72 jam (recruitment.DefaultReviewSLA*).
+	"history.review_sla_hours.KUNING": {"SLA Need Review Kuning (jam)", intRange(1, 720)},
+	"history.review_sla_hours.MERAH":  {"SLA Restricted Review Merah (jam)", intRange(1, 720)},
+	// Tenggat penanganan keberatan kandidat (BRD 4.5), bawaan 14 hari.
+	"objection.sla_days": {"Tenggat penanganan keberatan kandidat (hari)", intRange(1, 30)},
 }
 
 // GET /admin/settings

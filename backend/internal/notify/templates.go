@@ -33,6 +33,7 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"decision_hired":         {"Keputusan: diterima", "Saat recruiter mengirim pemberitahuan keputusan diterima"},
 	"decision_rejected":      {"Keputusan: tidak dilanjutkan", "Saat recruiter mengirim pemberitahuan keputusan ditolak"},
 	"application_withdrawn":  {"Lamaran ditarik", "Saat kandidat menarik lamaran"},
+	"objection_resolved":     {"Tanggapan keberatan", "Saat staf menyelesaikan keberatan kandidat"},
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
 	"approval_sla_escalated": {"Eskalasi persetujuan lewat SLA", "Ke pemegang izin eskalasi saat persetujuan melewati batas waktu"},
 }

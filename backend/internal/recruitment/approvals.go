@@ -36,7 +36,7 @@ const (
 	approvalQueuePath  = "/staf/persetujuan"
 )
 
-var delegationScopes = []string{"all", "application", "requisition"}
+var delegationScopes = []string{"all", "application", "requisition", "history_review"}
 
 // slaHours membaca pengaturan SLA yang berlaku; nilai tidak sah atau belum diatur memakai bawaan.
 func slaHours(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, key string) (int, error) {
@@ -168,7 +168,7 @@ func validateDelegation(r delegationReq, delegator uuid.UUID, now time.Time) map
 		f["delegateUserId"] = "Penerima delegasi harus orang lain."
 	}
 	if !slices.Contains(delegationScopes, r.ScopeKind) {
-		f["scopeKind"] = "Pilih ruang lingkup: semua, lamaran, atau PTK."
+		f["scopeKind"] = "Pilih ruang lingkup: semua, lamaran, PTK, atau review histori."
 	}
 	if n := utf8.RuneCountInString(strings.TrimSpace(r.Reason)); n < 5 || n > 500 {
 		f["reason"] = "Alasan 5 sampai 500 karakter, misalnya cuti tahunan."
@@ -395,7 +395,7 @@ func (h *Handler) RevokeDelegation(c *gin.Context) {
 // ---- Antrean persetujuan
 
 type queueItem struct {
-	Kind       string        `json:"kind"` // application | requisition
+	Kind       string        `json:"kind"` // application | requisition | history_review | objection
 	ID         uuid.UUID     `json:"id"`
 	Version    int32         `json:"version"`
 	Title      string        `json:"title"`
@@ -407,6 +407,8 @@ type queueItem struct {
 	SLAHours   *int          `json:"slaHours"`
 	Breached   bool          `json:"breached"`
 	Capacities []capacityDTO `json:"capacities"`
+	// ApplicationID: lamaran terkait untuk kasus Need Review dan keberatan (tautan ke detail).
+	ApplicationID *uuid.UUID `json:"applicationId,omitempty"`
 }
 
 // appQueueItems: lamaran di tahap approval dalam scope; onlyActionable = hanya yang masih bisa diputus principal.
@@ -485,6 +487,80 @@ func (h *Handler) reqQueueItems(ctx context.Context, p *auth.Principal, s auth.S
 	return out, nil
 }
 
+func mergeScopes(a, b auth.Scope) auth.Scope {
+	return auth.Scope{OrgWide: a.OrgWide || b.OrgWide, Units: append(append([]uuid.UUID{}, a.Units...), b.Units...),
+		Jobs: append(append([]uuid.UUID{}, a.Jobs...), b.Jobs...)}
+}
+
+var reviewStageName = map[string]string{CategoryYellow: "Need Review Kuning", CategoryRed: "Restricted Review Merah"}
+
+// reviewQueueItems: kasus Need Review terbuka dalam scope; kapasitas mengikuti izin per kategori (termasuk delegasi).
+func (h *Handler) reviewQueueItems(ctx context.Context, p *auth.Principal, s auth.Scope, onlyActionable, onlyBreached bool) ([]queueItem, error) {
+	out := []queueItem{}
+	if s.Empty() {
+		return out, nil
+	}
+	yellow, red, err := reviewSLAHours(ctx, h.Q, h.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := h.Q.ListOpenHistoryReviews(ctx, sqlc.ListOpenHistoryReviewsParams{OrgID: h.OrgID, OrgWide: s.OrgWide, UnitIds: s.Units, JobIds: s.Jobs})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if onlyBreached && !r.Breached {
+			continue
+		}
+		job, appID := r.JobID, r.ApplicationID
+		caps := approvalCapacities(p, reviewPerm(r.Category), auth.Resource{Unit: r.UnitID, Job: &job}, nil, func(uuid.UUID) bool { return false })
+		if onlyActionable && len(caps) == 0 {
+			continue
+		}
+		hours := yellow
+		if r.Category == CategoryRed {
+			hours = red
+		}
+		due := r.OpenedAt.Add(time.Duration(hours) * time.Hour)
+		out = append(out, queueItem{Kind: "history_review", ID: r.ID, ApplicationID: &appID, Version: r.Version, Title: r.JobTitle,
+			Subtitle: r.CandidateName, UnitName: r.UnitName, StageName: reviewStageName[r.Category], EnteredAt: r.OpenedAt, DueAt: &due,
+			SLAHours: &hours, Breached: r.Breached, Capacities: caps})
+	}
+	return out, nil
+}
+
+// objectionQueueItems: keberatan belum selesai dalam scope objections.handle (tanpa delegasi).
+func (h *Handler) objectionQueueItems(ctx context.Context, p *auth.Principal, s auth.Scope, onlyBreached bool) ([]queueItem, error) {
+	out := []queueItem{}
+	if s.Empty() {
+		return out, nil
+	}
+	hours, err := objectionSLAHours(ctx, h.Q, h.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := h.Q.ListObjections(ctx, sqlc.ListObjectionsParams{OrgID: h.OrgID, OrgWide: s.OrgWide, UnitIds: s.Units, JobIds: s.Jobs})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if onlyBreached && !r.Breached {
+			continue
+		}
+		caps := []capacityDTO{}
+		job, appID := r.JobID, r.ApplicationID
+		if p.Can(auth.PermObjectionsHandle, auth.Resource{Unit: r.UnitID, Job: &job}) {
+			caps = append(caps, capacityDTO{Name: p.Name})
+		}
+		due := r.CreatedAt.Add(time.Duration(hours) * time.Hour)
+		hrs := hours
+		out = append(out, queueItem{Kind: "objection", ID: r.ID, ApplicationID: &appID, Version: r.Version, Title: r.JobTitle,
+			Subtitle: r.CandidateName, UnitName: r.UnitName, StageName: "Keberatan kandidat", EnteredAt: r.CreatedAt, DueAt: &due,
+			SLAHours: &hrs, Breached: r.Breached, Capacities: caps})
+	}
+	return out, nil
+}
+
 // GET /approvals/queue: items = yang bisa saya putuskan (termasuk lewat delegasi); escalated = yang lewat SLA dalam
 // scope approvals.escalation. Urut dari batas waktu terdekat.
 func (h *Handler) ApprovalQueue(c *gin.Context) {
@@ -511,6 +587,17 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 		return
 	}
 	items = append(items, reqs...)
+	reviews, err := h.reviewQueueItems(ctx, p, mergeScopes(p.Scope(auth.PermHistoryReview), p.Scope(auth.PermHistoryRestricted)), true, false)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	objs, err := h.objectionQueueItems(ctx, p, p.Scope(auth.PermObjectionsHandle), false)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	items = append(append(items, reviews...), objs...)
 	escalated := []queueItem{}
 	canEscalation := p.CanAny(auth.PermApprovalsEscalation)
 	if canEscalation {
@@ -525,7 +612,17 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 			platform.Fail(c, err)
 			return
 		}
-		escalated = append(a, r...)
+		rv, err := h.reviewQueueItems(ctx, p, es, false, true)
+		if err != nil {
+			platform.Fail(c, err)
+			return
+		}
+		ob, err := h.objectionQueueItems(ctx, p, es, true)
+		if err != nil {
+			platform.Fail(c, err)
+			return
+		}
+		escalated = append(append(append(a, r...), rv...), ob...)
 	}
 	byDue := func(a, b queueItem) int {
 		da, db := a.EnteredAt, b.EnteredAt
@@ -625,6 +722,9 @@ func SweepApprovalSLA(ctx context.Context, pool *pgxpool.Pool, orgID uuid.UUID, 
 		if err != nil {
 			slog.Error("pencatatan lewat SLA lamaran gagal", "application_id", d.ID.String(), "err", err.Error())
 		}
+	}
+	if err := sweepReviewsAndObjections(ctx, pool, q, orgID, org.Timezone, asOf, &n); err != nil {
+		return n, err
 	}
 	reqs, err := q.DueRequisitions(ctx, sqlc.DueRequisitionsParams{OrgID: orgID, SlaHours: int32(reqH), AsOf: asOf, Lim: 100})
 	if err != nil {
@@ -756,4 +856,134 @@ func breachRequisition(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, tz
 	return true, platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: orgID, ActorKind: "system", Action: "approval.sla_breached",
 		TargetType: "requisition", TargetID: d.ID.String(), ScopeUnit: &d.UnitID,
 		Detail: map[string]any{"entryRef": d.EntryRef, "dueAt": due, "slaHours": hours, "reminders": len(approvers), "escalations": len(esc)}})
+}
+
+// sweepReviewsAndObjections: lewat SLA untuk kasus Need Review (Kuning/Merah) dan keberatan kandidat (pekerjaan 2-2).
+// Sama dengan persetujuan: dicatat sekali, pengingat ke pemutus (dan delegate untuk review), eskalasi, tanpa efek ke lamaran.
+func sweepReviewsAndObjections(ctx context.Context, pool *pgxpool.Pool, q *sqlc.Queries, orgID uuid.UUID, tz string, asOf time.Time, n *int) error {
+	yellow, red, err := reviewSLAHours(ctx, q, orgID)
+	if err != nil {
+		return err
+	}
+	revs, err := q.DueHistoryReviews(ctx, sqlc.DueHistoryReviewsParams{OrgID: orgID, KuningHours: int32(yellow), MerahHours: int32(red), AsOf: asOf, Lim: 100})
+	if err != nil {
+		return err
+	}
+	for _, d := range revs {
+		hours := yellow
+		if d.Category == CategoryRed {
+			hours = red
+		}
+		err := platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
+			done, err := breachHistoryReview(ctx, sqlc.New(tx), orgID, tz, hours, d)
+			if done {
+				*n++
+			}
+			return err
+		})
+		if err != nil {
+			slog.Error("pencatatan lewat SLA review histori gagal", "review_id", d.ID.String(), "err", err.Error())
+		}
+	}
+	objH, err := objectionSLAHours(ctx, q, orgID)
+	if err != nil {
+		return err
+	}
+	objs, err := q.DueObjections(ctx, sqlc.DueObjectionsParams{OrgID: orgID, SlaHours: int32(objH), AsOf: asOf, Lim: 100})
+	if err != nil {
+		return err
+	}
+	for _, d := range objs {
+		err := platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
+			done, err := breachObjection(ctx, sqlc.New(tx), orgID, tz, objH, d)
+			if done {
+				*n++
+			}
+			return err
+		})
+		if err != nil {
+			slog.Error("pencatatan lewat SLA keberatan gagal", "objection_id", d.ID.String(), "err", err.Error())
+		}
+	}
+	return nil
+}
+
+func breachHistoryReview(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, tz string, hours int, d sqlc.DueHistoryReviewsRow) (bool, error) {
+	if _, err := q.LockApplication(ctx, d.ApplicationID); err != nil {
+		return false, err
+	}
+	rv, err := q.LockHistoryReview(ctx, sqlc.LockHistoryReviewParams{ID: d.ID, OrgID: orgID})
+	if err != nil {
+		return false, err
+	}
+	if rv.Status != "open" {
+		return false, nil
+	}
+	due := d.OpenedAt.Add(time.Duration(hours) * time.Hour)
+	id, err := q.InsertSLABreach(ctx, sqlc.InsertSLABreachParams{OrgID: orgID, SubjectType: "history_review", SubjectID: d.ID, EntryRef: 0,
+		UnitID: d.UnitID, DueAt: due, SlaHours: int32(hours)})
+	if platform.IsNoRows(err) || (err == nil && id == 0) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	reviewers, err := usersWith(ctx, q, orgID, reviewPerm(d.Category), nil, d.UnitID, &d.JobID)
+	if err != nil {
+		return false, err
+	}
+	reviewers, err = withDelegates(ctx, q, reviewers, "history_review", d.UnitID)
+	if err != nil {
+		return false, err
+	}
+	esc, err := usersWith(ctx, q, orgID, auth.PermApprovalsEscalation, nil, d.UnitID, &d.JobID)
+	if err != nil {
+		return false, err
+	}
+	vars := map[string]string{"judul": "lamaran " + d.JobTitle, "tahap": reviewStageName[d.Category], "waktu": whenLabel(due, tz)}
+	if err := enqueueSLANotices(ctx, q, orgID, "history_review", d.ID.String(), slaNotice{reviewers, esc}, vars); err != nil {
+		return false, err
+	}
+	return true, platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: orgID, ActorKind: "system", Action: "approval.sla_breached",
+		TargetType: "application", TargetID: d.ApplicationID.String(), ScopeUnit: &d.UnitID,
+		Detail: map[string]any{"subjectType": "history_review", "reviewId": d.ID.String(), "category": d.Category, "dueAt": due,
+			"slaHours": hours, "reminders": len(reviewers), "escalations": len(esc)}})
+}
+
+func breachObjection(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, tz string, hours int, d sqlc.DueObjectionsRow) (bool, error) {
+	if _, err := q.LockApplication(ctx, d.ApplicationID); err != nil {
+		return false, err
+	}
+	o, err := q.LockObjection(ctx, sqlc.LockObjectionParams{ID: d.ID, OrgID: orgID})
+	if err != nil {
+		return false, err
+	}
+	if o.Status == "resolved" {
+		return false, nil
+	}
+	due := d.CreatedAt.Add(time.Duration(hours) * time.Hour)
+	id, err := q.InsertSLABreach(ctx, sqlc.InsertSLABreachParams{OrgID: orgID, SubjectType: "objection", SubjectID: d.ID, EntryRef: 0,
+		UnitID: d.UnitID, DueAt: due, SlaHours: int32(hours)})
+	if platform.IsNoRows(err) || (err == nil && id == 0) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	handlers, err := usersWith(ctx, q, orgID, auth.PermObjectionsHandle, nil, d.UnitID, &d.JobID)
+	if err != nil {
+		return false, err
+	}
+	esc, err := usersWith(ctx, q, orgID, auth.PermApprovalsEscalation, nil, d.UnitID, &d.JobID)
+	if err != nil {
+		return false, err
+	}
+	vars := map[string]string{"judul": "keberatan atas lamaran " + d.JobTitle, "tahap": "Keberatan kandidat", "waktu": whenLabel(due, tz)}
+	if err := enqueueSLANotices(ctx, q, orgID, "objection", d.ID.String(), slaNotice{handlers, esc}, vars); err != nil {
+		return false, err
+	}
+	return true, platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: orgID, ActorKind: "system", Action: "approval.sla_breached",
+		TargetType: "application", TargetID: d.ApplicationID.String(), ScopeUnit: &d.UnitID,
+		Detail: map[string]any{"subjectType": "objection", "objectionId": d.ID.String(), "dueAt": due, "slaHours": hours,
+			"reminders": len(handlers), "escalations": len(esc)}})
 }

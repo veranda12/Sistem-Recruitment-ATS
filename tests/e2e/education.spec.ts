@@ -40,8 +40,10 @@ test("staf melihat kategori Kuning beserta alasannya pada lamaran ulang di track
 
   await login(page, "hr.ops@arunika.example");
   await page.goto(`/staf/lamaran/${baru.body.applicationId}`);
-  await expect(page.getByText("Kuning: perlu ditinjau")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Kategori histori/ })).toContainText("Kuning: perlu ditinjau");
   await expect(page.getByText(/Perlu ditinjau manusia; bukan penolakan otomatis\./)).toBeVisible();
-  await expect(page.getByText(/Ditolak di track Operator pada/)).toBeVisible();
+  await expect(page.getByText(/Ditolak di track Operator pada/).first()).toBeVisible();
+  // Sejak pekerjaan 2-2 (R-H1) lamaran Kuning juga ditahan di Need Review sampai HR memutus.
+  await expect(page.getByRole("region", { name: "Need Review" })).toContainText("Menunggu keputusan");
   await expect(page.getByRole("link", { name: "Operator Produksi" }).first()).toBeVisible();
 });

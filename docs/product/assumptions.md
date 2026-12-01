@@ -42,7 +42,11 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | SLA persetujuan (BRD 4.4) | Jam kalender, bukan hari kerja (belum ada kalender libur); lamaran 48 jam bawaan (`approval.sla_hours.default`, dapat ditimpa per tahap workflow), PTK 48 jam (`approval.sla_hours.requisition`); Kuning 48 / Merah 72 menyusul bersama antrean Need Review (pekerjaan 2-2) | HR |
 | Pengingat dan eskalasi | Sekali per entri tahap saat lewat SLA (tanpa pengingat berulang); eskalasi ke pemegang `approvals.escalation` di scope (seed: HR Admin unit dan Super Admin); penerima eskalasi tidak otomatis berhak memutus | HR |
 | Delegasi approval | Maksimal 90 hari; lingkup lamaran, PTK, atau keduanya, opsional per unit; penerima ikut mendapat hak baca lamaran/PTK pemberi selama periode (tanpa buka NIK) | HR + Legal |
-| Kategori Merah (eks-karyawan) | Belum tersedia: butuh data disiplin eks-karyawan dan integrasi HRIS | HR + Legal |
+| Need Review (BRD 4.2-4.4) | Kuning 48 jam (`history.review_sla_hours.KUNING`), Merah 72 jam (`.MERAH`), jam kalender; lamaran Kuning/Merah ditahan sampai diputus manusia; tidak ada lolos/gugur otomatis | HR |
+| Pemutus Merah | Bawaan hanya Super Admin (`history.review_restricted`); pelanggan membuat peran kustom (mis. HR Manager) berisi izin itu **dan menambahkan kunci perannya ke `MFA_REQUIRED_ROLES`** karena peran kustom tidak otomatis wajib MFA | HR + Legal |
+| Data eks-karyawan | Diisi HR manual/impor CSV (tanpa integrasi HRIS, lihat 2-7); NIK disimpan sebagai blind index + 4 digit terakhir saja; rotasi kunci blind index memerlukan impor ulang | HR + TI |
+| Keberatan kandidat | Tenggat 14 hari (`objection.sla_days`); buka kembali lamaran hanya untuk penolakan otomatis/lewat review histori, maksimal 30 hari, lowongan masih terbit | HR + Legal |
+| R-H4 temuan fisik, koreksi NIK berapproval (UAT-16) | Belum tersedia: R-H4 bersama MCU (2-5) setelah persetujuan HR/Legal/HSE; UAT-16 diusulkan masuk 2-10 | HR |
 
 ## Organisasi fiktif seed
 

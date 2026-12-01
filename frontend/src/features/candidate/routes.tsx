@@ -537,6 +537,14 @@ function ApplicationPage() {
               </Alert>
             </div>
           ) : null}
+          {q.data.inReview ? (
+            <div className="mb-6">
+              <Alert tone="info" title="Dalam verifikasi administrasi">
+                Lamaran Anda sedang diverifikasi oleh tim rekrutmen sebelum seleksi dilanjutkan. Anda tidak perlu melakukan apa pun; hasilnya akan
+                terlihat di halaman ini.
+              </Alert>
+            </div>
+          ) : null}
           <h2 className="mb-3 text-[20px]">Riwayat</h2>
           <ol className="border-l-2 border-line pl-5">
             {q.data.items.map((it, i) => (
@@ -554,6 +562,7 @@ function ApplicationPage() {
               </Button>
             </div>
           ) : null}
+          <ObjectionSection applicationId={id} objections={q.data.objections} canObject={q.data.canObject} onDone={q.reload} />
           <Dialog open={open} onOpenChange={setOpen} title="Tarik lamaran?" description="Lamaran yang ditarik tidak dapat diaktifkan kembali untuk lowongan ini.">
             {err ? <Alert tone="danger">{err.message}</Alert> : null}
             <Field label="Alasan">{({ id }) => <Textarea id={id} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />}</Field>
@@ -567,6 +576,95 @@ function ApplicationPage() {
         </div>
       ) : null}
     </PageState>
+  );
+}
+
+const objectionStatus: Record<Schemas["CandidateObjection"]["status"], string> = { open: "Diterima", in_review: "Sedang ditinjau", resolved: "Selesai" };
+
+/** Keberatan atau koreksi atas keputusan (BRD 4.5): ditinjau manusia, tanggapan terlihat di sini. */
+function ObjectionSection({ applicationId, objections, canObject, onDone }: {
+  applicationId: string;
+  objections: Schemas["CandidateObjection"][];
+  canObject: boolean;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const docs = useQuery<{ items: { id: string; fileName: string; scanStatus: string }[] }>(canObject ? "/me/documents" : null);
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState("");
+  const [doc, setDoc] = useState("");
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (objections.length === 0 && !canObject) return null;
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await post(`/me/applications/${applicationId}/objections`, { body, documentId: doc || null });
+      toast("success", "Keberatan terkirim. Tim rekrutmen akan meninjaunya.");
+      setOpen(false);
+      setBody("");
+      onDone();
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label="Keberatan" className="mt-6 border-t border-line pt-6">
+      <h2 className="mb-2 text-[20px]">Keberatan atau koreksi</h2>
+      {objections.length > 0 ? (
+        <ul className="mb-3 divide-y divide-line border-y border-line">
+          {objections.map((o) => (
+            <li key={o.id} className="py-3">
+              <p className="text-sm text-ink-2">
+                Diajukan {fmtDateTime(o.createdAt)} · {objectionStatus[o.status]}
+              </p>
+              <p className="mt-1 whitespace-pre-line text-[15px]">{o.body}</p>
+              {o.status === "resolved" ? (
+                <p className="mt-2 text-[15px]">
+                  <span className="font-semibold">Tanggapan ({o.outcome === "upheld" ? "dikabulkan" : "tidak dikabulkan"}):</span> {o.response}
+                  {o.reopened ? " Lamaran Anda dibuka kembali." : ""}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {canObject ? (
+        <>
+          <p className="mb-2 text-[15px] text-ink-2">Bila Anda merasa keputusan atau data yang dipakai tidak tepat, ajukan keberatan. Keberatan ditinjau oleh petugas, bukan sistem otomatis.</p>
+          <Button variant="secondary" onClick={() => { setErr(null); setOpen(true); }}>
+            Ajukan keberatan
+          </Button>
+        </>
+      ) : null}
+      <Dialog open={open} onOpenChange={setOpen} title="Ajukan keberatan" description="Jelaskan apa yang menurut Anda tidak tepat beserta alasannya.">
+        {err && Object.keys(err.fieldErrors).length === 0 ? <Alert tone="danger">{err.message}</Alert> : null}
+        <Field label="Uraian" required hint="20 sampai 4000 karakter." error={err?.fieldErrors.body}>
+          {({ id, invalid }) => <Textarea id={id} invalid={invalid} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />}
+        </Field>
+        <Field label="Dokumen pendukung" hint="Pilih dari dokumen yang sudah Anda unggah di profil." error={err?.fieldErrors.documentId}>
+          {({ id }) => (
+            <Select id={id} value={doc} onChange={(e) => setDoc(e.target.value)}>
+              <option value="">Tanpa lampiran</option>
+              {docs.data?.items.filter((d) => d.scanStatus === "clean").map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fileName}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={() => setOpen(false)}>Batal</Button>
+          <Button variant="primary" busy={busy} onClick={save}>
+            Kirim keberatan
+          </Button>
+        </div>
+      </Dialog>
+    </section>
   );
 }
 

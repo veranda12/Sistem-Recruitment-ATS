@@ -71,6 +71,8 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nPersetujuan untuk {{judul}} (tahap {{tahap}}) belum diputuskan dan sudah melewati batas waktu {{waktu}}. Sistem tidak meloloskan atau menolak secara otomatis. Mohon beri keputusan di antrean persetujuan:\n{{tautan}}"},
 	"approval_sla_escalated": {Key: "approval_sla_escalated", Version: 1, Subject: "Eskalasi persetujuan: {{judul}}",
 		Body: "Halo {{nama}},\n\nPersetujuan untuk {{judul}} (tahap {{tahap}}) melewati batas waktu {{waktu}} tanpa keputusan. Anda menerima eskalasi ini sebagai penanggung jawab: hubungi penyetuju, atau atur delegasi bila penyetuju berhalangan. Lihat antrean persetujuan:\n{{tautan}}"},
+	"objection_resolved": {Key: "objection_resolved", Version: 1, Subject: "Tanggapan keberatan: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nKeberatan Anda atas lamaran {{lowongan}} sudah selesai ditinjau. Baca tanggapan tim rekrutmen di:\n{{tautan}}"},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nLamaran Anda untuk posisi {{lowongan}} sudah ditarik sesuai permintaan Anda."},
 }
@@ -144,6 +146,8 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		vars["tautan"] = h.Origin + p.Path
 		tpl := map[string]string{TopicApprovalSLAReminder: "approval_sla_reminder", TopicApprovalSLAEscalated: "approval_sla_escalated"}[ev.Topic]
 		return h.userEmail(ctx, ev, tpl, vars)
+	case "objection.resolved":
+		return h.applicationEvent(ctx, ev, "objection_resolved", "")
 	case "exam.invited":
 		return h.applicationEvent(ctx, ev, "exam_invited", "")
 	case "exam.result_released":

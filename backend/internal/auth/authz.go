@@ -40,6 +40,10 @@ const (
 	PermAIInterpretation    = "ai.interpretation"
 	PermApprovalsEscalation = "approvals.escalation"
 	PermDelegationsManage   = "approvals.delegate_manage"
+	PermHistoryReview       = "history.review"
+	PermHistoryRestricted   = "history.review_restricted"
+	PermHistoryManage       = "history.manage"
+	PermObjectionsHandle    = "objections.handle"
 )
 
 var PermissionCatalog = map[string]string{
@@ -61,6 +65,10 @@ var PermissionCatalog = map[string]string{
 	PermAIInterpretation:    "Meminta dan meninjau interpretasi AI hasil psikotes",
 	PermApprovalsEscalation: "Menerima eskalasi persetujuan yang lewat SLA",
 	PermDelegationsManage:   "Mengelola delegasi persetujuan atas nama pengguna lain",
+	PermHistoryReview:       "Memutus kasus Need Review Kuning",
+	PermHistoryRestricted:   "Memutus kasus Restricted Review Merah",
+	PermHistoryManage:       "Mengelola data eks-karyawan untuk histori",
+	PermObjectionsHandle:    "Menangani keberatan kandidat",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.
