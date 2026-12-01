@@ -13,6 +13,73 @@ import (
 	"github.com/google/uuid"
 )
 
+const dueAmendments = `-- name: DueAmendments :many
+SELECT m.id, r.unit_id, r.title, r.number, m.requested_by, m.approval_level, m.level_entered_at AS entered_at,
+       extract(epoch FROM m.level_entered_at)::bigint AS entry_ref
+FROM requisition_amendments m
+JOIN requisitions r ON r.id = m.requisition_id
+WHERE m.org_id = $1 AND m.status = 'submitted'
+  AND m.level_entered_at + make_interval(hours => $2::int) <= $3::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM approval_sla_breaches b
+                  WHERE b.subject_type = 'requisition_amendment' AND b.subject_id = m.id
+                    AND b.entry_ref = extract(epoch FROM m.level_entered_at)::bigint)
+ORDER BY m.level_entered_at
+LIMIT $4::int
+`
+
+type DueAmendmentsParams struct {
+	OrgID    uuid.UUID `json:"orgId"`
+	SlaHours int32     `json:"slaHours"`
+	AsOf     time.Time `json:"asOf"`
+	Lim      int32     `json:"lim"`
+}
+
+type DueAmendmentsRow struct {
+	ID            uuid.UUID `json:"id"`
+	UnitID        uuid.UUID `json:"unitId"`
+	Title         string    `json:"title"`
+	Number        string    `json:"number"`
+	RequestedBy   uuid.UUID `json:"requestedBy"`
+	ApprovalLevel int16     `json:"approvalLevel"`
+	EnteredAt     time.Time `json:"enteredAt"`
+	EntryRef      int64     `json:"entryRef"`
+}
+
+// Amandemen headcount yang lewat SLA di level berjalan; SLA sama dengan PTK.
+func (q *Queries) DueAmendments(ctx context.Context, arg DueAmendmentsParams) ([]DueAmendmentsRow, error) {
+	rows, err := q.db.Query(ctx, dueAmendments,
+		arg.OrgID,
+		arg.SlaHours,
+		arg.AsOf,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DueAmendmentsRow{}
+	for rows.Next() {
+		var i DueAmendmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UnitID,
+			&i.Title,
+			&i.Number,
+			&i.RequestedBy,
+			&i.ApprovalLevel,
+			&i.EnteredAt,
+			&i.EntryRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dueApplicationApprovals = `-- name: DueApplicationApprovals :many
 SELECT a.id, a.unit_id, a.job_id, a.stage_key, t.id AS entry_ref, t.created_at AS entered_at, sla.hours::int AS sla_hours
 FROM job_applications a
@@ -84,14 +151,16 @@ func (q *Queries) DueApplicationApprovals(ctx context.Context, arg DueApplicatio
 }
 
 const dueRequisitions = `-- name: DueRequisitions :many
-SELECT r.id, r.unit_id, r.title, r.requested_by, r.submitted_at::timestamptz AS submitted_at,
-       extract(epoch FROM r.submitted_at)::bigint AS entry_ref
+SELECT r.id, r.unit_id, r.title, r.number, r.requested_by, r.approval_level,
+       coalesce(r.level_entered_at, r.submitted_at)::timestamptz AS entered_at,
+       extract(epoch FROM coalesce(r.level_entered_at, r.submitted_at))::bigint AS entry_ref
 FROM requisitions r
-WHERE r.org_id = $1 AND r.status = 'submitted' AND r.submitted_at IS NOT NULL
-  AND r.submitted_at + make_interval(hours => $2::int) <= $3::timestamptz
+WHERE r.org_id = $1 AND r.status = 'submitted' AND coalesce(r.level_entered_at, r.submitted_at) IS NOT NULL
+  AND coalesce(r.level_entered_at, r.submitted_at) + make_interval(hours => $2::int) <= $3::timestamptz
   AND NOT EXISTS (SELECT 1 FROM approval_sla_breaches b
-                  WHERE b.subject_type = 'requisition' AND b.subject_id = r.id AND b.entry_ref = extract(epoch FROM r.submitted_at)::bigint)
-ORDER BY r.submitted_at
+                  WHERE b.subject_type = 'requisition' AND b.subject_id = r.id
+                    AND b.entry_ref = extract(epoch FROM coalesce(r.level_entered_at, r.submitted_at))::bigint)
+ORDER BY entered_at
 LIMIT $4::int
 `
 
@@ -103,15 +172,18 @@ type DueRequisitionsParams struct {
 }
 
 type DueRequisitionsRow struct {
-	ID          uuid.UUID `json:"id"`
-	UnitID      uuid.UUID `json:"unitId"`
-	Title       string    `json:"title"`
-	RequestedBy uuid.UUID `json:"requestedBy"`
-	SubmittedAt time.Time `json:"submittedAt"`
-	EntryRef    int64     `json:"entryRef"`
+	ID            uuid.UUID `json:"id"`
+	UnitID        uuid.UUID `json:"unitId"`
+	Title         string    `json:"title"`
+	Number        string    `json:"number"`
+	RequestedBy   uuid.UUID `json:"requestedBy"`
+	ApprovalLevel int16     `json:"approvalLevel"`
+	EnteredAt     time.Time `json:"enteredAt"`
+	EntryRef      int64     `json:"entryRef"`
 }
 
-// PTK diajukan yang lewat SLA. entry_ref = detik epoch submitted_at (unik per pengajuan).
+// PTK diajukan yang lewat SLA di level yang sedang berjalan (pekerjaan 2-4: SLA dihitung sejak masuk level itu).
+// entered_at = level_entered_at, atau submitted_at untuk PTK yang diajukan binary lama. entry_ref = detik epoch entered_at.
 func (q *Queries) DueRequisitions(ctx context.Context, arg DueRequisitionsParams) ([]DueRequisitionsRow, error) {
 	rows, err := q.db.Query(ctx, dueRequisitions,
 		arg.OrgID,
@@ -130,8 +202,10 @@ func (q *Queries) DueRequisitions(ctx context.Context, arg DueRequisitionsParams
 			&i.ID,
 			&i.UnitID,
 			&i.Title,
+			&i.Number,
 			&i.RequestedBy,
-			&i.SubmittedAt,
+			&i.ApprovalLevel,
+			&i.EnteredAt,
 			&i.EntryRef,
 		); err != nil {
 			return nil, err
@@ -151,7 +225,7 @@ SELECT EXISTS (
     LEFT JOIN job_openings j ON j.id = a.job_id
     WHERE a.user_id = $1 AND a.revoked_at IS NULL
       AND (($2::text IN ('all', 'application') AND rp.permission_key = 'approvals.decide')
-        OR ($2::text IN ('all', 'requisition') AND rp.permission_key = 'requisitions.approve')
+        OR ($2::text IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.approve_mgmt'))
         OR ($2::text IN ('all', 'history_review') AND rp.permission_key IN ('history.review', 'history.review_restricted')))
       AND ($3::uuid IS NULL
         OR (a.job_id IS NULL AND (a.unit_id IS NULL OR a.unit_id = $3))
@@ -311,7 +385,7 @@ LEFT JOIN job_openings j ON j.id = a.job_id
 WHERE d.delegate_user_id = $1
   AND d.revoked_at IS NULL AND d.starts_at <= now() AND now() < d.ends_at
   AND ((d.scope_kind IN ('all', 'application') AND rp.permission_key IN ('approvals.decide', 'applications.read'))
-    OR (d.scope_kind IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.read'))
+    OR (d.scope_kind IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.approve_mgmt', 'requisitions.read'))
     OR (d.scope_kind IN ('all', 'history_review') AND rp.permission_key IN ('history.review', 'history.review_restricted', 'applications.read')))
   AND (d.unit_id IS NULL
     OR (a.job_id IS NULL AND (a.unit_id IS NULL OR a.unit_id = d.unit_id))
@@ -446,6 +520,84 @@ func (q *Queries) ListDelegations(ctx context.Context, arg ListDelegationsParams
 	return items, nil
 }
 
+const listPendingAmendments = `-- name: ListPendingAmendments :many
+SELECT m.id, m.version, m.requisition_id, r.unit_id, r.title, r.number, m.headcount_from, m.headcount_to, m.reason,
+       m.requested_by, rq.display_name AS requested_by_name, un.name AS unit_name, m.approval_level, m.approval_levels,
+       m.level_entered_at AS entered_at,
+       EXISTS (SELECT 1 FROM approval_sla_breaches b WHERE b.subject_type = 'requisition_amendment' AND b.subject_id = m.id
+               AND b.entry_ref = extract(epoch FROM m.level_entered_at)::bigint)::bool AS breached
+FROM requisition_amendments m
+JOIN requisitions r ON r.id = m.requisition_id
+JOIN users rq ON rq.id = m.requested_by
+JOIN units un ON un.id = r.unit_id
+WHERE m.org_id = $1 AND m.status = 'submitted'
+  AND ($2::bool OR r.unit_id = ANY($3::uuid[]))
+ORDER BY m.level_entered_at
+LIMIT 500
+`
+
+type ListPendingAmendmentsParams struct {
+	OrgID   uuid.UUID   `json:"orgId"`
+	OrgWide bool        `json:"orgWide"`
+	UnitIds []uuid.UUID `json:"unitIds"`
+}
+
+type ListPendingAmendmentsRow struct {
+	ID              uuid.UUID `json:"id"`
+	Version         int32     `json:"version"`
+	RequisitionID   uuid.UUID `json:"requisitionId"`
+	UnitID          uuid.UUID `json:"unitId"`
+	Title           string    `json:"title"`
+	Number          string    `json:"number"`
+	HeadcountFrom   int32     `json:"headcountFrom"`
+	HeadcountTo     int32     `json:"headcountTo"`
+	Reason          string    `json:"reason"`
+	RequestedBy     uuid.UUID `json:"requestedBy"`
+	RequestedByName string    `json:"requestedByName"`
+	UnitName        string    `json:"unitName"`
+	ApprovalLevel   int16     `json:"approvalLevel"`
+	ApprovalLevels  int16     `json:"approvalLevels"`
+	EnteredAt       time.Time `json:"enteredAt"`
+	Breached        bool      `json:"breached"`
+}
+
+func (q *Queries) ListPendingAmendments(ctx context.Context, arg ListPendingAmendmentsParams) ([]ListPendingAmendmentsRow, error) {
+	rows, err := q.db.Query(ctx, listPendingAmendments, arg.OrgID, arg.OrgWide, arg.UnitIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingAmendmentsRow{}
+	for rows.Next() {
+		var i ListPendingAmendmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.RequisitionID,
+			&i.UnitID,
+			&i.Title,
+			&i.Number,
+			&i.HeadcountFrom,
+			&i.HeadcountTo,
+			&i.Reason,
+			&i.RequestedBy,
+			&i.RequestedByName,
+			&i.UnitName,
+			&i.ApprovalLevel,
+			&i.ApprovalLevels,
+			&i.EnteredAt,
+			&i.Breached,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPendingApprovalApplications = `-- name: ListPendingApprovalApplications :many
 SELECT a.id, a.version, a.unit_id, a.job_id, a.stage_key, s.name AS stage_name, j.title AS job_title, un.name AS unit_name,
        c.display_name AS candidate_name, t.id AS entry_ref, t.created_at AS entered_at, t.actor_user_id AS entered_by,
@@ -546,10 +698,13 @@ func (q *Queries) ListPendingApprovalApplications(ctx context.Context, arg ListP
 }
 
 const listPendingRequisitions = `-- name: ListPendingRequisitions :many
-SELECT r.id, r.version, r.unit_id, r.title, r.headcount, r.requested_by, rq.display_name AS requested_by_name,
-       un.name AS unit_name, r.submitted_at, coalesce(r.submitted_at, r.updated_at)::timestamptz AS entered_at,
+SELECT r.id, r.version, r.unit_id, r.title, r.number, r.headcount, r.requested_by, rq.display_name AS requested_by_name,
+       un.name AS unit_name, r.approval_level, r.approval_levels,
+       coalesce(r.level_entered_at, r.submitted_at) AS sla_from,
+       coalesce(r.level_entered_at, r.submitted_at, r.updated_at)::timestamptz AS entered_at,
        EXISTS (SELECT 1 FROM approval_sla_breaches b WHERE b.subject_type = 'requisition' AND b.subject_id = r.id
-               AND r.submitted_at IS NOT NULL AND b.entry_ref = extract(epoch FROM r.submitted_at)::bigint)::bool AS breached
+               AND coalesce(r.level_entered_at, r.submitted_at) IS NOT NULL
+               AND b.entry_ref = extract(epoch FROM coalesce(r.level_entered_at, r.submitted_at))::bigint)::bool AS breached
 FROM requisitions r
 JOIN users rq ON rq.id = r.requested_by
 JOIN units un ON un.id = r.unit_id
@@ -570,16 +725,20 @@ type ListPendingRequisitionsRow struct {
 	Version         int32      `json:"version"`
 	UnitID          uuid.UUID  `json:"unitId"`
 	Title           string     `json:"title"`
+	Number          string     `json:"number"`
 	Headcount       int32      `json:"headcount"`
 	RequestedBy     uuid.UUID  `json:"requestedBy"`
 	RequestedByName string     `json:"requestedByName"`
 	UnitName        string     `json:"unitName"`
-	SubmittedAt     *time.Time `json:"submittedAt"`
+	ApprovalLevel   int16      `json:"approvalLevel"`
+	ApprovalLevels  int16      `json:"approvalLevels"`
+	SlaFrom         *time.Time `json:"slaFrom"`
 	EnteredAt       time.Time  `json:"enteredAt"`
 	Breached        bool       `json:"breached"`
 }
 
-// Bahan antrean: PTK diajukan dalam scope unit. submitted_at NULL = diajukan sebelum migrasi 0030 (tanpa SLA).
+// Bahan antrean: PTK diajukan dalam scope unit. sla_from = masuk level berjalan; NULL (diajukan sebelum migrasi 0030)
+// = tanpa SLA.
 func (q *Queries) ListPendingRequisitions(ctx context.Context, arg ListPendingRequisitionsParams) ([]ListPendingRequisitionsRow, error) {
 	rows, err := q.db.Query(ctx, listPendingRequisitions, arg.OrgID, arg.OrgWide, arg.UnitIds)
 	if err != nil {
@@ -594,11 +753,14 @@ func (q *Queries) ListPendingRequisitions(ctx context.Context, arg ListPendingRe
 			&i.Version,
 			&i.UnitID,
 			&i.Title,
+			&i.Number,
 			&i.Headcount,
 			&i.RequestedBy,
 			&i.RequestedByName,
 			&i.UnitName,
-			&i.SubmittedAt,
+			&i.ApprovalLevel,
+			&i.ApprovalLevels,
+			&i.SlaFrom,
 			&i.EnteredAt,
 			&i.Breached,
 		); err != nil {

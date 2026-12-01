@@ -76,6 +76,10 @@ type requisitionReq struct {
 	Line           string  `json:"line"`
 	TargetJoinDate *string `json:"targetJoinDate"`
 	ReasonCategory string  `json:"reasonCategory"`
+	// Pekerjaan 2-4 (BRD 3.1): lama kontrak PKWT, job description, dan kualifikasi wajib untuk PTK baru.
+	ContractMonths *int32 `json:"contractMonths"`
+	JobDescription string `json:"jobDescription"`
+	Qualifications string `json:"qualifications"`
 }
 
 // POST /requisitions: permintaan tenaga kerja internal (belum publikasi). Pembuat menjadi hiring manager bila perannya HM.
@@ -104,6 +108,21 @@ func (h *Handler) CreateRequisition(c *gin.Context) {
 	}
 	if !slices.Contains(reasonCategories, req.ReasonCategory) {
 		f["reasonCategory"] = "Pilih alasan: penambahan, penggantian, atau proyek_baru."
+	}
+	jd := strings.TrimSpace(req.JobDescription)
+	if n := utf8.RuneCountInString(jd); n < 20 || n > 8000 {
+		f["jobDescription"] = "Job description 20 sampai 8000 karakter."
+	}
+	kualifikasi := strings.TrimSpace(req.Qualifications)
+	if n := utf8.RuneCountInString(kualifikasi); n < 10 || n > 8000 {
+		f["qualifications"] = "Kualifikasi 10 sampai 8000 karakter."
+	}
+	var kontrak *int32
+	if req.EmploymentType == "contract" {
+		if req.ContractMonths == nil || *req.ContractMonths < 1 || *req.ContractMonths > 60 {
+			f["contractMonths"] = "Lama kontrak PKWT 1 sampai 60 bulan."
+		}
+		kontrak = req.ContractMonths
 	}
 	lineBersih := strings.TrimSpace(req.Line)
 	if utf8.RuneCountInString(lineBersih) > 100 {
@@ -153,13 +172,15 @@ func (h *Handler) CreateRequisition(c *gin.Context) {
 		var err error
 		r, err = q.CreateRequisition(ctx, sqlc.CreateRequisitionParams{OrgID: h.OrgID, UnitID: unit.ID, LocationID: loc.ID, Title: strings.TrimSpace(req.Title),
 			Headcount: req.Headcount, EmploymentType: req.EmploymentType, Justification: req.Justification, RequestedBy: p.UserID, HiringManagerID: hm,
-			Track: req.Track, Line: line, TargetJoinDate: target, ReasonCategory: &req.ReasonCategory})
+			Track: req.Track, Line: line, TargetJoinDate: target, ReasonCategory: &req.ReasonCategory,
+			ContractMonths: kontrak, JobDescription: jd, Qualifications: kualifikasi})
 		if err != nil {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "requisition.create",
 			TargetType: "requisition", TargetID: r.ID.String(), ScopeUnit: &unit.ID, RequestID: platform.RequestID(c),
-			Detail: map[string]any{"track": req.Track, "headcount": req.Headcount, "reasonCategory": req.ReasonCategory}})
+			Detail: map[string]any{"number": r.Number, "track": req.Track, "headcount": req.Headcount, "reasonCategory": req.ReasonCategory,
+				"employmentType": req.EmploymentType, "contractMonths": kontrak}})
 	})
 	if err != nil {
 		platform.Fail(c, err)
@@ -182,7 +203,8 @@ func hariIniOrganisasi(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID) (t
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC), nil
 }
 
-// RequisitionAction: submit (pemohon), approve/reject (requisitions.approve di unit, bukan pemohon sendiri), cancel (pemohon).
+// RequisitionAction: submit (pemohon; level wajib dibekukan), approve/reject di level berjalan (level 1 requisitions.approve,
+// level 2 requisitions.approve_mgmt; bukan pemohon, bukan pemutus level sebelumnya), cancel (pemohon).
 func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		p := auth.Current(c)
@@ -198,6 +220,11 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 		}
 		if err := platform.BindJSON(c, &req); err != nil {
 			platform.Fail(c, err)
+			return
+		}
+		// Penyaring kasar setara RequireAnyPerm: tanpa izin memutus level mana pun = 403 sebelum objek diperiksa.
+		if (action == "approve" || action == "reject") && !p.CanAny(auth.PermRequisitionsApprove) && !p.CanAny(auth.PermRequisitionsMgmt) {
+			platform.Fail(c, platform.ErrForbidden())
 			return
 		}
 		ctx := c.Request.Context()
@@ -221,52 +248,53 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 			if !slices.Contains(from, r.Status) {
 				return platform.ErrConflict("invalid_status", "Status permintaan tidak memungkinkan tindakan ini.")
 			}
+			detail := map[string]any{"number": r.Number}
 			switch action {
 			case "submit", "cancel":
 				if r.RequestedBy != p.UserID {
 					return platform.ErrForbidden()
 				}
 			case "approve", "reject":
-				if !p.Can(auth.PermRequisitionsApprove, auth.Resource{Unit: r.UnitID}) {
-					return platform.ErrForbidden()
-				}
-				if r.RequestedBy == p.UserID {
-					return platform.ErrConflict("self_approval", "Anda tidak dapat menyetujui permintaan Anda sendiri.")
-				}
-				// Diri sendiri atau atas nama pemberi delegasi; pemohon PTK tidak boleh diwakili.
-				caps := approvalCapacities(p, auth.PermRequisitionsApprove, auth.Resource{Unit: r.UnitID}, nil, func(u uuid.UUID) bool { return u == r.RequestedBy })
-				if len(caps) == 0 {
-					return platform.ErrConflict("self_approval", "Pemohon PTK tidak dapat diwakili dalam persetujuan PTK-nya sendiri.")
-				}
-				capa, err := pickCapacity(caps, req.OnBehalfOf)
+				detail["level"], detail["levels"] = r.ApprovalLevel, r.ApprovalLevels
+				out, onBehalf, err = decideRequisition(ctx, q, h.OrgID, p, r, action, req.Version, req.Note, req.OnBehalfOf)
 				if err != nil {
 					return err
 				}
-				onBehalf = capa.OnBehalfOf
-				if action == "reject" && len(strings.TrimSpace(req.Note)) < 5 {
-					return platform.ErrValidation(map[string]string{"note": "Alasan penolakan wajib diisi."})
-				}
 			}
-			if action == "submit" && r.TargetJoinDate != nil {
-				hari, err := hariIniOrganisasi(ctx, q, h.OrgID)
+			var levels int16 = 1
+			if action == "submit" {
+				if r.TargetJoinDate != nil {
+					hari, err := hariIniOrganisasi(ctx, q, h.OrgID)
+					if err != nil {
+						return err
+					}
+					if r.TargetJoinDate.Before(hari) {
+						return platform.ErrValidation(map[string]string{"targetJoinDate": "Tanggal target masuk tidak boleh di masa lalu."})
+					}
+				}
+				minMgmt, err := mgmtMinHeadcount(ctx, q, h.OrgID)
 				if err != nil {
 					return err
 				}
-				if r.TargetJoinDate.Before(hari) {
-					return platform.ErrValidation(map[string]string{"targetJoinDate": "Tanggal target masuk tidak boleh di masa lalu."})
+				levels = approvalLevelsFor(r.Headcount, minMgmt)
+				detail["levels"] = levels
+			}
+			if action == "submit" || action == "cancel" {
+				out, err = q.SetRequisitionStatus(ctx, sqlc.SetRequisitionStatusParams{ID: id, Status: to, DecidedBy: &p.UserID, Note: req.Note,
+					ExpectedVersion: req.Version, ApprovalLevels: levels})
+				if platform.IsNoRows(err) {
+					return platform.ErrConflict("stale_version", "Permintaan sudah diubah orang lain. Muat ulang.")
+				}
+				if err != nil {
+					return err
 				}
 			}
-			out, err = q.SetRequisitionStatus(ctx, sqlc.SetRequisitionStatusParams{ID: id, Status: to, DecidedBy: &p.UserID, Note: req.Note,
-				ExpectedVersion: req.Version, DecidedOnBehalfOf: onBehalf})
-			if platform.IsNoRows(err) {
-				return platform.ErrConflict("stale_version", "Permintaan sudah diubah orang lain. Muat ulang.")
-			}
-			if err != nil {
-				return err
+			if action == "approve" && out.Status == "submitted" {
+				detail["advancedTo"] = out.ApprovalLevel
 			}
 			return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "requisition." + action,
 				TargetType: "requisition", TargetID: id.String(), ScopeUnit: &r.UnitID, Reason: req.Note, RequestID: platform.RequestID(c),
-				Detail: onBehalfDetail(map[string]any{}, onBehalf)})
+				Detail: onBehalfDetail(detail, onBehalf)})
 		})
 		if err != nil {
 			platform.Fail(c, err)

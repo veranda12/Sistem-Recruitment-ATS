@@ -365,7 +365,7 @@ func TestRequisitionDelegationAndSLA(t *testing.T) {
 	rec := e.client().mustLogin("rekruter.ops@arunika.example")
 	ptk := func(title string) string {
 		r := hm.do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": title, "headcount": 2,
-			"employmentType": "contract", "justification": "Uji SLA", "track": "OPERATOR", "reasonCategory": "penambahan"})
+			"employmentType": "contract", "justification": "Uji SLA", "track": "OPERATOR", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"})
 		expect(t, r, 201, "buat PTK")
 		id := idOf(r, "id")
 		expect(t, hm.do("POST", "/requisitions/"+id+"/submit", map[string]any{"version": 1}), 200, "ajukan PTK")

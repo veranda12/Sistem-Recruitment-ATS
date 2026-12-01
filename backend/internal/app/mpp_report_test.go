@@ -25,7 +25,7 @@ const mppDay = 24 * time.Hour
 func (e *env) ptkPada(t *testing.T, hm, hr *client, track string, headcount int, title string, decided time.Time) string {
 	t.Helper()
 	r := hm.do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": title, "headcount": headcount,
-		"employmentType": "contract", "justification": "Uji MPP", "track": track, "reasonCategory": "penambahan"})
+		"employmentType": "contract", "justification": "Uji MPP", "track": track, "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"})
 	expect(t, r, 201, "buat PTK "+title)
 	id := idOf(r, "id")
 	expect(t, hm.do("POST", "/requisitions/"+id+"/submit", map[string]any{"version": 1}), 200, "ajukan PTK")
@@ -107,7 +107,7 @@ func TestMPPReportCountsAndFilters(t *testing.T) {
 	// 7. PTK draft, diajukan, ditolak, dibatalkan (decided_at dipatok di rentang) tidak muncul.
 	mk := func(title string) string {
 		r := hm.do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": title, "headcount": 1,
-			"employmentType": "contract", "justification": "Uji", "track": "OPERATOR", "reasonCategory": "penambahan"})
+			"employmentType": "contract", "justification": "Uji", "track": "OPERATOR", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"})
 		expect(t, r, 201, "buat "+title)
 		return idOf(r, "id")
 	}

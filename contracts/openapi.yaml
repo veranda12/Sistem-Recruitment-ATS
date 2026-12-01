@@ -509,7 +509,7 @@ paths:
   /staff/jobs/{id}:
     patch:
       tags: [staf]
-      summary: Ubah kuota lowongan (jobs.manage; hanya kuota). Di luar scope 404; lowongan closed 422; expectedVersion basi 409. Dicatat di audit (job.quota_update). Kuota yang sama dengan nilai saat ini mengembalikan 200 tanpa menaikkan versi dan tanpa audit.
+      summary: Ubah kuota lowongan (jobs.manage; hanya kuota). Di luar scope 404; lowongan closed 422; expectedVersion basi 409. Dicatat di audit (job.quota_update). Kuota yang sama dengan nilai saat ini mengembalikan 200 tanpa menaikkan versi dan tanpa audit. Total kuota lowongan aktif dalam satu PTK tidak boleh melebihi headcount (422 quota); tambah headcount lewat amandemen PTK. Lowongan tayang - versi dicatat (job_content_versions kind quota) dan hiring manager PTK diberi tahu (job.quota_changed).
       parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -525,6 +525,56 @@ paths:
         "200": { description: Kuota diubah }
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /staff/jobs/{id}/content:
+    get:
+      tags: [staf]
+      summary: JD/kualifikasi terkini dan riwayat perubahan lowongan tayang, terbaru dulu (jobs.read dalam scope; di luar scope 404)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [description, requirements, version, status, versions]
+                properties:
+                  description: { type: string }
+                  requirements: { type: string }
+                  version: { type: integer }
+                  status: { type: string, enum: [draft, published, closed] }
+                  versions: { type: array, items: { $ref: "#/components/schemas/JobContentVersion" } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [staf]
+      summary: Ubah JD (description) dan kualifikasi (requirements) lowongan draft/published (jobs.manage). Lowongan tayang - alasan wajib, versi dicatat, pelamar aktif diberi tahu (job.content_changed). Tanpa perubahan = 200 tanpa menaikkan versi. Di luar scope 404; closed 409 invalid_status.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, description, requirements]
+              properties:
+                expectedVersion: { type: integer }
+                description: { type: string, maxLength: 20000 }
+                requirements: { type: string, maxLength: 20000 }
+                reason: { type: string, maxLength: 2000, description: Wajib 10 sampai 2000 karakter bila lowongan sudah tayang }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job, notified]
+                properties:
+                  job: { type: object, additionalProperties: true }
+                  notified: { type: integer, description: Jumlah pelamar aktif yang diberi tahu }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version | invalid_status, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
   /applications:
     get:
@@ -2070,23 +2120,80 @@ paths:
           application/json:
             schema:
               type: object
-              required: [unitCode, locationCode, title, headcount, employmentType, track, reasonCategory]
+              required: [unitCode, locationCode, title, headcount, employmentType, track, reasonCategory, jobDescription, qualifications]
               properties:
                 unitCode: { type: string }
                 locationCode: { type: string }
                 title: { type: string }
                 headcount: { type: integer, minimum: 1, maximum: 1000 }
                 employmentType: { $ref: "#/components/schemas/EmploymentType" }
+                contractMonths: { type: [integer, "null"], minimum: 1, maximum: 60, description: Wajib untuk PKWT (employmentType contract); diabaikan untuk jenis lain }
+                jobDescription: { type: string, minLength: 20, maxLength: 8000 }
+                qualifications: { type: string, minLength: 10, maxLength: 8000 }
                 justification: { type: string }
                 track: { $ref: "#/components/schemas/Track" }
                 line: { type: string, maxLength: 100 }
                 targetJoinDate: { type: string, format: date, description: Tidak boleh di masa lalu saat diajukan (submit) }
                 reasonCategory: { $ref: "#/components/schemas/ReasonCategory" }
-      responses: { "201": { description: Dibuat }, "422": { $ref: "#/components/responses/Error" } }
+      responses: { "201": { description: Dibuat; nomor PTK diberikan database (PTK/<tahun>/<urut>) }, "422": { $ref: "#/components/responses/Error" } }
+  /requisitions/{id}:
+    get:
+      tags: [staf]
+      summary: Rincian PTK - jejak keputusan per level, amandemen, kapasitas memutus level berjalan. Hanya pemohon, hiring manager, atau requisitions.read di unit (selain itu 404).
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RequisitionDetail" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /requisitions/{id}/amendments:
+    post:
+      tags: [staf]
+      summary: Ajukan amandemen penambahan headcount PTK yang disetujui (pemohon, hiring manager, atau jobs.manage di unit). Satu amandemen terbuka per PTK. Level wajib dihitung dari headcount baru.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [headcountTo, reason]
+              properties:
+                headcountTo: { type: integer, maximum: 1000, description: Harus lebih besar dari headcount saat ini }
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        "201": { description: Diajukan }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | amendment_open, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /requisition-amendments/{id}/{action}:
+    post:
+      tags: [staf]
+      summary: approve/reject di level berjalan (level 1 requisitions.approve, level 2 requisitions.approve_mgmt; bukan pengaju, bukan pemutus level sebelumnya), cancel oleh pengaju. Persetujuan level terakhir menaikkan headcount PTK.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [approve, reject, cancel] } }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
+                note: { type: string, description: Wajib minimal 5 karakter untuk reject }
+                onBehalfOf: { type: [string, "null"], format: uuid }
+      responses:
+        "200": { description: OK }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | self_approval | same_approver | stale_version | requisition_changed, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /requisitions/{id}/{action}:
     post:
       tags: [staf]
-      summary: submit/cancel (pemohon), approve/reject (requisitions.approve di unit; pemohon tidak boleh menyetujui sendiri)
+      summary: submit/cancel (pemohon), approve/reject di level berjalan (level 1 requisitions.approve, level 2 requisitions.approve_mgmt bila headcount >= requisition.mgmt_min_headcount saat diajukan; pemohon dan pemutus level sebelumnya tidak boleh memutus). Approve di level yang belum terakhir mengembalikan PTK tetap submitted dengan approvalLevel naik.
       parameters:
         - { $ref: "#/components/parameters/Id" }
         - { name: action, in: path, required: true, schema: { type: string, enum: [submit, cancel, approve, reject] } }
@@ -2105,7 +2212,7 @@ paths:
       responses:
         "200": { description: OK }
         "403": { description: approval_not_permitted (tidak memegang delegasi dari onBehalfOf), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
-        "409": { description: invalid_status | self_approval | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "409": { description: invalid_status | self_approval | same_approver | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { description: targetJoinDate sudah lewat saat submit, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /history-reviews/{id}/decide:
     post:
@@ -3314,8 +3421,9 @@ components:
       type: object
       required: [kind, id, version, title, subtitle, unitName, stageName, enteredAt, dueAt, slaHours, breached, capacities]
       properties:
-        kind: { type: string, enum: [application, requisition, history_review, objection] }
+        kind: { type: string, enum: [application, requisition, requisition_amendment, history_review, objection] }
         applicationId: { type: string, format: uuid, description: Lamaran terkait (history_review, objection) }
+        requisitionId: { type: string, format: uuid, description: PTK induk (requisition_amendment) }
         id: { type: string, format: uuid }
         version: { type: integer }
         title: { type: string, description: Judul lowongan atau PTK }
@@ -3327,6 +3435,82 @@ components:
         slaHours: { type: [integer, "null"] }
         breached: { type: boolean, description: Sudah tercatat lewat SLA dan dieskalasi }
         capacities: { type: array, items: { $ref: "#/components/schemas/ApprovalCapacity" } }
+    RequisitionApproval:
+      type: object
+      required: [level, levelName, decision, note, decidedByName, onBehalfOfName, amendmentId, createdAt]
+      properties:
+        level: { type: integer, enum: [1, 2] }
+        levelName: { type: string, enum: [HR, Manajemen] }
+        decision: { type: string, enum: [approved, rejected] }
+        note: { type: string }
+        decidedByName: { type: string }
+        onBehalfOfName: { type: [string, "null"] }
+        amendmentId: { type: [string, "null"], format: uuid, description: null = keputusan atas PTK; terisi = atas amandemen }
+        createdAt: { type: string, format: date-time }
+    RequisitionAmendment:
+      type: object
+      required: [id, headcountFrom, headcountTo, reason, status, approvalLevel, approvalLevels, version, requestedByName, createdAt, decidedAt, canCancel, capacities]
+      properties:
+        id: { type: string, format: uuid }
+        headcountFrom: { type: integer }
+        headcountTo: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [submitted, approved, rejected, cancelled] }
+        approvalLevel: { type: integer }
+        approvalLevels: { type: integer }
+        version: { type: integer }
+        requestedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, "null"], format: date-time }
+        canCancel: { type: boolean }
+        capacities: { type: array, items: { $ref: "#/components/schemas/ApprovalCapacity" } }
+    Requisition:
+      type: object
+      required: [id, number, title, headcount, employmentType, contractMonths, jobDescription, qualifications, status, track, approvalLevel, approvalLevels, version]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, description: "PTK/<tahun>/<urut>, diberikan database" }
+        title: { type: string }
+        headcount: { type: integer }
+        employmentType: { $ref: "#/components/schemas/EmploymentType" }
+        contractMonths: { type: [integer, "null"], description: Lama kontrak PKWT (bulan) }
+        jobDescription: { type: string }
+        qualifications: { type: string }
+        status: { type: string, enum: [draft, submitted, approved, rejected, cancelled] }
+        track: { $ref: "#/components/schemas/Track" }
+        approvalLevel: { type: integer, description: Level yang sedang menunggu keputusan }
+        approvalLevels: { type: integer, description: Jumlah level wajib, dibekukan saat diajukan }
+        version: { type: integer }
+    RequisitionDetail:
+      type: object
+      required: [requisition, approvals, amendments, capacities, stageName, canAmend]
+      properties:
+        requisition: { $ref: "#/components/schemas/Requisition" }
+        approvals: { type: array, items: { $ref: "#/components/schemas/RequisitionApproval" } }
+        amendments: { type: array, items: { $ref: "#/components/schemas/RequisitionAmendment" } }
+        capacities: { type: array, items: { $ref: "#/components/schemas/ApprovalCapacity" }, description: Kapasitas principal memutus level berjalan PTK }
+        stageName: { type: string }
+        canAmend: { type: boolean }
+    JobContentVersion:
+      type: object
+      required: [jobVersion, kind, changes, reason, notified, changedByName, createdAt]
+      properties:
+        jobVersion: { type: integer }
+        kind: { type: string, enum: [content, quota] }
+        changes:
+          type: object
+          description: "{field: {from, to}} untuk description, requirements, atau quota"
+          additionalProperties:
+            type: object
+            required: [from, to]
+            properties:
+              from: {}
+              to: {}
+        reason: { type: string }
+        notified: { type: integer }
+        changedByName: { type: string }
+        createdAt: { type: string, format: date-time }
     ApprovalQueue:
       type: object
       required: [items, escalated, canEscalation, now]

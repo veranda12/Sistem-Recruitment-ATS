@@ -15,7 +15,7 @@ LEFT JOIN job_openings j ON j.id = a.job_id
 WHERE d.delegate_user_id = $1
   AND d.revoked_at IS NULL AND d.starts_at <= now() AND now() < d.ends_at
   AND ((d.scope_kind IN ('all', 'application') AND rp.permission_key IN ('approvals.decide', 'applications.read'))
-    OR (d.scope_kind IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.read'))
+    OR (d.scope_kind IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.approve_mgmt', 'requisitions.read'))
     OR (d.scope_kind IN ('all', 'history_review') AND rp.permission_key IN ('history.review', 'history.review_restricted', 'applications.read')))
   AND (d.unit_id IS NULL
     OR (a.job_id IS NULL AND (a.unit_id IS NULL OR a.unit_id = d.unit_id))
@@ -57,7 +57,7 @@ SELECT EXISTS (
     LEFT JOIN job_openings j ON j.id = a.job_id
     WHERE a.user_id = @user_id AND a.revoked_at IS NULL
       AND ((@scope_kind::text IN ('all', 'application') AND rp.permission_key = 'approvals.decide')
-        OR (@scope_kind::text IN ('all', 'requisition') AND rp.permission_key = 'requisitions.approve')
+        OR (@scope_kind::text IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.approve_mgmt'))
         OR (@scope_kind::text IN ('all', 'history_review') AND rp.permission_key IN ('history.review', 'history.review_restricted')))
       AND (sqlc.narg(unit_id)::uuid IS NULL
         OR (a.job_id IS NULL AND (a.unit_id IS NULL OR a.unit_id = sqlc.narg(unit_id)))
@@ -84,15 +84,32 @@ ORDER BY t.created_at
 LIMIT @lim::int;
 
 -- name: DueRequisitions :many
--- PTK diajukan yang lewat SLA. entry_ref = detik epoch submitted_at (unik per pengajuan).
-SELECT r.id, r.unit_id, r.title, r.requested_by, r.submitted_at::timestamptz AS submitted_at,
-       extract(epoch FROM r.submitted_at)::bigint AS entry_ref
+-- PTK diajukan yang lewat SLA di level yang sedang berjalan (pekerjaan 2-4: SLA dihitung sejak masuk level itu).
+-- entered_at = level_entered_at, atau submitted_at untuk PTK yang diajukan binary lama. entry_ref = detik epoch entered_at.
+SELECT r.id, r.unit_id, r.title, r.number, r.requested_by, r.approval_level,
+       coalesce(r.level_entered_at, r.submitted_at)::timestamptz AS entered_at,
+       extract(epoch FROM coalesce(r.level_entered_at, r.submitted_at))::bigint AS entry_ref
 FROM requisitions r
-WHERE r.org_id = @org_id AND r.status = 'submitted' AND r.submitted_at IS NOT NULL
-  AND r.submitted_at + make_interval(hours => @sla_hours::int) <= @as_of::timestamptz
+WHERE r.org_id = @org_id AND r.status = 'submitted' AND coalesce(r.level_entered_at, r.submitted_at) IS NOT NULL
+  AND coalesce(r.level_entered_at, r.submitted_at) + make_interval(hours => @sla_hours::int) <= @as_of::timestamptz
   AND NOT EXISTS (SELECT 1 FROM approval_sla_breaches b
-                  WHERE b.subject_type = 'requisition' AND b.subject_id = r.id AND b.entry_ref = extract(epoch FROM r.submitted_at)::bigint)
-ORDER BY r.submitted_at
+                  WHERE b.subject_type = 'requisition' AND b.subject_id = r.id
+                    AND b.entry_ref = extract(epoch FROM coalesce(r.level_entered_at, r.submitted_at))::bigint)
+ORDER BY entered_at
+LIMIT @lim::int;
+
+-- name: DueAmendments :many
+-- Amandemen headcount yang lewat SLA di level berjalan; SLA sama dengan PTK.
+SELECT m.id, r.unit_id, r.title, r.number, m.requested_by, m.approval_level, m.level_entered_at AS entered_at,
+       extract(epoch FROM m.level_entered_at)::bigint AS entry_ref
+FROM requisition_amendments m
+JOIN requisitions r ON r.id = m.requisition_id
+WHERE m.org_id = @org_id AND m.status = 'submitted'
+  AND m.level_entered_at + make_interval(hours => @sla_hours::int) <= @as_of::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM approval_sla_breaches b
+                  WHERE b.subject_type = 'requisition_amendment' AND b.subject_id = m.id
+                    AND b.entry_ref = extract(epoch FROM m.level_entered_at)::bigint)
+ORDER BY m.level_entered_at
 LIMIT @lim::int;
 
 -- name: InsertSLABreach :one
@@ -152,15 +169,34 @@ ORDER BY t.created_at
 LIMIT 500;
 
 -- name: ListPendingRequisitions :many
--- Bahan antrean: PTK diajukan dalam scope unit. submitted_at NULL = diajukan sebelum migrasi 0030 (tanpa SLA).
-SELECT r.id, r.version, r.unit_id, r.title, r.headcount, r.requested_by, rq.display_name AS requested_by_name,
-       un.name AS unit_name, r.submitted_at, coalesce(r.submitted_at, r.updated_at)::timestamptz AS entered_at,
+-- Bahan antrean: PTK diajukan dalam scope unit. sla_from = masuk level berjalan; NULL (diajukan sebelum migrasi 0030)
+-- = tanpa SLA.
+SELECT r.id, r.version, r.unit_id, r.title, r.number, r.headcount, r.requested_by, rq.display_name AS requested_by_name,
+       un.name AS unit_name, r.approval_level, r.approval_levels,
+       coalesce(r.level_entered_at, r.submitted_at) AS sla_from,
+       coalesce(r.level_entered_at, r.submitted_at, r.updated_at)::timestamptz AS entered_at,
        EXISTS (SELECT 1 FROM approval_sla_breaches b WHERE b.subject_type = 'requisition' AND b.subject_id = r.id
-               AND r.submitted_at IS NOT NULL AND b.entry_ref = extract(epoch FROM r.submitted_at)::bigint)::bool AS breached
+               AND coalesce(r.level_entered_at, r.submitted_at) IS NOT NULL
+               AND b.entry_ref = extract(epoch FROM coalesce(r.level_entered_at, r.submitted_at))::bigint)::bool AS breached
 FROM requisitions r
 JOIN users rq ON rq.id = r.requested_by
 JOIN units un ON un.id = r.unit_id
 WHERE r.org_id = @org_id AND r.status = 'submitted'
   AND (@org_wide::bool OR r.unit_id = ANY(@unit_ids::uuid[]))
 ORDER BY entered_at
+LIMIT 500;
+
+-- name: ListPendingAmendments :many
+SELECT m.id, m.version, m.requisition_id, r.unit_id, r.title, r.number, m.headcount_from, m.headcount_to, m.reason,
+       m.requested_by, rq.display_name AS requested_by_name, un.name AS unit_name, m.approval_level, m.approval_levels,
+       m.level_entered_at AS entered_at,
+       EXISTS (SELECT 1 FROM approval_sla_breaches b WHERE b.subject_type = 'requisition_amendment' AND b.subject_id = m.id
+               AND b.entry_ref = extract(epoch FROM m.level_entered_at)::bigint)::bool AS breached
+FROM requisition_amendments m
+JOIN requisitions r ON r.id = m.requisition_id
+JOIN users rq ON rq.id = m.requested_by
+JOIN units un ON un.id = r.unit_id
+WHERE m.org_id = @org_id AND m.status = 'submitted'
+  AND (@org_wide::bool OR r.unit_id = ANY(@unit_ids::uuid[]))
+ORDER BY m.level_entered_at
 LIMIT 500;

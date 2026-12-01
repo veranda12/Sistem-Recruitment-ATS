@@ -79,6 +79,20 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Bersamaan | Sweep mengunci lamaran/PTK dengan lock yang sama dengan engine lalu memeriksa ulang entri tahap; tabel breach unik membuat sweep aman diulang dan paralel |
 | Tes | Unit `TestValidateDelegation`, `TestApprovalCapacitiesAndPick`, `TestDelegationStatus`; integrasi `TestDelegationOnBehalfApproval`, `TestDelegationGuards`, `TestApplicationSLASweep`, `TestRequisitionDelegationAndSLA`; E2E `approval.spec.ts` |
 
+### PTK lanjutan (pekerjaan 2-4, BRD 3.1, sisa Paket 1 B5/B6/B7)
+
+| Aspek | Isi |
+|---|---|
+| Layar | `/staf/permintaan`: daftar PTK bernomor dengan status per level, form PTK (jenis hubungan kerja PKWTT/PKWT + lama kontrak, job description, kualifikasi), dialog *Rincian* (JD, kualifikasi, keputusan level berjalan, jejak persetujuan, amandemen *Ajukan tambahan kebutuhan*). `/staf/persetujuan` memuat PTK per level dan amandemen PTK. `/staf/lowongan`: dialog *JD dan kualifikasi* (ubah + riwayat perubahan); memilih PTK saat membuat lowongan mengisi deskripsi dan kualifikasi dari PTK |
+| Nomor PTK | `PTK/<tahun>/<urut 4 digit>` per organisasi per tahun (zona waktu organisasi), diberikan trigger `requisition_assign_number` dengan baris penghitung `requisition_counters` yang dikunci, sehingga unik dan tanpa balapan; binary lama pun mendapat nomor. PTK lama diberi nomor saat migrasi menurut urutan dibuat |
+| Hubungan kerja | `employment_type` tetap (`full_time` = PKWTT, `contract` = PKWT, `internship`, `part_time`); PKWT wajib `contract_months` 1-60; ketentuan PKWT lebih rinci (pasal, tanda tangan) di 2-6 |
+| JD dan kualifikasi | Wajib untuk PTK baru (20-8000 dan 10-8000 karakter); PTK lama boleh kosong dan tetap dapat diajukan |
+| Approval bertingkat | Level 1 HR (`requisitions.approve`), level 2 Manajemen (`requisitions.approve_mgmt`, bawaan Super Admin). Level 2 wajib bila headcount >= `requisition.mgmt_min_headcount` (bawaan 10; 0 = tidak dipakai). Jumlah level dibekukan saat diajukan. PTK tetap `submitted` sampai level terakhir; penolakan di level mana pun mengakhiri PTK. Pemohon tidak boleh memutus atau diwakili; pemutus level sebelumnya tidak boleh memutus level berikutnya (empat mata, 409 `same_approver`). Jejak per level di `requisition_approvals` (append-only). Delegasi lingkup `requisition` membawa kedua izin; SLA (`approval.sla_hours.requisition`) dihitung sejak masuk level berjalan (`level_entered_at`), pengingat ke pemegang izin level itu |
+| Amandemen | Kuota lowongan tetap <= headcount (B5 diselesaikan, bukan dikecualikan): tambah headcount lewat `requisition_amendments` (hanya naik, alasan wajib, satu terbuka per PTK), approval bertingkat yang sama (level dihitung dari headcount baru), SLA + eskalasi, pengaju tidak boleh memutus; level terakhir menaikkan `requisitions.headcount` |
+| Versi lowongan | `PUT /staff/jobs/{id}/content` mengubah deskripsi (JD) dan syarat (kualifikasi) lowongan draft/published. Lowongan tayang: alasan wajib, `job_content_versions` (append-only, `{field: {from, to}}`), email `job_content_changed` ke pelamar aktif (satu event outbox per lamaran). Perubahan kuota lowongan tayang juga berversi dan dikabarkan ke hiring manager PTK (`job_quota_changed`, B6); kandidat tidak diberi tahu |
+| API | `GET /requisitions/{id}`, `POST /requisitions/{id}/amendments`, `POST /requisition-amendments/{id}/{approve,reject,cancel}`, `GET|PUT /staff/jobs/{id}/content`; antrean `kind = requisition_amendment` |
+| Tes | Unit `TestApprovalLevels`; integrasi `TestRequisitionNumberAndFields` (termasuk 20 insert paralel), `TestRequisitionTwoLevelApproval`, `TestRequisitionLevelSLA`, `TestRequisitionAmendment`, `TestJobContentVersioning`; E2E `ptk.spec.ts` |
+
 ### Histori NIK lanjutan, Need Review, no-show, keberatan (pekerjaan 2-2, BRD 4.1-4.5, B.4, K-03, K-11, UAT-13/19/20)
 
 | Aspek | Isi |

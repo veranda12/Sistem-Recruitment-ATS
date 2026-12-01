@@ -1,3 +1,4 @@
+import { JobContentDialog } from "./jobContent";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError, patch, post, type Schemas } from "../../lib/api";
@@ -8,7 +9,16 @@ import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Sele
 
 type Job = Schemas["StaffJob"];
 // Permintaan tenaga kerja dari GET /requisitions. Hanya yang berstatus approved yang bisa dipakai untuk lowongan.
-type Requisition = { id: string; title: string; unitName: string; headcount: number; status: string; track: string };
+type Requisition = {
+  id: string;
+  title: string;
+  unitName: string;
+  headcount: number;
+  status: string;
+  track: string;
+  jobDescription: string;
+  qualifications: string;
+};
 
 // Kunci workflow template per track (seed). Memilih track mengisi kunci ini; bisa diubah manual.
 const workflowOf: Record<string, string> = { OPERATOR: "track-operator", STAFF: "track-staff", MT_S1_D4: "track-mt-s1-d4" };
@@ -46,6 +56,7 @@ export function JobsPage() {
   const [kuotaJob, setKuotaJob] = useState<Job | null>(null);
   const [kuota, setKuota] = useState("");
   const [kuotaErr, setKuotaErr] = useState<ApiError | null>(null);
+  const [contentJob, setContentJob] = useState<Job | null>(null);
   // Permintaan tenaga kerja yang disetujui untuk unit terpilih. Pencocokan unit dilakukan server lewat unitCode.
   const reqs = useQuery<{ items: Requisition[] }>(createOpen && can("jobs.manage") && form.unitCode ? `/requisitions?unitCode=${encodeURIComponent(form.unitCode)}` : null);
   const disetujui = (reqs.data?.items ?? []).filter((r) => r.status === "approved");
@@ -73,6 +84,8 @@ export function JobsPage() {
       ...f,
       requisitionId: id,
       track: r?.track ?? "",
+      description: f.description.trim() ? f.description : (r?.jobDescription ?? ""),
+      requirements: f.requirements.trim() ? f.requirements : (r?.qualifications ?? ""),
       workflowKey: r ? (workflowOf[r.track] ?? f.workflowKey) : f.workflowKey,
       minEducation: r ? syaratTrack(r.track, f.minEducation) : f.minEducation,
     }));
@@ -177,6 +190,9 @@ export function JobsPage() {
                     Ubah kuota
                   </Button>
                 ) : null}
+                <Button size="sm" onClick={() => setContentJob(j)}>
+                  JD dan kualifikasi
+                </Button>
                 {can("jobs.publish") && j.status === "draft" ? (
                   <Button size="sm" onClick={() => setConfirm({ job: j, to: "publish" })}>
                     Terbitkan
@@ -223,6 +239,7 @@ export function JobsPage() {
         </div>
       </Dialog>
 
+      {contentJob ? <JobContentDialog job={contentJob} canEdit={can("jobs.manage")} onClose={() => setContentJob(null)} onSaved={q.reload} /> : null}
       <Dialog open={createOpen} onOpenChange={setCreateOpen} title="Buat lowongan" description="Lowongan dibuat sebagai draft dan baru tampil setelah diterbitkan.">
         <div className="flex flex-col gap-3">
           {err && !Object.keys(fe).length ? <Alert tone="danger">{err.message}</Alert> : null}

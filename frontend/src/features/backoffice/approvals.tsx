@@ -12,7 +12,13 @@ type Queue = Schemas["ApprovalQueue"];
 type Item = Schemas["ApprovalQueueItem"];
 type Delegation = Schemas["ApprovalDelegationItem"];
 
-const kindLabel: Record<Item["kind"], string> = { application: "Lamaran", requisition: "PTK", history_review: "Need Review", objection: "Keberatan" };
+const kindLabel: Record<Item["kind"], string> = {
+  application: "Lamaran",
+  requisition: "PTK",
+  requisition_amendment: "Amandemen PTK",
+  history_review: "Need Review",
+  objection: "Keberatan",
+};
 
 /** Status SLA berteks (bukan warna saja). now = jam server dari respons agar tidak bergantung jam perangkat. */
 function slaStatus(it: Item, now: string): { badge: string; text: string } {
@@ -92,16 +98,16 @@ function QueueRow({ it, now, onDone }: { it: Item; now: string; onDone: () => vo
       </p>
       <p className="text-sm text-ink-2">
         {it.unitName} · {it.stageName}
-        {it.kind === "requisition" ? ` · diajukan ${it.subtitle}` : ""} · masuk {fmtDateTime(it.enteredAt)}
+        {it.kind === "requisition" || it.kind === "requisition_amendment" ? ` · diajukan ${it.subtitle}` : ""} · masuk {fmtDateTime(it.enteredAt)}
         {it.dueAt ? ` · batas ${fmtDateTime(it.dueAt)} (${it.slaHours} jam)` : ""}
       </p>
       {delegated.length > 0 ? <p className="mt-1 text-sm">Dapat Anda putuskan atas nama: {delegated.map((c) => c.name).join(", ")} (delegasi)</p> : null}
-      {it.kind === "requisition" && it.capacities.length > 0 ? <RequisitionDecision it={it} onDone={onDone} /> : null}
+      {(it.kind === "requisition" || it.kind === "requisition_amendment") && it.capacities.length > 0 ? <RequisitionDecision it={it} onDone={onDone} /> : null}
     </li>
   );
 }
 
-/** PTK tidak punya halaman detail: keputusan diberikan langsung dari antrean. */
+/** Keputusan PTK dan amandemennya langsung dari antrean (rincian lengkap di halaman Permintaan tenaga kerja). */
 function RequisitionDecision({ it, onDone }: { it: Item; onDone: () => void }) {
   const toast = useToast();
   const [note, setNote] = useState("");
@@ -112,8 +118,10 @@ function RequisitionDecision({ it, onDone }: { it: Item; onDone: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      await post(`/requisitions/${it.id}/${action}`, { version: it.version, note, onBehalfOf: cap || null });
-      toast("success", action === "approve" ? "PTK disetujui." : "PTK ditolak.");
+      const amend = it.kind === "requisition_amendment";
+      const out = await post<{ status: string }>(`${amend ? "/requisition-amendments" : "/requisitions"}/${it.id}/${action}`, { version: it.version, note, onBehalfOf: cap || null });
+      const what = amend ? "Amandemen" : "PTK";
+      toast("success", action === "reject" ? `${what} ditolak.` : out.status === "submitted" ? "Level ini disetujui; menunggu level berikutnya." : `${what} disetujui.`);
       onDone();
     } catch (e) {
       setErr(e as ApiError);
@@ -163,7 +171,7 @@ export function DelegationsPage() {
   const [open, setOpen] = useState(false);
   const [revoking, setRevoking] = useState<Delegation | null>(null);
   const me = session?.user.id;
-  const canCreate = can("approvals.decide") || can("requisitions.approve") || can("approvals.delegate_manage");
+  const canCreate = can("approvals.decide") || can("requisitions.approve") || can("requisitions.approve_mgmt") || can("approvals.delegate_manage");
   return (
     <div className="max-w-5xl">
       <PageHeader

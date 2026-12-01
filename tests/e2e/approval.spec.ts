@@ -16,7 +16,7 @@ test.describe.serial("delegasi dan antrean persetujuan", () => {
     for (const title of [ptk1, ptk2]) {
       const r = await hm.call("POST", "/requisitions", {
         unitCode: "OPS", locationCode: "KRW", title, headcount: 2, employmentType: "contract",
-        justification: "Uji delegasi", track: "OPERATOR", reasonCategory: "penambahan",
+        justification: "Uji delegasi", track: "OPERATOR", jobDescription: "Mengoperasikan dan merawat peralatan sesuai SOP unit.", qualifications: "Minimal SMA/SMK sederajat.", contractMonths: 12, reasonCategory: "penambahan",
       });
       expect(r.status).toBe(201);
       expect((await hm.call("POST", `/requisitions/${r.body.id}/submit`, { version: 1 })).status).toBe(200);
@@ -55,7 +55,7 @@ test.describe.serial("delegasi dan antrean persetujuan", () => {
     // Regresi QA D-06: tombol keputusan di antrean memakai ukuran bawaan (bukan kecil 34 px).
     const box = await item.getByRole("button", { name: "Setujui" }).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
-    await item.getByLabel(`Catatan keputusan untuk ${ptk1}`).fill("Sesuai anggaran, atas nama HR");
+    await item.getByLabel(new RegExp(`^Catatan keputusan untuk PTK/\\d{4}/\\d{4,} ${ptk1}$`)).fill("Sesuai anggaran, atas nama HR");
     await item.getByRole("button", { name: "Setujui" }).click();
     await expect(page.getByText("PTK disetujui.")).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: ptk1 })).toHaveCount(0);

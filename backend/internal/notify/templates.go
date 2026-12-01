@@ -34,6 +34,8 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"decision_rejected":      {"Keputusan: tidak dilanjutkan", "Saat recruiter mengirim pemberitahuan keputusan ditolak"},
 	"application_withdrawn":  {"Lamaran ditarik", "Saat kandidat menarik lamaran"},
 	"objection_resolved":     {"Tanggapan keberatan", "Saat staf menyelesaikan keberatan kandidat"},
+	"job_content_changed":    {"Perubahan informasi lowongan", "Ke pelamar aktif saat JD atau kualifikasi lowongan tayang diubah"},
+	"job_quota_changed":      {"Kuota lowongan diubah", "Ke hiring manager PTK saat kuota lowongan tayang diubah"},
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
 	"approval_sla_escalated": {"Eskalasi persetujuan lewat SLA", "Ke pemegang izin eskalasi saat persetujuan melewati batas waktu"},
 }
@@ -42,7 +44,8 @@ var TemplateCatalog = map[string]TemplateMeta{
 var PlaceholderLabels = map[string]string{
 	"nama": "Nama penerima", "lowongan": "Judul lowongan", "tahap": "Tahap lamaran saat ini", "tautan": "Tautan tindakan",
 	"organisasi": "Nama organisasi", "waktu": "Waktu interview, atau batas waktu persetujuan", "waktu_lama": "Waktu interview sebelumnya",
-	"judul": "Judul lamaran atau PTK yang menunggu persetujuan",
+	"judul": "Judul lamaran, PTK, atau lowongan terkait",
+	"kuota": "Perubahan kuota lowongan (lama menjadi baru)",
 }
 
 // SampleVars dipakai untuk pratinjau; jelas fiktif.
@@ -50,6 +53,7 @@ var SampleVars = map[string]string{
 	"nama": "Nadia Pratama", "lowongan": "Staf Administrasi Operasional", "tahap": "Interview",
 	"tautan": "https://karier.contoh.id/akun/lamaran/contoh", "organisasi": "PT Contoh Sejahtera",
 	"waktu": "24 November 2026 10.00 WIB", "waktu_lama": "23 November 2026 14.00 WIB", "judul": "lamaran Staf Administrasi Operasional",
+	"kuota": "2 menjadi 3",
 }
 
 // essential: placeholder yang membawa informasi wajib (tautan sekali pakai, waktu interview). Bila ada di template

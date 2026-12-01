@@ -13,6 +13,31 @@ import (
 	"github.com/google/uuid"
 )
 
+const activeApplicationIDsForJob = `-- name: ActiveApplicationIDsForJob :many
+SELECT id FROM job_applications WHERE job_id = $1 AND status = 'active' ORDER BY id
+`
+
+// Pelamar yang masih berjalan pada lowongan (penerima pemberitahuan perubahan JD/kualifikasi).
+func (q *Queries) ActiveApplicationIDsForJob(ctx context.Context, jobID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeApplicationIDsForJob, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const assignRecruiter = `-- name: AssignRecruiter :one
 UPDATE job_applications SET recruiter_user_id = $2, version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $3
@@ -486,6 +511,36 @@ func (q *Queries) InsertApplicationSnapshot(ctx context.Context, arg InsertAppli
 	return err
 }
 
+const insertJobContentVersion = `-- name: InsertJobContentVersion :exec
+INSERT INTO job_content_versions (org_id, job_id, job_version, kind, changes, reason, notified, changed_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertJobContentVersionParams struct {
+	OrgID      uuid.UUID       `json:"orgId"`
+	JobID      uuid.UUID       `json:"jobId"`
+	JobVersion int32           `json:"jobVersion"`
+	Kind       string          `json:"kind"`
+	Changes    json.RawMessage `json:"changes"`
+	Reason     string          `json:"reason"`
+	Notified   int32           `json:"notified"`
+	ChangedBy  uuid.UUID       `json:"changedBy"`
+}
+
+func (q *Queries) InsertJobContentVersion(ctx context.Context, arg InsertJobContentVersionParams) error {
+	_, err := q.db.Exec(ctx, insertJobContentVersion,
+		arg.OrgID,
+		arg.JobID,
+		arg.JobVersion,
+		arg.Kind,
+		arg.Changes,
+		arg.Reason,
+		arg.Notified,
+		arg.ChangedBy,
+	)
+	return err
+}
+
 const insertTransition = `-- name: InsertTransition :one
 INSERT INTO transition_history (org_id, application_id, execution_id, workflow_version_id, from_stage, to_stage,
        from_status, to_status, trigger, actor_user_id, actor_kind, reason, rule_ref, input_summary, request_id)
@@ -623,6 +678,55 @@ func (q *Queries) ListCandidateApplications(ctx context.Context, candidateUserID
 			&i.JobStatus,
 			&i.StageName,
 			&i.StageType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobContentVersions = `-- name: ListJobContentVersions :many
+SELECT v.id, v.job_version, v.kind, v.changes, v.reason, v.notified, v.created_at, u.display_name AS changed_by_name
+FROM job_content_versions v
+JOIN users u ON u.id = v.changed_by
+WHERE v.job_id = $1
+ORDER BY v.id DESC
+LIMIT 100
+`
+
+type ListJobContentVersionsRow struct {
+	ID            int64           `json:"id"`
+	JobVersion    int32           `json:"jobVersion"`
+	Kind          string          `json:"kind"`
+	Changes       json.RawMessage `json:"changes"`
+	Reason        string          `json:"reason"`
+	Notified      int32           `json:"notified"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	ChangedByName string          `json:"changedByName"`
+}
+
+func (q *Queries) ListJobContentVersions(ctx context.Context, jobID uuid.UUID) ([]ListJobContentVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listJobContentVersions, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListJobContentVersionsRow{}
+	for rows.Next() {
+		var i ListJobContentVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobVersion,
+			&i.Kind,
+			&i.Changes,
+			&i.Reason,
+			&i.Notified,
+			&i.CreatedAt,
+			&i.ChangedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -1412,6 +1516,56 @@ type UpdateJobQuotaParams struct {
 
 func (q *Queries) UpdateJobQuota(ctx context.Context, arg UpdateJobQuotaParams) (JobOpening, error) {
 	row := q.db.QueryRow(ctx, updateJobQuota, arg.Quota, arg.ID, arg.ExpectedVersion)
+	var i JobOpening
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.RequisitionID,
+		&i.UnitID,
+		&i.LocationID,
+		&i.WorkflowID,
+		&i.Slug,
+		&i.Title,
+		&i.EmploymentType,
+		&i.Description,
+		&i.Requirements,
+		&i.Status,
+		&i.PublishedAt,
+		&i.ClosesAt,
+		&i.ClosedAt,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Track,
+		&i.Quota,
+		&i.MinEducation,
+		&i.MinGpa,
+	)
+	return i, err
+}
+
+const updateJobText = `-- name: UpdateJobText :one
+UPDATE job_openings SET description = $1, requirements = $2, version = version + 1, updated_at = now()
+WHERE id = $3 AND version = $4 AND status IN ('draft', 'published')
+RETURNING id, org_id, requisition_id, unit_id, location_id, workflow_id, slug, title, employment_type, description, requirements, status, published_at, closes_at, closed_at, created_by, version, created_at, updated_at, track, quota, min_education, min_gpa
+`
+
+type UpdateJobTextParams struct {
+	Description     string    `json:"description"`
+	Requirements    string    `json:"requirements"`
+	ID              uuid.UUID `json:"id"`
+	ExpectedVersion int32     `json:"expectedVersion"`
+}
+
+// Pekerjaan 2-4: ubah JD (deskripsi) dan kualifikasi (syarat) lowongan draft/published dengan versi.
+func (q *Queries) UpdateJobText(ctx context.Context, arg UpdateJobTextParams) (JobOpening, error) {
+	row := q.db.QueryRow(ctx, updateJobText,
+		arg.Description,
+		arg.Requirements,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
 	var i JobOpening
 	err := row.Scan(
 		&i.ID,

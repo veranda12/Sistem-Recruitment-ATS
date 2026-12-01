@@ -39,6 +39,8 @@ test("staf: permintaan MT dari HM, disetujui HR, lowongan dari permintaan itu, d
   await dialog.getByLabel("Jumlah kebutuhan").fill("2");
   await dialog.getByLabel("Track").selectOption("MT_S1_D4");
   await dialog.getByLabel("Alasan permintaan").selectOption("penambahan");
+  await dialog.getByLabel("Job description").fill("Menjalani rotasi lintas departemen dan proyek perbaikan proses.");
+  await dialog.getByLabel("Kualifikasi").fill("Minimal S1/D4 semua jurusan, IPK 3,00.");
   await dialog.getByLabel("Target tanggal masuk").fill(besok);
   await dialog.getByRole("button", { name: "Simpan draft" }).click();
   const baris = page.locator("li", { hasText: judul });
@@ -90,7 +92,7 @@ test("form lowongan kosong lagi setelah lowongan dibuat", async ({ page }) => {
   const permintaan = `Permintaan reset form ${slug}`;
   const hm = await Api.login("hm.ops@arunika.example");
   const dibuat = await hm.call("POST", "/requisitions", {
-    unitCode: "OPS", locationCode: "KRW", title: permintaan, headcount: 2, employmentType: "contract", track: "STAFF", reasonCategory: "penambahan",
+    unitCode: "OPS", locationCode: "KRW", title: permintaan, headcount: 2, employmentType: "contract", track: "STAFF", jobDescription: "Mengoperasikan dan merawat peralatan sesuai SOP unit.", qualifications: "Minimal SMA/SMK sederajat.", contractMonths: 12, reasonCategory: "penambahan",
   });
   expect(dibuat.status).toBe(201);
   expect((await hm.call("POST", `/requisitions/${dibuat.body.id}/submit`, { version: dibuat.body.version })).status).toBe(200);
@@ -129,7 +131,7 @@ test("ganti unit membuang permintaan tenaga kerja yang tidak lagi cocok", async 
   const judul = `Permintaan ganti unit ${Date.now()}`;
   const hm = await Api.login("hm.ops@arunika.example");
   const dibuat = await hm.call("POST", "/requisitions", {
-    unitCode: "OPS", locationCode: "KRW", title: judul, headcount: 2, employmentType: "contract", track: "STAFF", reasonCategory: "penambahan",
+    unitCode: "OPS", locationCode: "KRW", title: judul, headcount: 2, employmentType: "contract", track: "STAFF", jobDescription: "Mengoperasikan dan merawat peralatan sesuai SOP unit.", qualifications: "Minimal SMA/SMK sederajat.", contractMonths: 12, reasonCategory: "penambahan",
   });
   expect(dibuat.status).toBe(201);
   const reqId = dibuat.body.id as string;
@@ -156,7 +158,7 @@ test("terbitkan lowongan: tanpa permintaan tenaga kerja ditolak dengan pesan, da
   const kode = Date.now();
   const hm = await Api.login("hm.ops@arunika.example");
   const dibuat = await hm.call("POST", "/requisitions", {
-    unitCode: "OPS", locationCode: "KRW", title: `Permintaan terbit ${kode}`, headcount: 2, employmentType: "contract", track: "STAFF", reasonCategory: "penambahan",
+    unitCode: "OPS", locationCode: "KRW", title: `Permintaan terbit ${kode}`, headcount: 2, employmentType: "contract", track: "STAFF", jobDescription: "Mengoperasikan dan merawat peralatan sesuai SOP unit.", qualifications: "Minimal SMA/SMK sederajat.", contractMonths: 12, reasonCategory: "penambahan",
   });
   expect(dibuat.status).toBe(201);
   const reqId = dibuat.body.id as string;

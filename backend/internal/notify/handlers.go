@@ -25,7 +25,7 @@ type Template struct {
 	Body    string
 }
 
-var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul"}
+var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul", "kuota"}
 
 // Email staf untuk persetujuan yang lewat SLA (pekerjaan 2-3). Satu event per penerima.
 const (
@@ -73,6 +73,10 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nPersetujuan untuk {{judul}} (tahap {{tahap}}) melewati batas waktu {{waktu}} tanpa keputusan. Anda menerima eskalasi ini sebagai penanggung jawab: hubungi penyetuju, atau atur delegasi bila penyetuju berhalangan. Lihat antrean persetujuan:\n{{tautan}}"},
 	"objection_resolved": {Key: "objection_resolved", Version: 1, Subject: "Tanggapan keberatan: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nKeberatan Anda atas lamaran {{lowongan}} sudah selesai ditinjau. Baca tanggapan tim rekrutmen di:\n{{tautan}}"},
+	"job_content_changed": {Key: "job_content_changed", Version: 1, Subject: "Perubahan informasi lowongan: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nDeskripsi pekerjaan atau kualifikasi lowongan {{lowongan}} yang Anda lamar telah diperbarui. Lamaran Anda tetap berjalan; silakan baca informasi terbaru dan hubungi tim rekrutmen bila ada pertanyaan:\n{{tautan}}"},
+	"job_quota_changed": {Key: "job_quota_changed", Version: 1, Subject: "Kuota lowongan diubah: {{judul}}",
+		Body: "Halo {{nama}},\n\nKuota lowongan {{judul}} dari PTK Anda diubah dari {{kuota}}. Lihat daftar lowongan:\n{{tautan}}"},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nLamaran Anda untuk posisi {{lowongan}} sudah ditarik sesuai permintaan Anda."},
 }
@@ -146,6 +150,18 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		vars["tautan"] = h.Origin + p.Path
 		tpl := map[string]string{TopicApprovalSLAReminder: "approval_sla_reminder", TopicApprovalSLAEscalated: "approval_sla_escalated"}[ev.Topic]
 		return h.userEmail(ctx, ev, tpl, vars)
+	case "job.content_changed":
+		return h.applicationEvent(ctx, ev, "job_content_changed", "")
+	case "job.quota_changed":
+		var p StaffEmailPayload
+		if err := json.Unmarshal(ev.Payload, &p); err != nil {
+			return err
+		}
+		vars := map[string]string{"tautan": h.Origin + p.Path}
+		for k, v := range p.Vars {
+			vars[k] = v
+		}
+		return h.userEmail(ctx, ev, "job_quota_changed", vars)
 	case "objection.resolved":
 		return h.applicationEvent(ctx, ev, "objection_resolved", "")
 	case "exam.invited":
