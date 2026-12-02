@@ -30,7 +30,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 22 | Pekerjaan 2-6 (Developer 2): Offering Letter + PKWT/PKWTT berversi, persetujuan empat mata, konfirmasi elektronik kandidat, data karyawan terenkripsi, checklist onboarding, gerbang tahap offering | Selesai dan diuji. Di-commit dan di-push di `feat/2-6-offering-onboarding` (di atas 2-5), belum di-merge ke `main`. Migrasi `0034` | 2026-12-02 | Claude (untuk Developer 2) |
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
 | 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
-| 25 | (belum diisi) | | | |
+| 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai dan diuji di lokal (check-all 10/10, Playwright 78, upgrade 29 ke 35). Belum di-push dan belum di-merge | 2026-12-02 | Claude (untuk Developer 2) |
+| 26 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1685,6 +1686,79 @@ Tanpa perubahan skema, jadi rollback = binary lama. Binary lama yang menjalankan
 
 ---
 
-## Pengerjaan 25: (belum diisi)
+## Pengerjaan 25: Rantai pekerjaan 2-3 sampai 2-8 disusun ulang di atas `main` Assessment, migrasi diberi nomor ulang `0030` sampai `0035` (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus semua gerbang di lokal. Rantai tujuh commit kini berbasis `main` `54b133a` (merge `feat/1-assessment`). Branch lokal `feat/2-*` dipindahkan ke commit baru; **belum di-push** (perlu `--force-with-lease` karena riwayat branch tugas berubah) dan belum di-merge.
+
+### Latar
+
+`main` menerima Pekerjaan 1 Assessment (Developer 1) pada 2026-12-02 12.43 dengan migrasi `0023` sampai `0029`. Rantai 2-x memakai `0023` sampai `0028`. golang-migrate hanya mencatat versi tertinggi, jadi DB yang sudah di versi 29 akan **melewati** migrasi 2-x tanpa galat. Indeks daily report juga bentrok: Pengerjaan 11 sampai 15 sudah dipakai Developer 1. Sesuai aturan nomor migrasi di `PEMBAGIAN-KERJA-2.md` bagian 2, nomor milik branch yang belum di-merge yang diganti.
+
+### Pemetaan
+
+| Pekerjaan | Commit lama | Commit baru | Migrasi lama | Migrasi baru | Pengerjaan lama | Pengerjaan baru |
+|---|---|---|---|---|---|---|
+| 2-3 | `ec51d33` | `92459c1` | `0023_sla_delegasi` | `0030_sla_delegasi` | 11 | 16 |
+| 2-2 | `fcacdfa` | `788ffb2` | `0024_histori_need_review` | `0031_histori_need_review` | 12 | 17 |
+| 2-4 | `c49a722` | `a6df736` | `0025_ptk_lanjutan` | `0032_ptk_lanjutan` | 13 | 18 |
+| 2-5 | `45b458e` | `7c887e6` | `0026_mcu` | `0033_mcu` | 14 | 19 |
+| 2-6 | `0ddd84f` | `8e0347b` | `0027_offering_onboarding` | `0034_offering_onboarding` | 15 | 20 |
+| 2-7 | `74aae9e` | `70b28bb` | `0028_migrasi_hris` | `0035_migrasi_hris` | 16 | 21 |
+| 2-8 | `dd9cc14` | `33ed03c` | (tanpa migrasi) | (tanpa migrasi) | 17 | 22 |
+
+Migrasi berikutnya `0036`. Hash lama masih ada di `origin/feat/2-*` sampai branch itu ditimpa, dan di bundle cadangan lokal Developer 2. Bagian Pengerjaan 18 sampai 24 ditulis sebelum penyusunan ulang: hash commit, basis `99ba892`, dan hasil uji upgrade di dalamnya adalah catatan saat itu; nomor migrasi dan rujukan antarbagian sudah disesuaikan.
+
+### Cara
+
+1. **Nomor baru di atas basis lama.** Lewat plumbing git (`read-tree`, `hash-object`, `commit-tree`; working tree tidak disentuh): file migrasi diganti nama, rujukan nomor migrasi dan nomor pengerjaan diganti hanya pada baris milik rantai 2-x di dokumen `.md`, komentar SQL (`--`), dan komentar Go (`//`). Kode program tidak berubah (diff ke rantai lama hanya rename + 81 baris teks).
+2. **Cherry-pick ke `main` per commit.** Berkas hasil generate (`db/sqlc`, `api-types.ts`) dibangkitkan ulang, bukan digabung tangan. Setiap commit lolos `sqlc generate`, `gofmt`, `go build`, `go vet`, `gen:api`, dan typecheck sebelum dilanjutkan. Jumlah berkas dan baris tiap commit sama dengan commit aslinya, kecuali 2-8 (lihat perubahan semantik).
+
+| Berkas berkonflik | Penyelesaian |
+|---|---|
+| `auth/authz.go`, `settings/handler.go`, `candidate/routes.tsx`, `contracts/openapi.yaml` | Keduanya dipertahankan (izin `ai.interpretation` + izin 2-x; saklar AI + SLA; impor kartu peserta + surat MCU; skema Assessment + skema HRIS) |
+| `app/seed.go` | HR Admin memegang izin AI dari `main` dan izin baru 2-x |
+| `docs/architecture/erd.md` | Baris migrasi 2-x di atas baris Assessment |
+| `docs/STATUS.md` | Baris kedua pihak dipertahankan; paragraf *Migrasi terakhir* ditulis ulang per commit |
+| `docs/handover/admin-manual.md`, `user-guide.md` | Bagian Interpretasi AI dan kartu peserta tetap; bagian HRIS dan kalimat workflow 2-8 ditambahkan |
+| `docs/daily-report-working.md` | Pengerjaan 11 sampai 15 milik Developer 1 tidak diubah; bagian 2-x disambung sebagai 16 sampai 22 |
+
+### Perubahan semantik
+
+- `app/worker.go` (commit 2-8): event hasil **battery** dari `main` kini juga memasang `LoadFacts: recruitment.RuleFacts`, sama dengan event hasil ujian. Tanpa ini syarat data kandidat pada cabang hasil battery selalu tidak terpenuhi. `exam.ReleasedFacts` dan paket `internal/exam` tidak diubah.
+
+### Hasil verifikasi (di ujung rantai)
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Test Go DB riil penuh di keadaan 2-4 dan 2-8 | Semua paket lulus (`internal/app` 220 s dan 270 s), termasuk test Assessment Developer 1 dengan aturan PTK 2-4 |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (Vitest 66); `sqlc diff` manual exit 0 |
+| Playwright penuh tanpa `cv.spec.ts` (DB `ats_e2e` dibuat ulang) | 78 lulus (71 rantai 2-x + 7 spec Assessment) |
+| `test-upgrade.ps1 -FromRef origin/main` | Skema 29 ke 35, dirty=false, data utuh (9,8,2,4); DB uji dihapus |
+
+### Operasional
+
+- DB yang pernah menjalankan nomor lama (versi 23 sampai 28 dengan isi 2-x) **wajib dibuat ulang**; `migrate up` tidak akan memperbaikinya. Di laptop Developer 2 hanya `ats_test` dan `ats_e2e` (sudah dibuat ulang); tidak ada `ats_dev`/`ats_demo_dev`.
+- `main` lokal yang masih di `99ba892` membuat `test-upgrade -FromRef main` berangkat dari versi 22; pakai `origin/main` atau perbarui `main` dulu.
+
+### Catatan untuk Developer 1
+
+- Nomor migrasi 2-x sekarang `0030` sampai `0035`; berikutnya `0036`. Catatan di `CLAUDE.md` (`main`) bahwa cabang Developer 2 masih memakai `0023` sampai `0028` akan basi setelah merge.
+- Event battery memuat fakta kandidat (di atas). Validasi `rule_field_trigger`: field `assessment.*` hanya sah pada pemicu event.
+- PTK baru wajib JD, kualifikasi, dan lama kontrak (PKWT); kebutuhan >= 10 butuh level Manajemen. Test Assessment yang ada tetap lulus.
+
+### Rollback
+
+Sebelum push: `git branch -f feat/2-x <hash lama>` (hash di tabel) atau ambil dari `origin/feat/2-*`. Sesudah merge: `git revert -m 1 <merge>` per pekerjaan, mulai dari yang terakhir; migrasi tidak di-rollback (binary lama kompatibel dengan skema baru).
+
+### Belum dikerjakan
+
+- Push `--force-with-lease` ke `origin/feat/2-*` atau langsung merge berurutan ke `main` (menunggu keputusan pemilik), lalu hapus branch tugas.
+- Memberi tahu Developer 1 sebelum merge.
+
+---
+
+## Pengerjaan 26: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._
