@@ -86,7 +86,7 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 
 	stmts := []string{
 		`UPDATE users SET email = 'anonim-' || id::text || '@anonim.invalid', display_name = '` + AnonName + `', password_hash = '!dianonimkan',
-		        status = 'disabled', email_verified_at = NULL, anonymized_at = now(), updated_at = now(), version = version + 1 WHERE id = $1`,
+		        status = 'disabled', email_verified_at = NULL, anonymized_at = now(), frozen_reason = '', updated_at = now(), version = version + 1 WHERE id = $1`,
 		`DELETE FROM sessions WHERE user_id = $1`,
 		`DELETE FROM email_tokens WHERE user_id = $1`,
 		`UPDATE candidate_profiles SET full_name = '` + AnonName + `', phone = '', birth_date = NULL, city = '', address = '', summary = '',
@@ -104,6 +104,19 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		`DELETE FROM cv_parse_runs WHERE candidate_user_id = $1`,
 		`DELETE FROM notifications WHERE user_id = $1`,
 		`UPDATE email_deliveries SET to_address = 'anonim' WHERE to_user_id = $1`,
+		// Permintaan hak subjek data (2-10): yang masih terbuka ditutup (penghapusan = dipenuhi), isi permintaan dan catatan
+		// verifikasi dihapus; jenis, status, tanggal, dan tanggapan tetap sebagai bukti pemenuhan.
+		`UPDATE data_subject_requests SET
+		        status = CASE WHEN kind = 'erasure' THEN 'completed' ELSE 'rejected' END,
+		        outcome = CASE WHEN kind = 'erasure' THEN 'fulfilled' ELSE 'refused' END,
+		        response = CASE WHEN kind = 'erasure' THEN 'Data kandidat dianonimkan.' ELSE 'Ditutup karena data kandidat dianonimkan.' END,
+		        closed_at = now(), version = version + 1, updated_at = now()
+		 WHERE user_id = $1 AND status IN ('submitted', 'in_progress')`,
+		`UPDATE data_subject_requests SET detail = '[dihapus]', verification_note = '', export_until = NULL WHERE user_id = $1`,
+		// Consent log append-only: persetujuan WhatsApp yang masih aktif dicabut otomatis.
+		`INSERT INTO consent_events (user_id, purpose, granted, version, source)
+		 SELECT $1, 'whatsapp', false, c.version, 'erasure'
+		 FROM (SELECT granted, version FROM consent_events WHERE user_id = $1 AND purpose = 'whatsapp' ORDER BY id DESC LIMIT 1) c WHERE c.granted`,
 		// Talent pool: riwayat persetujuan append-only (tanpa data pribadi) tetap ada; bila sedang setuju, dicabut otomatis.
 		`INSERT INTO talent_pool_consents (user_id, opted_in, consent_version, source)
 		 SELECT $1, false, c.consent_version, 'erasure'

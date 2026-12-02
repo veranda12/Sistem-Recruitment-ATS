@@ -96,6 +96,11 @@ func (h *Handler) Register(c *gin.Context) {
 		} else if err != nil {
 			return err
 		}
+		// Consent log (2-10): persetujuan pemberitahuan privasi beserta versinya.
+		if err := q.InsertConsentEvent(ctx, sqlc.InsertConsentEventParams{UserID: u.ID, Purpose: "privacy_notice", Granted: true,
+			Version: PrivacyNoticeVersion, Source: "candidate"}); err != nil {
+			return err
+		}
 		if _, err := platform.Enqueue(ctx, q, h.OrgID, auth.TopicVerifyEmail, "user", u.ID.String(), gin.H{"userId": u.ID}); err != nil {
 			return err
 		}

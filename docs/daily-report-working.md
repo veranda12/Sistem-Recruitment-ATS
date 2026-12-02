@@ -31,7 +31,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
 | 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
 | 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
-| 26 | (belum diisi) | | | |
+| 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), belum di-commit. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
+| 27 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1761,6 +1762,68 @@ Branch tugas (sudah ditimpa di `origin`): ambil hash lama dari bundle cadangan (
 
 ---
 
-## Pengerjaan 26: (belum diisi)
+## Pengerjaan 26: Pekerjaan 2-10 bagian a, hak subjek data, consent log, pembekuan akun (2026-12-02, Claude untuk Developer 2)
+
+_Bagian ini juga menjadi tempat pencatatan 2-10 bagian b sampai e; nomor pengerjaan berikutnya disambung di bawahnya._
+
+### Status
+
+Bagian a selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` (di atas `feat/2-8-rule-engine` `56124b9`), **belum di-commit** (menunggu persetujuan pemilik). Migrasi `0036_hak_subjek_data`; migrasi berikutnya `0037`. Pekerjaan 2-9 belum dikerjakan; urutan 2-10 sebelum 2-9 adalah keputusan pemilik (2026-12-02).
+
+### Rencana 2-10 (satu commit per bagian)
+
+| Bagian | Isi | Migrasi |
+|---|---|---|
+| a | Permintaan hak subjek data (DSAR), consent log, pembekuan akun (BRD 7.5, UAT-21, K-06) | `0036` |
+| b | Koreksi NIK berapproval empat mata (UAT-16, K-06; tertunda dari 2-2) | `0037` |
+| c | Status pengiriman email (bounce/complaint/deferred), kirim ulang per kandidat, ringkasan per template (BRD 2.5, K-09) | `0038` |
+| d | Talent pool dapat dicari staf + undang melamar; pengumuman dikirim lewat email/WhatsApp (UAT-11/32/34) | `0039` |
+| e | SBOM (CycloneDX) dan dokumen kesiapan VAPT (K-27) | tanpa |
+
+### Keputusan desain bagian a
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| P1 | Permintaan = baris `data_subject_requests` dengan status `submitted -> in_progress -> completed/rejected` (+ `cancelled` oleh kandidat), satu terbuka per jenis (indeks unik parsial) | BRD 7.5 meminta jejak permintaan, verifikasi, respons, hasil dalam satu tempat; indeks unik mencegah dobel klik dan balapan tanpa lock tambahan |
+| P2 | Verifikasi portal = sesi akun yang emailnya terverifikasi (`email_unverified` 409); jalur petugas wajib catatan verifikasi dokumen | Pemohon harus terbukti pemilik data; akun tanpa email terverifikasi bisa dibuat siapa saja dengan NIK orang lain |
+| P3 | Tenggat `privacy.dsar_due_hours` (bawaan 72, 24..720) lewat registry pengaturan berversi | Nilai hukumnya keputusan Legal; dibekukan per permintaan saat diajukan (`due_at`) agar perubahan pengaturan tidak menggeser tenggat yang sudah berjalan |
+| P4 | Penghapusan hanya `fulfilled`, anonimisasi di transaksi yang sama dengan penutupan | Tidak ada status "dipenuhi tapi data masih ada"; gagal (lamaran aktif, legal hold) = 409 dan petugas menolak beralasan |
+| P5 | Akses dipenuhi = unduhan mandiri 7 hari (`export_until`), memakai `privacy.Export` yang sama dengan petugas | Salinan tidak dikirim lewat email (lampiran PII); satu sumber isi ekspor |
+| P6 | Email penutupan hanya berisi judul + tautan, tanggapan dibaca di portal | Tanggapan bisa memuat data pribadi; email bukan kanal aman |
+| P7 | Consent log = `consent_events` append-only untuk pemberitahuan privasi dan WhatsApp, digabung dengan `talent_pool_consents` yang sudah ada (UNION di query) | Tidak memindahkan tabel yang sudah dipakai binary lama; backfill dari audit registrasi dan `whatsapp_opt_in_at` tanpa mengarang persetujuan yang tidak berbukti |
+| P8 | Pembekuan = `users.frozen_at` + cabut sesi; login ditolak | K-06 minta akun yang disalahgunakan bisa dihentikan tanpa menghapus data; kolom nullable, binary lama tetap jalan |
+| P9 | Batas laju pengajuan dan unduhan 10/menit **per akun**, bukan per IP | Kandidat di pabrik/kantor/lokasi tes berbagi IP NAT; batas per IP 5/menit gagal di test integrasi sendiri |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0036_hak_subjek_data.up.sql` |
+| SQL | `backend/db/queries/privacy.sql` -> `db/sqlc/privacy.sql.go` |
+| Backend | `internal/privacy/requests.go` (baru), `privacy.go` (anonimisasi menutup permintaan terbuka, mencabut WA), `export.go` (bagian `persetujuan`, `permintaan_data`), `handler.go`; `notify/preferences.go` (consent WA dalam transaksi), `notify/handlers.go` + `templates.go` (template `data_request_closed`); `recruitment/candidates.go` (consent pemberitahuan saat daftar); `settings/handler.go`; `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: 4 endpoint `/me`, 6 endpoint `/admin/privacy`, skema `DataSubjectRequest*`, `ConsentRecord` |
+| Frontend | `features/candidate/privacy.tsx` (`/akun/privasi`), `features/backoffice/privacyRequests.tsx` (antrean + detail), `lib/privacyLabels.ts`, tautan di `PublicLayout.tsx` dan bagian Talent pool |
+| Tes | `internal/app/data_subject_test.go` (`TestDataSubjectRequests`), `tests/e2e/privacy.spec.ts` (tes kedua) |
+| Dokumen | `docs/product/privacy.md`, `modules.md`, `assumptions.md`, `docs/handover/user-guide.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestDataSubjectRequests` (DB riil `ats_test`) | Lulus: email belum terverifikasi 409, duplikat 409, validasi 422, consent log 1/2/1 baris, HR berscope unit 403, versi basi 409, batal setelah diproses 409, unduhan 409 -> 200 -> 404 untuk kandidat lain, email `data_request_closed` terkirim, catatan manual tanpa verifikasi 422, tanda terlambat, penghapusan 422/409/ditolak lalu dipenuhi (anonim, uraian `[dihapus]`, permintaan lain ditolak, consent WA dicabut), consent log menolak UPDATE, pembekuan (sesi 401, login ditolak, 409 dua kali, aktif kembali, 409 akun anonim), 9 aksi audit ada |
+| `check-all.ps1 -SkipE2E` | 9/10 di putaran pertama (gofmt berkas test); sesudah `gofmt -w`: `gofmt -l` kosong. go vet, go test DB riil, build, typecheck + kontrak, lint, Vitest, build frontend lulus |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 79 lulus (6,2 menit) |
+| `test-upgrade.ps1 -FromRef origin/main` | Skema 29 -> 36, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4). Backfill consent di DB itu 0 baris: kandidat seed dibuat tanpa audit registrasi, jadi tidak ada persetujuan yang dikarang |
+
+### Catatan
+
+- Kandidat tanpa bukti registrasi di audit (data seed, impor lama) tampil "Belum pernah disetujui" untuk pemberitahuan privasi. Itu benar secara bukti; bila pelanggan punya bukti di luar sistem, dicatat manual oleh petugas, bukan diisi otomatis.
+- Jalur langsung **Anonimkan data** dan **Unduh data (JSON)** di back office tetap ada (penghapusan atas dasar lain, misalnya retensi atau perintah hukum).
+- Belum: uji manual UAT-21 oleh pemilik di peramban; teks final versi persetujuan WhatsApp dan tenggat 72 jam menunggu Legal (`assumptions.md`).
+
+---
+
+## Pengerjaan 27: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { Api, candidateWithApplication } from "./api";
-import { login } from "./helpers";
+import { readFileSync } from "node:fs";
+import { Api, candidateWithApplication, verifiedCandidate } from "./api";
+import { login, logout } from "./helpers";
 
 // Permintaan subjek data: cari kandidat, legal hold, lalu anonimisasi dengan konfirmasi email.
 test("privasi data: legal hold dan anonimisasi", async ({ page }) => {
@@ -38,4 +39,47 @@ test("privasi data: legal hold dan anonimisasi", async ({ page }) => {
   await dlg.getByRole("button", { name: "Anonimkan permanen" }).click();
   // Email lama tidak lagi ditemukan karena akun sudah dianonimkan.
   await expect(page.getByText("Tidak ada kandidat dengan email tersebut.")).toBeVisible();
+});
+
+// Hak subjek data (UAT-21): kandidat mengajukan akses dari portal, petugas memproses dari antrean, kandidat mengunduh salinannya.
+test("privasi data: permintaan akses dari portal sampai unduh salinan", async ({ page }) => {
+  const stamp = String(Date.now()).slice(-5);
+  const email = `dsar.${stamp}@contoh.test`;
+  await verifiedCandidate(email, `32010145079${stamp}`, `Kandidat DSAR ${stamp}`);
+
+  await login(page, email);
+  await page.getByRole("link", { name: "Privasi dan data saya" }).click();
+  await expect(page.getByRole("heading", { name: "Privasi dan data saya" })).toBeVisible();
+  await expect(page.getByText(/^Disetujui sejak .*\. Disetujui saat mendaftar\.$/)).toBeVisible();
+  await page.getByLabel("Jenis permintaan").selectOption({ label: "Akses dan salinan data" });
+  await page.getByLabel("Uraian permintaan").fill("Mohon salinan seluruh data saya di portal ini.");
+  await page.getByRole("button", { name: "Kirim permintaan" }).click();
+  await expect(page.getByText("Diterima, menunggu diproses")).toBeVisible();
+  await logout(page);
+
+  await login(page, "admin@arunika.example");
+  await page.getByRole("navigation", { name: "Menu back office" }).getByRole("link", { name: "Privasi data" }).click();
+  const queue = page.getByRole("region", { name: "Antrean permintaan hak subjek data" });
+  await queue.getByRole("listitem").filter({ hasText: email }).getByRole("button", { name: "Buka" }).click();
+  const detail = page.getByRole("region", { name: "Permintaan dan persetujuan kandidat" });
+  await expect(detail).toContainText(`Kandidat DSAR ${stamp}`);
+  await expect(detail).toContainText("Email terverifikasi.");
+  await detail.getByRole("button", { name: "Mulai proses" }).click();
+  await expect(detail.getByText("Sedang diproses")).toBeVisible();
+  await detail.getByRole("button", { name: "Tandai dipenuhi" }).click();
+  const dlg = page.getByRole("dialog", { name: "Penuhi permintaan: Akses dan salinan data" });
+  await dlg.getByLabel("Tanggapan untuk kandidat").fill("Salinan data tersedia di halaman Privasi akun Anda selama 7 hari.");
+  await dlg.getByRole("button", { name: "Simpan" }).click();
+  await expect(detail.getByText("Selesai", { exact: true })).toBeVisible();
+  await logout(page);
+
+  await login(page, email);
+  await page.goto("/akun/privasi");
+  await expect(page.getByText("Salinan data tersedia di halaman Privasi akun Anda selama 7 hari.")).toBeVisible();
+  const dl = page.waitForEvent("download");
+  await page.getByRole("link", { name: /Unduh salinan data/ }).click();
+  const file = await (await dl).path();
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  expect(data.data.permintaan_data).toHaveLength(1);
+  expect(data.data.persetujuan.length).toBeGreaterThanOrEqual(1);
 });

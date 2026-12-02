@@ -1126,6 +1126,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consent log (pemberitahuan privasi, WhatsApp, talent pool; terbaru dulu) dan permintaan hak subjek data milik kandidat */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            requests: components["schemas"]["DataSubjectRequest"][];
+                            consents: components["schemas"]["ConsentRecord"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/data-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajukan permintaan hak subjek data (akses, koreksi, penghapusan, pembatasan). Email akun wajib terverifikasi; satu permintaan terbuka per jenis */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DataSubjectRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSubjectRequest"];
+                    };
+                };
+                /** @description email_unverified atau request_open */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/data-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batalkan permintaan yang belum diproses petugas */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSubjectRequest"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description request_not_cancellable */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/data-requests/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unduh salinan data sendiri (JSON) untuk permintaan akses yang dipenuhi, selama 7 hari sejak ditutup; diaudit */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Berkas JSON (Content-Disposition attachment), bentuk sama dengan ekspor petugas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+                /** @description export_unavailable */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notifications": {
         parameters: {
             query?: never;
@@ -5997,7 +6185,7 @@ export interface paths {
                             dibuat: string;
                             /** Format: uuid */
                             kandidat: string;
-                            /** @description Bagian: akun, profil, identitas, pendidikan, pengalaman, sertifikasi, keahlian, bahasa, tautan, proyek, dokumen, lamaran, riwayat_tahap, ujian, interview, pemberitahuan */
+                            /** @description Bagian: akun, profil, identitas, pendidikan, pengalaman, sertifikasi, keahlian, bahasa, tautan, proyek, dokumen, lamaran, mcu, offer, onboarding, migrasi_hris, riwayat_tahap, ujian, interview, pemberitahuan, talent_pool, persetujuan, permintaan_data */
                             data: {
                                 [key: string]: Record<string, never>[];
                             };
@@ -6168,6 +6356,378 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/candidates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan kandidat, consent log, dan semua permintaan hak subjek datanya (privacy.manage, scope organisasi) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            candidate: components["schemas"]["PrivacyCandidate"];
+                            requests: components["schemas"]["DataSubjectRequest"][];
+                            consents: components["schemas"]["ConsentRecord"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/candidates/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat permintaan hak subjek data dari kanal resmi selain portal; catatan verifikasi pemohon wajib */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DataSubjectRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSubjectRequest"];
+                    };
+                };
+                /** @description request_open atau already_anonymized */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/candidates/{id}/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bekukan akun kandidat yang disalahgunakan (sesi dicabut, login ditolak) atau aktifkan kembali; alasan wajib, diaudit */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        freeze: boolean;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            frozen: boolean;
+                        };
+                    };
+                };
+                /** @description already_frozen, not_frozen, atau already_anonymized */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Antrean permintaan hak subjek data. state=open (bawaan, urut tenggat) atau closed (ditutup 90 hari terakhir) */
+        get: {
+            parameters: {
+                query?: {
+                    state?: "open" | "closed";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["DataSubjectRequestQueueItem"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/requests/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mulai memproses permintaan (petugas tercatat sebagai penangan) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSubjectRequest"];
+                    };
+                };
+                /** @description stale_version, request_started, atau request_closed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/requests/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tutup permintaan sebagai dipenuhi. Akses: kandidat dapat mengunduh salinan datanya 7 hari. Penghapusan: hanya dipenuhi seluruhnya, menjalankan anonimisasi di transaksi yang sama (confirmEmail wajib; legal hold atau lamaran aktif = 409) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        /** @enum {string} */
+                        outcome: "fulfilled" | "partially_fulfilled";
+                        /** @description Tanggapan untuk kandidat */
+                        response: string;
+                        /** @description Wajib untuk penghapusan (email kandidat diketik ulang) */
+                        confirmEmail?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSubjectRequest"];
+                    };
+                };
+                /** @description stale_version, request_closed, active_applications, legal_hold */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tolak permintaan dengan alasan (mis. legal hold, lamaran masih berjalan, dasar pemrosesan lain) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        response: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSubjectRequest"];
+                    };
+                };
+                /** @description stale_version atau request_closed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -10354,6 +10914,82 @@ export interface components {
             legalHoldReason: string;
             applications: number;
             activeApplications: number;
+            emailVerified: boolean;
+            /** Format: date-time */
+            frozenAt: string | null;
+            frozenReason: string;
+        };
+        DataSubjectRequestInput: {
+            /** @enum {string} */
+            kind: "access" | "correction" | "erasure" | "restriction";
+            detail: string;
+            /** @description Wajib (min 10) untuk permintaan yang dicatat petugas */
+            verificationNote?: string;
+        };
+        DataSubjectRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "access" | "correction" | "erasure" | "restriction";
+            /** @description [dihapus] setelah anonimisasi */
+            detail: string;
+            /** @enum {string} */
+            channel: "portal" | "manual";
+            /** @enum {string} */
+            verificationMethod: "account_session" | "manual_document";
+            /** @description Hanya untuk petugas */
+            verificationNote?: string;
+            /** @enum {string} */
+            status: "submitted" | "in_progress" | "completed" | "rejected" | "cancelled";
+            /** @enum {string|null} */
+            outcome: "fulfilled" | "partially_fulfilled" | "refused" | null;
+            response: string;
+            /** Format: date-time */
+            dueAt: string;
+            overdue: boolean;
+            /** Format: date-time */
+            closedAt: string | null;
+            exportAvailable: boolean;
+            /** Format: date-time */
+            exportUntil: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DataSubjectRequestQueueItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            kind: "access" | "correction" | "erasure" | "restriction";
+            /** @enum {string} */
+            channel: "portal" | "manual";
+            /** @enum {string} */
+            status: "submitted" | "in_progress" | "completed" | "rejected" | "cancelled";
+            /** @enum {string|null} */
+            outcome: "fulfilled" | "partially_fulfilled" | "refused" | null;
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+            candidateName: string;
+            candidateEmail: string;
+            handlerName: string | null;
+            overdue: boolean;
+        };
+        ConsentRecord: {
+            /** @enum {string} */
+            purpose: "privacy_notice" | "whatsapp" | "talent_pool";
+            granted: boolean;
+            version: string;
+            /** @enum {string} */
+            source: "candidate" | "erasure" | "backfill";
+            /** Format: date-time */
+            createdAt: string;
         };
         MessageTemplate: {
             key: string;

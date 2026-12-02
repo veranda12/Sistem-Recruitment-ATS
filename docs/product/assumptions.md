@@ -68,7 +68,9 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Pemutus Merah | Bawaan hanya Super Admin (`history.review_restricted`); pelanggan membuat peran kustom (mis. HR Manager) berisi izin itu **dan menambahkan kunci perannya ke `MFA_REQUIRED_ROLES`** karena peran kustom tidak otomatis wajib MFA | HR + Legal |
 | Data eks-karyawan | Diisi HR manual/impor CSV (tanpa integrasi HRIS, lihat 2-7); NIK disimpan sebagai blind index + 4 digit terakhir saja; rotasi kunci blind index memerlukan impor ulang | HR + TI |
 | Keberatan kandidat | Tenggat 14 hari (`objection.sla_days`); buka kembali lamaran hanya untuk penolakan otomatis/lewat review histori, maksimal 30 hari, lowongan masih terbit | HR + Legal |
-| Koreksi NIK berapproval (UAT-16) | Belum tersedia; diusulkan masuk 2-10 | HR |
+| Koreksi NIK berapproval (UAT-16) | Belum tersedia; dikerjakan di 2-10 bagian b | HR |
+| Tenggat permintaan subjek data (BRD 7.5) | 72 jam kalender sejak diajukan (`privacy.dsar_due_hours`, 24..720); salinan data untuk permintaan akses dapat diunduh kandidat 7 hari | Legal |
+| Pembekuan akun (K-06) | Petugas `privacy.manage` membekukan akun yang disalahgunakan dengan alasan; sesi dicabut, data tetap; diaktifkan kembali dengan alasan | HR + Legal |
 
 ## Organisasi fiktif seed
 

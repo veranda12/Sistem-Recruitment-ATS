@@ -8,6 +8,7 @@ import { DocumentsSection } from "./documents";
 import { ExamCardPanel } from "./ExamCard";
 import { McuLetters } from "./mcuLetter";
 import { CandidateOffers } from "./offerView";
+import { PrivacyPage } from "./privacy";
 import { CvImport } from "./cv/CvImport";
 import { deviceHeaders, devicePolicyLabel } from "../exam/device";
 import { AnnouncementList } from "../career/announcements";
@@ -32,6 +33,7 @@ export default function CandidateRoutes() {
       <Route path="lamaran/:id" element={<ApplicationPage />} />
       <Route path="notifikasi" element={<Inbox />} />
       <Route path="ujian" element={<ExamInvitations />} />
+      <Route path="privasi" element={<PrivacyPage />} />
     </Routes>
   );
 }
@@ -398,6 +400,13 @@ function TalentPoolConsent() {
         </span>
       </label>
       {err ? <Alert tone="danger">{err.fieldErrors.optIn ?? err.message}</Alert> : null}
+      <p className="mt-2 text-sm">
+        Riwayat persetujuan dan permintaan atas data pribadi Anda (akses, koreksi, penghapusan):{" "}
+        <Link className="text-primary underline" to="/akun/privasi">
+          Privasi dan data saya
+        </Link>
+        .
+      </p>
     </section>
   );
 }

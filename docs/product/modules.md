@@ -322,6 +322,18 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Tes | Unit `TestFillStats`, `TestDaysBetweenOrgZone`; `TestMPPReportCountsAndFilters`, `TestMPPReportFillTimeTotalsAndExport`, `TestMPPReportScopeAndTimezone`; E2E `mpp.spec.ts` |
 | Catatan kontrak | `GET /reports/mpp` dan `POST /reports/exports` kini ada di `openapi.yaml`; `GET /reports/recruitment`, `GET /reports/exports`, `/link`, `/download` masih belum (celah lama) |
 
+### Hak subjek data, consent log, pembekuan akun (pekerjaan 2-10 bagian a, BRD 7.5, UAT-21, K-06)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Kandidat: `/akun/privasi` (*Privasi dan data saya*: status + riwayat persetujuan, ajukan/batalkan permintaan, tanggapan, unduh salinan). Staf `/staf/privasi`: antrean permintaan, detail kandidat (permintaan, consent log, bekukan/aktifkan kembali), catat permintaan dari kanal lain |
+| Data | `data_subject_requests` (jenis, uraian, kanal, metode + catatan verifikasi, status, hasil, tanggapan, penangan, tenggat, `export_until`, `version`), satu terbuka per jenis per kandidat; `consent_events` append-only (`privacy_notice`, `whatsapp`; backfill dari audit registrasi dan opt-in WhatsApp); `users.frozen_at/frozen_reason`. Migrasi `0036_hak_subjek_data` |
+| Aturan | Pengajuan portal wajib email terverifikasi; catatan manual wajib catatan verifikasi; mulai/tutup dengan `expectedVersion`; tenggat `privacy.dsar_due_hours` (bawaan 72); penghapusan hanya dipenuhi seluruhnya dan menjalankan anonimisasi di transaksi yang sama (lamaran aktif/legal hold = 409); akses dipenuhi = unduhan mandiri 7 hari (diaudit `privacy.export`); pembekuan mencabut sesi, login ditolak |
+| Notifikasi | Email `data_request_closed` (subjek + tautan halaman privasi, tanpa isi tanggapan) saat ditutup, kecuali penghapusan |
+| Akses | `privacy.manage` scope organisasi (bawaan Super Admin); kandidat hanya miliknya (permintaan milik orang lain = 404). Batas laju 10/menit per akun untuk pengajuan dan unduhan |
+| API | `GET /me/privacy`, `POST /me/data-requests`, `POST /me/data-requests/{id}/cancel`, `GET /me/data-requests/{id}/export`, `GET /admin/privacy/candidates/{id}`, `POST /admin/privacy/candidates/{id}/requests|freeze`, `GET /admin/privacy/requests`, `POST /admin/privacy/requests/{id}/start|complete|reject` |
+| Tes | Integrasi `TestDataSubjectRequests`; E2E `privacy.spec.ts` (permintaan akses dari portal sampai unduh salinan) |
+
 ## Akses, komunikasi, pengaturan
 
 | Aspek | Isi |

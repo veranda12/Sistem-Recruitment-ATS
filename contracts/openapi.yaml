@@ -379,6 +379,52 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TalentPool" } } } }
         "422": { $ref: "#/components/responses/Error" }
+  /me/privacy:
+    get:
+      tags: [akun]
+      summary: Consent log (pemberitahuan privasi, WhatsApp, talent pool; terbaru dulu) dan permintaan hak subjek data milik kandidat
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests, consents]
+                properties:
+                  requests: { type: array, items: { $ref: "#/components/schemas/DataSubjectRequest" } }
+                  consents: { type: array, items: { $ref: "#/components/schemas/ConsentRecord" } }
+  /me/data-requests:
+    post:
+      tags: [akun]
+      summary: Ajukan permintaan hak subjek data (akses, koreksi, penghapusan, pembatasan). Email akun wajib terverifikasi; satu permintaan terbuka per jenis
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequestInput" } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequest" } } } }
+        "409": { description: "email_unverified atau request_open", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /me/data-requests/{id}/cancel:
+    post:
+      tags: [akun]
+      summary: Batalkan permintaan yang belum diproses petugas
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequest" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: request_not_cancellable, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /me/data-requests/{id}/export:
+    get:
+      tags: [akun]
+      summary: Unduh salinan data sendiri (JSON) untuk permintaan akses yang dipenuhi, selama 7 hari sejak ditutup; diaudit
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: "Berkas JSON (Content-Disposition attachment), bentuk sama dengan ekspor petugas" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: export_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /me/notifications:
     get:
       tags: [kandidat]
@@ -2105,7 +2151,7 @@ paths:
                 properties:
                   dibuat: { type: string, format: date-time }
                   kandidat: { type: string, format: uuid }
-                  data: { type: object, additionalProperties: { type: array, items: { type: object } }, description: "Bagian: akun, profil, identitas, pendidikan, pengalaman, sertifikasi, keahlian, bahasa, tautan, proyek, dokumen, lamaran, riwayat_tahap, ujian, interview, pemberitahuan" }
+                  data: { type: object, additionalProperties: { type: array, items: { type: object } }, description: "Bagian: akun, profil, identitas, pendidikan, pengalaman, sertifikasi, keahlian, bahasa, tautan, proyek, dokumen, lamaran, mcu, offer, onboarding, migrasi_hris, riwayat_tahap, ujian, interview, pemberitahuan, talent_pool, persetujuan, permintaan_data" }
         "404": { $ref: "#/components/responses/Error" }
   /admin/privacy/candidates/{id}/anonymize:
     post:
@@ -2156,6 +2202,105 @@ paths:
                         name: { type: string }
                         email: { type: string }
                         lastActivity: { type: string, format: date-time }
+  /admin/privacy/candidates/{id}:
+    get:
+      tags: [staf]
+      summary: Ringkasan kandidat, consent log, dan semua permintaan hak subjek datanya (privacy.manage, scope organisasi)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidate, requests, consents]
+                properties:
+                  candidate: { $ref: "#/components/schemas/PrivacyCandidate" }
+                  requests: { type: array, items: { $ref: "#/components/schemas/DataSubjectRequest" } }
+                  consents: { type: array, items: { $ref: "#/components/schemas/ConsentRecord" } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/privacy/candidates/{id}/requests:
+    post:
+      tags: [staf]
+      summary: Catat permintaan hak subjek data dari kanal resmi selain portal; catatan verifikasi pemohon wajib
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequestInput" } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequest" } } } }
+        "409": { description: "request_open atau already_anonymized", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /admin/privacy/candidates/{id}/freeze:
+    post:
+      tags: [staf]
+      summary: Bekukan akun kandidat yang disalahgunakan (sesi dicabut, login ditolak) atau aktifkan kembali; alasan wajib, diaudit
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [freeze, reason], properties: { freeze: { type: boolean }, reason: { type: string, minLength: 10, maxLength: 500 } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [frozen], properties: { frozen: { type: boolean } } } } } }
+        "409": { description: "already_frozen, not_frozen, atau already_anonymized", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /admin/privacy/requests:
+    get:
+      tags: [staf]
+      summary: Antrean permintaan hak subjek data. state=open (bawaan, urut tenggat) atau closed (ditutup 90 hari terakhir)
+      parameters: [{ name: state, in: query, required: false, schema: { type: string, enum: [open, closed] } }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DataSubjectRequestQueueItem" } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/privacy/requests/{id}/start:
+    post:
+      tags: [staf]
+      summary: Mulai memproses permintaan (petugas tercatat sebagai penangan)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expectedVersion], properties: { expectedVersion: { type: integer } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequest" } } } }
+        "409": { description: "stale_version, request_started, atau request_closed", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /admin/privacy/requests/{id}/complete:
+    post:
+      tags: [staf]
+      summary: >-
+        Tutup permintaan sebagai dipenuhi. Akses: kandidat dapat mengunduh salinan datanya 7 hari. Penghapusan: hanya dipenuhi
+        seluruhnya, menjalankan anonimisasi di transaksi yang sama (confirmEmail wajib; legal hold atau lamaran aktif = 409)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, outcome, response]
+              properties:
+                expectedVersion: { type: integer }
+                outcome: { type: string, enum: [fulfilled, partially_fulfilled] }
+                response: { type: string, minLength: 10, maxLength: 4000, description: Tanggapan untuk kandidat }
+                confirmEmail: { type: string, description: Wajib untuk penghapusan (email kandidat diketik ulang) }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequest" } } } }
+        "409": { description: "stale_version, request_closed, active_applications, legal_hold", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /admin/privacy/requests/{id}/reject:
+    post:
+      tags: [staf]
+      summary: Tolak permintaan dengan alasan (mis. legal hold, lamaran masih berjalan, dasar pemrosesan lain)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expectedVersion, response], properties: { expectedVersion: { type: integer }, response: { type: string, minLength: 10, maxLength: 4000 } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DataSubjectRequest" } } } }
+        "409": { description: "stale_version atau request_closed", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /requisitions:
     get:
       tags: [staf]
@@ -4238,7 +4383,7 @@ components:
         reason: { type: string, description: Wajib (min. 5 karakter) saat menjalankan }
     PrivacyCandidate:
       type: object
-      required: [id, name, email, createdAt, anonymizedAt, legalHoldAt, legalHoldReason, applications, activeApplications]
+      required: [id, name, email, createdAt, anonymizedAt, legalHoldAt, legalHoldReason, applications, activeApplications, emailVerified, frozenAt, frozenReason]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -4249,6 +4394,63 @@ components:
         legalHoldReason: { type: string }
         applications: { type: integer }
         activeApplications: { type: integer }
+        emailVerified: { type: boolean }
+        frozenAt: { type: [string, "null"], format: date-time }
+        frozenReason: { type: string }
+    DataSubjectRequestInput:
+      type: object
+      required: [kind, detail]
+      properties:
+        kind: { type: string, enum: [access, correction, erasure, restriction] }
+        detail: { type: string, minLength: 10, maxLength: 2000 }
+        verificationNote: { type: string, maxLength: 500, description: Wajib (min 10) untuk permintaan yang dicatat petugas }
+    DataSubjectRequest:
+      type: object
+      required: [id, kind, detail, channel, verificationMethod, status, outcome, response, dueAt, overdue, closedAt, exportAvailable, exportUntil, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [access, correction, erasure, restriction] }
+        detail: { type: string, description: "[dihapus] setelah anonimisasi" }
+        channel: { type: string, enum: [portal, manual] }
+        verificationMethod: { type: string, enum: [account_session, manual_document] }
+        verificationNote: { type: string, description: Hanya untuk petugas }
+        status: { type: string, enum: [submitted, in_progress, completed, rejected, cancelled] }
+        outcome: { type: [string, "null"], enum: [fulfilled, partially_fulfilled, refused, null] }
+        response: { type: string }
+        dueAt: { type: string, format: date-time }
+        overdue: { type: boolean }
+        closedAt: { type: [string, "null"], format: date-time }
+        exportAvailable: { type: boolean }
+        exportUntil: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    DataSubjectRequestQueueItem:
+      type: object
+      required: [id, userId, kind, channel, status, outcome, dueAt, closedAt, createdAt, version, candidateName, candidateEmail, handlerName, overdue]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        kind: { type: string, enum: [access, correction, erasure, restriction] }
+        channel: { type: string, enum: [portal, manual] }
+        status: { type: string, enum: [submitted, in_progress, completed, rejected, cancelled] }
+        outcome: { type: [string, "null"], enum: [fulfilled, partially_fulfilled, refused, null] }
+        dueAt: { type: string, format: date-time }
+        closedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+        candidateName: { type: string }
+        candidateEmail: { type: string }
+        handlerName: { type: [string, "null"] }
+        overdue: { type: boolean }
+    ConsentRecord:
+      type: object
+      required: [purpose, granted, version, source, createdAt]
+      properties:
+        purpose: { type: string, enum: [privacy_notice, whatsapp, talent_pool] }
+        granted: { type: boolean }
+        version: { type: string }
+        source: { type: string, enum: [candidate, erasure, backfill] }
+        createdAt: { type: string, format: date-time }
     MessageTemplate:
       type: object
       required: [key, channel, label, when, subject, body, version, customized, required, placeholders]

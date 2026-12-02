@@ -42,13 +42,14 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"job_quota_changed":      {"Kuota lowongan diubah", "Ke hiring manager PTK saat kuota lowongan tayang diubah"},
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
 	"approval_sla_escalated": {"Eskalasi persetujuan lewat SLA", "Ke pemegang izin eskalasi saat persetujuan melewati batas waktu"},
+	"data_request_closed":    {"Tanggapan permintaan data pribadi", "Saat petugas menutup permintaan hak subjek data kandidat (tanpa isi tanggapan)"},
 }
 
 // PlaceholderLabels menjelaskan isi setiap placeholder di editor.
 var PlaceholderLabels = map[string]string{
 	"nama": "Nama penerima", "lowongan": "Judul lowongan", "tahap": "Tahap lamaran saat ini", "tautan": "Tautan tindakan",
 	"organisasi": "Nama organisasi", "waktu": "Waktu interview, batas waktu persetujuan, atau batas jawaban offer", "waktu_lama": "Waktu interview sebelumnya",
-	"judul": "Judul lamaran, PTK, atau lowongan terkait",
+	"judul": "Judul lamaran, PTK, lowongan, atau jenis permintaan data terkait",
 	"kuota": "Perubahan kuota lowongan (lama menjadi baru)",
 }
 

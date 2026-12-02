@@ -54,7 +54,8 @@ func NewRouter(d Deps) *gin.Engine {
 		Cache: recruitment.NewPublicCache(d.Cfg.RedisURL, d.Limiter.Global)}
 	wf := &workflow.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID}
 	inbox := &notify.InboxHandler{Q: q}
-	prefs := &notify.PreferencesHandler{Q: q, OrgID: d.OrgID, WhatsAppEnabled: d.Cfg.WhatsAppMode != "off"}
+	priv := &privacy.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir}
+	prefs := &notify.PreferencesHandler{Pool: d.Pool, Q: q, OrgID: d.OrgID, WhatsAppEnabled: d.Cfg.WhatsAppMode != "off"}
 	ex := &exam.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, PinKey: d.Cfg.SessionKey, Limiter: d.Limiter, RateLimitScale: d.Cfg.RateLimitScale, ObjectDir: d.Cfg.ObjectDir,
 		AIConfigured: d.Cfg.AIOllamaURL != "", AIModel: d.Cfg.AIOllamaModel}
 	docs := &documents.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir, SigningKey: d.Cfg.SessionKey}
@@ -85,6 +86,8 @@ func NewRouter(d Deps) *gin.Engine {
 	r.GET("/readyz", ready)
 
 	ip := func(c *gin.Context) string { return c.ClientIP() }
+	// Kunci per akun untuk aksi yang diajukan dari belakang NAT bersama (kantor, pabrik, lokasi ujian).
+	account := func(c *gin.Context) string { return auth.Current(c).UserID.String() }
 	scale := max(d.Cfg.RateLimitScale, 1)
 	rl := func(name string, perMin int, key func(*gin.Context) string) gin.HandlerFunc {
 		return d.Limiter.RateLimit(name, perMin*scale, time.Minute, key)
@@ -130,6 +133,10 @@ func NewRouter(d Deps) *gin.Engine {
 	me.GET("/announcements", rec.MyAnnouncements)
 	me.GET("/talent-pool", rec.GetTalentPool)
 	me.PUT("/talent-pool", rec.PutTalentPool)
+	me.GET("/privacy", priv.MyPrivacy)
+	me.POST("/data-requests", rl("data_request", 10, account), priv.SubmitMyRequest)
+	me.POST("/data-requests/:id/cancel", priv.CancelMyRequest)
+	me.GET("/data-requests/:id/export", rl("data_export", 10, account), priv.MyExport)
 	me.GET("/documents", docs.Mine)
 	me.POST("/documents", d.Limiter.RateLimit("upload", 20*max(d.Cfg.RateLimitScale, 1), time.Minute, ip), docs.Upload)
 	me.DELETE("/documents/:id", docs.Delete)
@@ -346,12 +353,18 @@ func NewRouter(d Deps) *gin.Engine {
 	admin.PUT("/organization", auth.RequireAnyPerm(auth.PermSettingsManage), adm.PutOrganization)
 	admin.POST("/units/:id/active", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SetMasterActive("unit"))
 	admin.POST("/locations/:id/active", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SetMasterActive("location"))
-	priv := &privacy.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir}
 	admin.GET("/privacy/candidates", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Find)
 	admin.GET("/privacy/candidates/:id/export", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Export)
 	admin.POST("/privacy/candidates/:id/anonymize", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Anonymize)
 	admin.POST("/privacy/candidates/:id/legal-hold", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.LegalHold)
 	admin.GET("/privacy/retention", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Retention)
+	admin.GET("/privacy/candidates/:id", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.CandidateDetail)
+	admin.POST("/privacy/candidates/:id/requests", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.RecordRequest)
+	admin.POST("/privacy/candidates/:id/freeze", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Freeze)
+	admin.GET("/privacy/requests", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.ListRequests)
+	admin.POST("/privacy/requests/:id/start", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.StartRequest)
+	admin.POST("/privacy/requests/:id/complete", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.CompleteRequest)
+	admin.POST("/privacy/requests/:id/reject", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.RejectRequest)
 	admin.GET("/message-templates", auth.RequireAnyPerm(auth.PermSettingsManage), adm.ListTemplates)
 	admin.GET("/message-templates/:key/:channel/versions", auth.RequireAnyPerm(auth.PermSettingsManage), adm.TemplateVersions)
 	admin.PUT("/message-templates/:key/:channel", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SaveTemplate)

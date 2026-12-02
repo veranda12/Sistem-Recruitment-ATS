@@ -255,6 +255,16 @@ type Certification struct {
 	IssuedPrecision string     `json:"issuedPrecision"`
 }
 
+type ConsentEvent struct {
+	ID        int64     `json:"id"`
+	UserID    uuid.UUID `json:"userId"`
+	Purpose   string    `json:"purpose"`
+	Granted   bool      `json:"granted"`
+	Version   string    `json:"version"`
+	Source    string    `json:"source"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type ContractTemplate struct {
 	ID          uuid.UUID `json:"id"`
 	OrgID       uuid.UUID `json:"orgId"`
@@ -375,6 +385,28 @@ type CvReviewEvent struct {
 type CvSuggestionEvidence struct {
 	SuggestionID uuid.UUID `json:"suggestionId"`
 	EvidenceID   uuid.UUID `json:"evidenceId"`
+}
+
+type DataSubjectRequest struct {
+	ID                 uuid.UUID  `json:"id"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	UserID             uuid.UUID  `json:"userId"`
+	Kind               string     `json:"kind"`
+	Detail             string     `json:"detail"`
+	Channel            string     `json:"channel"`
+	VerificationMethod string     `json:"verificationMethod"`
+	VerificationNote   string     `json:"verificationNote"`
+	CreatedBy          uuid.UUID  `json:"createdBy"`
+	Status             string     `json:"status"`
+	Outcome            *string    `json:"outcome"`
+	Response           string     `json:"response"`
+	HandledBy          *uuid.UUID `json:"handledBy"`
+	DueAt              time.Time  `json:"dueAt"`
+	ClosedAt           *time.Time `json:"closedAt"`
+	ExportUntil        *time.Time `json:"exportUntil"`
+	Version            int32      `json:"version"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	UpdatedAt          time.Time  `json:"updatedAt"`
 }
 
 type Document struct {
@@ -1316,6 +1348,8 @@ type User struct {
 	AnonymizedAt      *time.Time `json:"anonymizedAt"`
 	LegalHoldAt       *time.Time `json:"legalHoldAt"`
 	LegalHoldReason   string     `json:"legalHoldReason"`
+	FrozenAt          *time.Time `json:"frozenAt"`
+	FrozenReason      string     `json:"frozenReason"`
 }
 
 type Workflow struct {

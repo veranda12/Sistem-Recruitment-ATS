@@ -4,6 +4,7 @@ import { ApiError, get, post } from "../../lib/api";
 import { fmtDate, fmtDateTime } from "../../lib/format";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Button, Dialog, Field, Input, PageHeader, PageState, Textarea, useToast } from "../../ui";
+import { CandidatePrivacy, RequestQueue } from "./privacyRequests";
 
 type Candidate = {
   id: string;
@@ -29,6 +30,8 @@ export function PrivacyPage() {
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
   const retention = useQuery<Retention>("/admin/privacy/retention");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [queueVersion, setQueueVersion] = useState(0);
 
   const search = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -73,8 +76,11 @@ export function PrivacyPage() {
     <div className="max-w-4xl">
       <PageHeader title="Privasi data" subtitle="Permintaan subjek data dan masa simpan data pelamar. Setiap tindakan dicatat di audit." />
 
-      <section aria-label="Permintaan subjek data" className="mb-10">
-        <h2 className="mb-1 text-[20px]">Permintaan subjek data</h2>
+      <RequestQueue version={queueVersion} onOpen={setSelected} />
+      {selected ? <CandidatePrivacy key={selected} id={selected} onChanged={() => setQueueVersion((v) => v + 1)} /> : null}
+
+      <section aria-label="Cari kandidat" className="mb-10 mt-10">
+        <h2 className="mb-1 text-[20px]">Cari kandidat</h2>
         <p className="mb-3 text-sm text-ink-2">Cari kandidat dengan email persis yang tercantum pada permintaan. Pastikan identitas pemohon sudah diverifikasi sesuai prosedur.</p>
         <form onSubmit={search} className="flex flex-wrap items-end gap-2">
           <Field label="Email kandidat" required>{({ id }) => <Input id={id} type="email" className="w-72 max-w-full" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
@@ -107,6 +113,7 @@ export function PrivacyPage() {
                 <a className="inline-flex min-h-11 items-center rounded-md border border-line px-4 font-medium text-primary hover:bg-surface" href={`/api/v1/admin/privacy/candidates/${c.id}/export`}>
                   Unduh data (JSON)
                 </a>
+                <Button onClick={() => setSelected(c.id)}>Permintaan dan persetujuan</Button>
                 {c.legalHoldAt ? <Button onClick={() => open("release", c)}>Lepas legal hold</Button> : <Button onClick={() => open("hold", c)}>Pasang legal hold</Button>}
                 <Button variant="danger" onClick={() => open("anonymize", c)}>
                   Anonimkan data

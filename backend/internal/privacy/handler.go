@@ -44,16 +44,20 @@ type candidateDTO struct {
 	LegalHoldReason string     `json:"legalHoldReason"`
 	Applications    int        `json:"applications"`
 	ActiveApps      int        `json:"activeApplications"`
+	EmailVerified   bool       `json:"emailVerified"`
+	FrozenAt        *time.Time `json:"frozenAt"`
+	FrozenReason    string     `json:"frozenReason"`
 }
 
 const candidateSQL = `SELECT u.id, u.display_name, u.email, u.created_at, u.anonymized_at, u.legal_hold_at, u.legal_hold_reason,
   (SELECT count(*) FROM job_applications a WHERE a.candidate_user_id = u.id),
-  (SELECT count(*) FROM job_applications a WHERE a.candidate_user_id = u.id AND a.status = 'active')
+  (SELECT count(*) FROM job_applications a WHERE a.candidate_user_id = u.id AND a.status = 'active'),
+  u.email_verified_at IS NOT NULL, u.frozen_at, u.frozen_reason
 FROM users u WHERE u.org_id = $1 AND u.kind = 'candidate'`
 
 func scanCandidate(row pgx.Row) (candidateDTO, error) {
 	var d candidateDTO
-	err := row.Scan(&d.ID, &d.Name, &d.Email, &d.CreatedAt, &d.AnonymizedAt, &d.LegalHoldAt, &d.LegalHoldReason, &d.Applications, &d.ActiveApps)
+	err := row.Scan(&d.ID, &d.Name, &d.Email, &d.CreatedAt, &d.AnonymizedAt, &d.LegalHoldAt, &d.LegalHoldReason, &d.Applications, &d.ActiveApps, &d.EmailVerified, &d.FrozenAt, &d.FrozenReason)
 	return d, err
 }
 

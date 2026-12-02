@@ -31,6 +31,8 @@ var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi",
 const (
 	TopicApprovalSLAReminder  = "approval.sla_reminder"
 	TopicApprovalSLAEscalated = "approval.sla_escalated"
+	// Permintaan hak subjek data ditutup petugas (pekerjaan 2-10); payload {userId, kind, judul}.
+	TopicDataRequestClosed = "privacy.request_closed"
 )
 
 // StaffEmailPayload: penerima staf, nilai placeholder, dan path tautan (origin ditambahkan worker).
@@ -85,6 +87,8 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nJadwal pemeriksaan kesehatan (MCU) Anda untuk lamaran {{lowongan}} pada {{waktu}} dibatalkan. Tim rekrutmen akan menghubungi Anda bila ada jadwal baru. Lihat status lamaran:\n{{tautan}}"},
 	"job_quota_changed": {Key: "job_quota_changed", Version: 1, Subject: "Kuota lowongan diubah: {{judul}}",
 		Body: "Halo {{nama}},\n\nKuota lowongan {{judul}} dari PTK Anda diubah dari {{kuota}}. Lihat daftar lowongan:\n{{tautan}}"},
+	"data_request_closed": {Key: "data_request_closed", Version: 1, Subject: "Tanggapan permintaan data pribadi Anda",
+		Body: "Halo {{nama}},\n\nPermintaan {{judul}} yang Anda ajukan kepada {{organisasi}} sudah selesai ditinjau. Baca hasil dan tanggapan petugas di halaman Privasi akun Anda:\n{{tautan}}"},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nLamaran Anda untuk posisi {{lowongan}} sudah ditarik sesuai permintaan Anda."},
 }
@@ -180,6 +184,14 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		return h.userEmail(ctx, ev, "job_quota_changed", vars)
 	case "objection.resolved":
 		return h.applicationEvent(ctx, ev, "objection_resolved", "")
+	case TopicDataRequestClosed:
+		var p struct {
+			Judul string `json:"judul"`
+		}
+		if err := json.Unmarshal(ev.Payload, &p); err != nil {
+			return err
+		}
+		return h.userEmail(ctx, ev, "data_request_closed", map[string]string{"judul": p.Judul, "tautan": h.Origin + "/akun/privasi"})
 	case "exam.invited":
 		return h.applicationEvent(ctx, ev, "exam_invited", "")
 	case "exam.result_released":
