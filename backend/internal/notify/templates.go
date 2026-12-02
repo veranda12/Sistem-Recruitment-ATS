@@ -36,6 +36,8 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"objection_resolved":     {"Tanggapan keberatan", "Saat staf menyelesaikan keberatan kandidat"},
 	"mcu_scheduled":          {"Rujukan MCU", "Saat HR membuat rujukan MCU untuk kandidat (tanpa data kesehatan)"},
 	"mcu_cancelled":          {"Jadwal MCU dibatalkan", "Saat HR membatalkan rujukan MCU yang masih terjadwal"},
+	"offer_issued":           {"Penawaran kerja terbit", "Saat offer disetujui dan terbit ke kandidat (tanpa gaji dan NIK)"},
+	"offer_withdrawn":        {"Penawaran kerja ditarik", "Saat HR menarik offer yang sudah terbit ke kandidat"},
 	"job_content_changed":    {"Perubahan informasi lowongan", "Ke pelamar aktif saat JD atau kualifikasi lowongan tayang diubah"},
 	"job_quota_changed":      {"Kuota lowongan diubah", "Ke hiring manager PTK saat kuota lowongan tayang diubah"},
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
@@ -45,7 +47,7 @@ var TemplateCatalog = map[string]TemplateMeta{
 // PlaceholderLabels menjelaskan isi setiap placeholder di editor.
 var PlaceholderLabels = map[string]string{
 	"nama": "Nama penerima", "lowongan": "Judul lowongan", "tahap": "Tahap lamaran saat ini", "tautan": "Tautan tindakan",
-	"organisasi": "Nama organisasi", "waktu": "Waktu interview, atau batas waktu persetujuan", "waktu_lama": "Waktu interview sebelumnya",
+	"organisasi": "Nama organisasi", "waktu": "Waktu interview, batas waktu persetujuan, atau batas jawaban offer", "waktu_lama": "Waktu interview sebelumnya",
 	"judul": "Judul lamaran, PTK, atau lowongan terkait",
 	"kuota": "Perubahan kuota lowongan (lama menjadi baru)",
 }

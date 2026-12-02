@@ -27,7 +27,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 19 | Pekerjaan 2-2 (Developer 2): histori NIK lanjutan, Need Review Kuning/Merah, no-show, keberatan, UAT 500 NIK | Selesai dan diuji. Di-commit dan di-push di `feat/2-2-histori-need-review` (di atas 2-3), belum di-merge ke `main`. Migrasi `0031` | 2026-12-01 | Claude (untuk Developer 2) |
 | 20 | Pekerjaan 2-4 (Developer 2): PTK lanjutan, nomor PTK, PKWT/PKWTT, JD + kualifikasi, approval HR lalu Manajemen, amandemen headcount, versi dan notifikasi lowongan | Selesai dan diuji. Di-commit dan di-push di `feat/2-4-ptk-lanjutan` (di atas 2-2), belum di-merge ke `main`. Migrasi `0032` | 2026-12-01 | Claude (untuk Developer 2) |
 | 21 | Pekerjaan 2-5 (Developer 2): tahap MCU nyata, klinik, rujukan + surat kandidat, hasil tanpa diagnosis, gerbang tahap, akses terbatas + audit | Selesai dan diuji. Di-commit dan di-push di `feat/2-5-mcu` (di atas 2-4), belum di-merge ke `main`. Migrasi `0033` | 2026-12-01 | Claude (untuk Developer 2) |
-| 22 | (belum diisi) | | | |
+| 22 | Pekerjaan 2-6 (Developer 2): Offering Letter + PKWT/PKWTT berversi, persetujuan empat mata, konfirmasi elektronik kandidat, data karyawan terenkripsi, checklist onboarding, gerbang tahap offering | Selesai dan diuji. Di-commit dan di-push di `feat/2-6-offering-onboarding` (di atas 2-5), belum di-merge ke `main`. Migrasi `0034` | 2026-12-02 | Claude (untuk Developer 2) |
+| 23 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -35,7 +36,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5); migrasi berikutnya `0034`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5), `0034` (2-6); migrasi berikutnya `0035`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -1452,6 +1453,80 @@ Binary lama di skema 26 tetap jalan (tabel baru tidak dibaca). Batasnya: binary 
 
 ---
 
-## Pengerjaan 22: (belum diisi)
+## Pengerjaan 22: Pekerjaan 2-6, Offering/PKWT berversi dan onboarding (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-6-offering-onboarding`, **bertumpuk di atas `feat/2-5-mcu`** (rantai 2-3, 2-2, 2-4, 2-5), migrasi `0034_offering_onboarding`; migrasi berikutnya `0035`. Urutan merge: 2-3, 2-2, 2-4, 2-5, 2-6. Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-6; BRD 2.4, Bab 3 tahap 5 (Offering/PKWT) dan 6 (Onboarding), 3.5 (HIRED), 7.8/K-07 (data karyawan), 8.5 (Template Manager), model data Offer/Contract dan Onboarding, UAT-07. Di-commit dan di-push ke `origin/feat/2-6-offering-onboarding` (2026-12-02), belum di-merge ke `main`.
+
+### Keputusan bisnis (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| O1 | Bentuk persetujuan kandidat | Konfirmasi elektronik (centang + *Terima*, diaudit), **bukan** TTE. Kontrak ditandatangani basah; HR mencatat tanggal + nomor arsip |
+| O2 | Persetujuan offer | Wajib, satu level, empat mata, izin `offers.approve` (bawaan Super Admin); offer masuk antrean *Persetujuan* |
+| O3 | Gerbang HIRED | Tipe tahap `offering`: keluar dari tahap (selain ke terminal penolakan) butuh offer `signed`, data karyawan tersimpan, semua tugas wajib selesai. Kandidat menolak tidak menolak lamaran otomatis |
+| O4 | Data karyawan | Form tetap; nomor rekening/BPJS/NPWP terenkripsi, tampil 4 digit terakhir; nomor lengkap hanya `onboarding.reveal` + alasan + audit |
+
+### Keputusan desain
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Dokumen dibekukan tanpa NIK | Offering Letter + PKWT/PKWTT dirender saat offer dibuat dan disimpan apa adanya (template terbit ulang tidak mengubah offer berjalan). `{{nik}}` sengaja tidak dirender: diisi saat dibuka (staf tersamar, kandidat lengkap, `identity.reveal` + alasan lengkap), sehingga NIK tidak tersimpan dua kali dalam teks biasa. Nilai berisi `{{` dinetralkan agar input tidak bisa menyisipkan placeholder |
+| D2 | Nomor dialokasikan sebelum render | `NextOfferNumber` (pola nomor PTK 0032, tahun menurut zona waktu organisasi) dipanggil di transaksi pembuatan supaya `{{nomor}}` ada di dokumen; trigger nomor di DB tetap ada untuk insert tanpa nomor |
+| D3 | Satu offer berjalan | Indeks unik parsial atas status `pending_approval/issued/accepted/signed`; ubah isi = tarik lalu buat baru (riwayat utuh, tanpa edit diam-diam) |
+| D4 | Empat mata di dua tempat | Template: penerbit <> penyunting draf terakhir; offer: penyetuju <> pembuat. Keduanya dijaga handler (409) **dan** CHECK DB |
+| D5 | Kedaluwarsa dihitung, bukan status | Lewat `respond_by` (tanggal DB) offer tampil kedaluwarsa dan kandidat mendapat 409 `offer_expired`; tidak ada sweeper/status baru. HR menarik lalu membuat ulang bila perlu |
+| D6 | Kunci enkripsi bersama, AAD terpisah | `identity.SealValue/OpenValue` memakai kunci NIK dengan AAD gabungan purpose, organisasi, dan versi kunci; purpose `nik` ditolak sehingga ciphertext onboarding tidak bisa dibuka sebagai NIK atau sebaliknya (diuji). Tanpa kunci/konfigurasi baru |
+| D7 | Tugas disalin saat menerima | Master tugas per track disalin ke `onboarding_tasks` saat kandidat menerima, agar perubahan master tidak mengubah onboarding berjalan |
+| D8 | Email tanpa data sensitif | `offer_issued`/`offer_withdrawn` hanya memuat posisi dan batas jawaban, tanpa gaji dan NIK (diuji di integrasi) |
+| D9 | Ringkasan untuk recruiter/HM | `OfferSummary` di detail lamaran (status, nomor, gerbang) tanpa ketentuan dan dokumen; rincian hanya `offers.manage`/`offers.approve` |
+| D10 | Antrean tanpa sweep | Offer tampil di `/approvals/queue` dengan umur/SLA; pengingat/eskalasi otomatis `SweepApprovalSLA` belum mencakup offer (dicatat di asumsi) |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0034_offering_onboarding.up.sql` | Baru | Draf + versi template, `offer_counters`, `offers`, `onboarding_task_templates`, `onboarding_tasks`, `onboarding_profiles`; CHECK tipe tahap + `offering`; enam izin, tiga untuk HR Admin |
+| `backend/db/queries/offers.sql`, `workflow.sql` (`OfferGateSatisfied`), `admin.sql` (allowlist audit), `backend/sqlc.yaml` (kolom rahasia `json:"-"`), `backend/db/sqlc/*` | Baru / diubah / generate | Template, offer, onboarding, gerbang |
+| `backend/internal/identity/seal.go` (+ `seal_test.go`) | Baru | Enkripsi nilai sensitif non-NIK dengan AAD bertujuan |
+| `backend/internal/recruitment/offers.go`, `onboarding.go` (+ `offers_test.go`) | Baru | Validasi murni template/offer/onboarding, render, handler template, offer, keputusan, tarik, tanda tangan, reveal, jawaban kandidat, data karyawan, checklist, master tugas |
+| `backend/internal/recruitment/{applications,approvals}.go` | Diubah | `offer` di detail lamaran, `offers` + `onboarding` di timeline kandidat, offer di antrean persetujuan |
+| `backend/internal/workflow/{engine,definition}.go` | Diubah | Tipe `offering` dan gerbang `offer_required` |
+| `backend/internal/app/{router,seed,seed_track}.go`, `seed_offer.go` (baru), `auth/authz.go`, `notify/{handlers,templates}.go`, `privacy/{privacy,export}.go` | Diubah / baru | Rute, izin, template contoh + 7 tugas onboarding, tipe tahap template track, dua template email, anonimisasi + ekspor |
+| `backend/internal/app/offer_test.go` | Baru | 2 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Operasi staf + kandidat, schema offer/template/onboarding, `offer` di `ApplicationDetail`, `offers`/`onboarding` di `Timeline`, jenis antrean `offer` |
+| `frontend/src/features/backoffice/offers.tsx`, `offerTemplates.tsx`, `frontend/src/features/candidate/offerView.tsx`, `frontend/src/lib/print.ts` | Baru | Bagian Offering + onboarding di detail lamaran, halaman Template kontrak + tugas onboarding, penawaran + data karyawan kandidat, cetak satu elemen (dipakai juga surat MCU) |
+| `frontend/src/features/backoffice/{applications,approvals,routes,workflows}.tsx`, `features/candidate/{routes,mcuLetter}.tsx`, `src/index.css` | Diubah | Penempatan, menu *Template kontrak*, jenis antrean, label tipe tahap, CSS cetak umum |
+| `tests/e2e/offer.spec.ts` | Baru | 5 E2E (termasuk kandidat di 390 px) |
+| `docs/product/{modules,authorization,assumptions,privacy}.md`, `docs/architecture/erd.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Termasuk UAT 39-41 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `TestValidateContractTemplate`, `TestRenderContractKeepsNIKAndBlocksInjection`, `TestValidateOffer`, `TestValidateOnboarding`, `identity` seal | lulus |
+| Integrasi DB riil `TestOfferFlowOnboardingAndGate` (403/404, `profile_incomplete`, nomor, `offer_open`, dokumen tanpa NIK, NIK tersamar/lengkap, antrean + event tanpa gaji/NIK, konfirmasi idempoten, salin 4 tugas, enkripsi + pertahankan nilai lama + reveal diaudit, gerbang sebelum/sesudah syarat, hired), `TestOfferTemplatesDeclineExpiryWithdrawAndPrivacy` (template seed valid, `stale_version`, `same_author`, versi immutable, `same_approver`, tolak beralasan, tarik sebelum terbit tanpa email, kandidat menolak tanpa auto-reject, kedaluwarsa, tarik sesudah terbit + email, tolak dari tahap offering, ekspor DSAR, anonimisasi) | 2 lulus |
+| `check-all.ps1 -SkipE2E` | Putaran pertama 9/10: `gofmt` gagal di `db/sqlc/offers.sql.go` karena komentar SQL berisi `('')` diubah gofmt menjadi kutip tipografis. Komentar diganti, `sqlc generate` ulang; `gofmt -l` kosong, `sqlc diff` manual exit 0. Gerbang lain lulus termasuk go test DB riil (11 paket ber-test ok, 154 fungsi test), Vitest 52, build frontend |
+| Playwright penuh tanpa `cv.spec.ts` (DB `ats_e2e`) | 66 lulus (61 sebelumnya + 5 `offer.spec.ts`) |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 ke 27, dirty=false, data utuh (9,8,2,4); DB uji dihapus sesudahnya. DB hasil upgrade tanpa template kontrak dan tugas onboarding (diisi pelanggan; membuat offer sebelum template terbit = 409 `template_missing`) |
+
+### Rollback
+
+Binary lama di skema 27 tetap jalan (tabel baru tidak dibaca, izin baru diabaikan). Batasnya: binary lama tidak mengenal tipe tahap `offering`, sehingga workflow yang memakai tipe itu ditolak saat divalidasi ulang dan gerbang tidak berlaku; offer, template, dan data karyawan tetap tersimpan.
+
+### Catatan untuk Developer 1
+
+- Tipe tahap workflow baru `offering` (CHECK `workflow_stages.type`, `workflow.StageTypes`, label editor) dan `seed_track.go` kini memberi tipe itu pada tahap `offering_pkwt`/`offering` template track. Test/E2E yang memindahkan lamaran keluar dari tahap offering tanpa offer bertanda tangan akan mendapat 409 `offer_required`.
+- `frontend/src/lib/print.ts` + CSS `.printable.print-target` menggantikan CSS cetak khusus surat MCU; pakai ini bila butuh cetak satu elemen.
+
+### Belum dikerjakan
+
+- Merge berurutan 2-3, 2-2, 2-4, 2-5, 2-6 (tanpa PR dulu); sesudah masuk `main` semua branch tugas dihapus.
+- TTE/PSrE, PDF bertanda tangan, unggah scan kontrak dan berkas onboarding, pengingat/eskalasi SLA untuk offer, ekspor ke HRIS (2-7).
+
+---
+
+## Pengerjaan 23: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

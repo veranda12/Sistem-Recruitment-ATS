@@ -42,7 +42,7 @@ var rolePerms = map[string][]string{
 		auth.PermWorkflowsRead, auth.PermWorkflowsManage, auth.PermWorkflowsPublish, auth.PermReportsRead, auth.PermReportsExport,
 		auth.PermResultsRelease, auth.PermExamsManage, auth.PermExamsProctor, auth.PermAuditRead, auth.PermAnnouncementsManage, auth.PermAIInterpretation,
 		auth.PermApprovalsEscalation, auth.PermDelegationsManage, auth.PermHistoryReview, auth.PermHistoryManage, auth.PermObjectionsHandle,
-		auth.PermMcuManage, auth.PermMcuRead},
+		auth.PermMcuManage, auth.PermMcuRead, auth.PermOffersManage, auth.PermOffersTemplates, auth.PermOnboardingManage},
 	"recruiter":      {auth.PermJobsRead, auth.PermApplicationsRead, auth.PermApplicationsMove, auth.PermRequisitionsRead},
 	"hiring_manager": {auth.PermApplicationsRead, auth.PermApprovalsDecide, auth.PermRequisitionsRead, auth.PermRequisitionsManage},
 	"examiner":       {auth.PermExamsManage, auth.PermExamsGrade},
@@ -153,6 +153,9 @@ func Seed(ctx context.Context, tx pgx.Tx, slug, pwHash string, keys identity.Key
 			Instructions: cl[3], Actor: users["admin@arunika.example"]}); err != nil {
 			return err
 		}
+	}
+	if err := seedOffers(ctx, q, orgID, users["hr.ops@arunika.example"], users["admin@arunika.example"]); err != nil {
+		return err
 	}
 
 	type job struct {

@@ -164,6 +164,17 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 				return res, conflict("mcu_required", "Lamaran belum memiliki hasil MCU fit atau fit dengan pembatasan yang masih berlaku.")
 			}
 		}
+		// Gerbang offering (pekerjaan 2-6): keluar dari tahap offering selain ke penolakan butuh offer bertanda tangan,
+		// data karyawan lengkap, dan semua tugas onboarding wajib selesai. Kandidat menolak offer tidak menolak otomatis.
+		if cur.Type == "offering" && !(target.Type == "terminal" && target.Outcome == "rejected") {
+			ok, err := q.OfferGateSatisfied(ctx, app.ID)
+			if err != nil {
+				return res, err
+			}
+			if !ok {
+				return res, conflict("offer_required", "Offer belum ditandatangani, data karyawan belum lengkap, atau tugas onboarding wajib belum selesai.")
+			}
+		}
 	case "event":
 		// Hasil ujian hanya memicu transisi pada lamaran yang sedang di tahap ujian dengan kunci paket yang sama.
 		if cur.Type != "assessment" || cur.AssessmentKey != cmd.AssessmentKey {

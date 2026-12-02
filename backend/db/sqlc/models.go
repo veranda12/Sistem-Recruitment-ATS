@@ -255,6 +255,32 @@ type Certification struct {
 	IssuedPrecision string     `json:"issuedPrecision"`
 }
 
+type ContractTemplate struct {
+	ID          uuid.UUID `json:"id"`
+	OrgID       uuid.UUID `json:"orgId"`
+	Kind        string    `json:"kind"`
+	Track       string    `json:"track"`
+	Version     int32     `json:"version"`
+	Title       string    `json:"title"`
+	Body        string    `json:"body"`
+	Note        string    `json:"note"`
+	DraftedBy   uuid.UUID `json:"draftedBy"`
+	PublishedBy uuid.UUID `json:"publishedBy"`
+	PublishedAt time.Time `json:"publishedAt"`
+}
+
+type ContractTemplateDraft struct {
+	OrgID     uuid.UUID `json:"orgId"`
+	Kind      string    `json:"kind"`
+	Track     string    `json:"track"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	Note      string    `json:"note"`
+	UpdatedBy uuid.UUID `json:"updatedBy"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Version   int32     `json:"version"`
+}
+
 type CvEvidenceRef struct {
 	ID      uuid.UUID `json:"id"`
 	RunID   uuid.UUID `json:"runId"`
@@ -873,6 +899,101 @@ type Notification struct {
 	Body        string     `json:"body"`
 	ReadAt      *time.Time `json:"readAt"`
 	CreatedAt   time.Time  `json:"createdAt"`
+}
+
+type Offer struct {
+	ID                 uuid.UUID  `json:"id"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	ApplicationID      uuid.UUID  `json:"applicationId"`
+	Number             string     `json:"number"`
+	ContractType       string     `json:"contractType"`
+	ContractMonths     *int32     `json:"contractMonths"`
+	JoinDate           time.Time  `json:"joinDate"`
+	EndDate            *time.Time `json:"endDate"`
+	RespondBy          time.Time  `json:"respondBy"`
+	Terms              string     `json:"terms"`
+	LetterTemplateID   uuid.UUID  `json:"letterTemplateId"`
+	ContractTemplateID uuid.UUID  `json:"contractTemplateId"`
+	LetterBody         string     `json:"letterBody"`
+	ContractBody       string     `json:"contractBody"`
+	Status             string     `json:"status"`
+	CreatedBy          uuid.UUID  `json:"createdBy"`
+	DecidedBy          *uuid.UUID `json:"decidedBy"`
+	DecidedAt          *time.Time `json:"decidedAt"`
+	DecisionNote       string     `json:"decisionNote"`
+	IssuedAt           *time.Time `json:"issuedAt"`
+	RespondedAt        *time.Time `json:"respondedAt"`
+	DeclineReason      string     `json:"declineReason"`
+	SignedOn           *time.Time `json:"signedOn"`
+	SignedRef          string     `json:"signedRef"`
+	SignedRecordedBy   *uuid.UUID `json:"signedRecordedBy"`
+	SignedRecordedAt   *time.Time `json:"signedRecordedAt"`
+	WithdrawnReason    string     `json:"withdrawnReason"`
+	WithdrawnBy        *uuid.UUID `json:"withdrawnBy"`
+	WithdrawnAt        *time.Time `json:"withdrawnAt"`
+	Version            int32      `json:"version"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	UpdatedAt          time.Time  `json:"updatedAt"`
+}
+
+type OfferCounter struct {
+	OrgID  uuid.UUID `json:"orgId"`
+	Year   int32     `json:"year"`
+	LastNo int32     `json:"lastNo"`
+}
+
+type OnboardingProfile struct {
+	ApplicationID       uuid.UUID `json:"applicationId"`
+	OrgID               uuid.UUID `json:"orgId"`
+	BankName            string    `json:"bankName"`
+	BankAccountHolder   string    `json:"bankAccountHolder"`
+	BankAccountLast4    string    `json:"bankAccountLast4"`
+	BpjsTkLast4         string    `json:"bpjsTkLast4"`
+	BpjsKesLast4        string    `json:"bpjsKesLast4"`
+	NpwpLast4           string    `json:"npwpLast4"`
+	SensitiveCiphertext []byte    `json:"-"`
+	SensitiveNonce      []byte    `json:"-"`
+	KeyVersion          *int32    `json:"-"`
+	UniformSize         string    `json:"uniformSize"`
+	ShoeSize            *int16    `json:"shoeSize"`
+	EmergencyName       string    `json:"emergencyName"`
+	EmergencyRelation   string    `json:"emergencyRelation"`
+	EmergencyPhone      string    `json:"emergencyPhone"`
+	Version             int32     `json:"version"`
+	CreatedAt           time.Time `json:"createdAt"`
+	UpdatedAt           time.Time `json:"updatedAt"`
+}
+
+type OnboardingTask struct {
+	ID            uuid.UUID  `json:"id"`
+	OrgID         uuid.UUID  `json:"orgId"`
+	ApplicationID uuid.UUID  `json:"applicationId"`
+	TemplateID    uuid.UUID  `json:"templateId"`
+	Label         string     `json:"label"`
+	Description   string     `json:"description"`
+	Required      bool       `json:"required"`
+	SortOrder     int32      `json:"sortOrder"`
+	DoneAt        *time.Time `json:"doneAt"`
+	DoneBy        *uuid.UUID `json:"doneBy"`
+	Note          string     `json:"note"`
+	Version       int32      `json:"version"`
+	CreatedAt     time.Time  `json:"createdAt"`
+}
+
+type OnboardingTaskTemplate struct {
+	ID          uuid.UUID `json:"id"`
+	OrgID       uuid.UUID `json:"orgId"`
+	Track       string    `json:"track"`
+	Label       string    `json:"label"`
+	Description string    `json:"description"`
+	Required    bool      `json:"required"`
+	Active      bool      `json:"active"`
+	SortOrder   int32     `json:"sortOrder"`
+	Version     int32     `json:"version"`
+	CreatedBy   uuid.UUID `json:"createdBy"`
+	UpdatedBy   uuid.UUID `json:"updatedBy"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 type Organization struct {

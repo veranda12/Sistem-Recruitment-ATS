@@ -1,5 +1,6 @@
 import { type Schemas } from "../../lib/api";
 import { fmtDate, fmtDateTime } from "../../lib/format";
+import { printElement } from "../../lib/print";
 import { Button } from "../../ui";
 
 // Surat rujukan MCU untuk kandidat (pekerjaan 2-5, BRD 8.5 "Surat MCU"): klinik, alamat, jadwal, instruksi, masa
@@ -7,25 +8,12 @@ import { Button } from "../../ui";
 
 type Ref = Schemas["CandidateMcuReferral"];
 
-const printLetter = (id: string) => {
-  const el = document.querySelector(`[data-mcu-letter="${id}"]`);
-  el?.classList.add("print-target");
-  document.body.dataset.printMcu = id;
-  const done = () => {
-    delete document.body.dataset.printMcu;
-    el?.classList.remove("print-target");
-    window.removeEventListener("afterprint", done);
-  };
-  window.addEventListener("afterprint", done);
-  window.print();
-};
-
 export function McuLetters({ items, jobTitle, candidateName }: { items: Ref[]; jobTitle: string; candidateName: string }) {
   if (items.length === 0) return null;
   return (
     <section aria-label="Surat rujukan MCU" className="mb-6 flex flex-col gap-3">
       {items.map((r) => (
-        <article key={r.id} data-mcu-letter={r.id} className="mcu-letter rounded-lg border border-line bg-white p-4">
+        <article key={r.id} data-print-id={r.id} className="printable rounded-lg border border-line bg-white p-4">
           <h2 className="text-[20px]">Surat rujukan pemeriksaan kesehatan (MCU)</h2>
           <p className="text-sm text-ink-2">{r.status === "completed" ? "Pemeriksaan sudah dilakukan; hasil diterima tim rekrutmen." : "Bawa surat ini dan KTP saat datang ke klinik."}</p>
           <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 text-[15px] sm:grid-cols-[180px_1fr]">
@@ -57,7 +45,7 @@ export function McuLetters({ items, jobTitle, candidateName }: { items: Ref[]; j
           </dl>
           {r.status === "scheduled" ? (
             <div className="mt-3 print:hidden">
-              <Button variant="secondary" onClick={() => printLetter(r.id)}>
+              <Button variant="secondary" onClick={() => printElement(r.id)}>
                 Cetak surat rujukan
               </Button>
             </div>

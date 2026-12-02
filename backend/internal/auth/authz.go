@@ -47,6 +47,12 @@ const (
 	PermRequisitionsMgmt    = "requisitions.approve_mgmt"
 	PermMcuManage           = "mcu.manage"
 	PermMcuRead             = "mcu.read"
+	PermOffersManage        = "offers.manage"
+	PermOffersApprove       = "offers.approve"
+	PermOffersTemplates     = "offers.templates"
+	PermOffersPublish       = "offers.templates_publish"
+	PermOnboardingManage    = "onboarding.manage"
+	PermOnboardingReveal    = "onboarding.reveal"
 )
 
 var PermissionCatalog = map[string]string{
@@ -75,6 +81,12 @@ var PermissionCatalog = map[string]string{
 	PermRequisitionsMgmt:    "Menyetujui PTK dan amandemen di level Manajemen",
 	PermMcuManage:           "Mengelola klinik MCU, membuat rujukan, dan mencatat hasil MCU",
 	PermMcuRead:             "Melihat rincian hasil MCU (data kesehatan, setiap akses diaudit)",
+	PermOffersManage:        "Membuat, menarik, dan mencatat tanda tangan offering/kontrak",
+	PermOffersApprove:       "Menyetujui offering/kontrak sebelum terbit ke kandidat (empat mata)",
+	PermOffersTemplates:     "Menyunting draf template Offering/PKWT/PKWTT dan checklist onboarding",
+	PermOffersPublish:       "Menerbitkan versi template Offering/PKWT/PKWTT (HR Manager/Legal, empat mata)",
+	PermOnboardingManage:    "Melihat data karyawan tersamar dan menyelesaikan tugas onboarding",
+	PermOnboardingReveal:    "Membuka nomor rekening/BPJS/NPWP lengkap dengan alasan (diaudit)",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.

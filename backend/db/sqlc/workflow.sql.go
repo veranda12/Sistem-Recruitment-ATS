@@ -658,6 +658,23 @@ func (q *Queries) NextWorkflowVersionNo(ctx context.Context, workflowID uuid.UUI
 	return column_1, err
 }
 
+const offerGateSatisfied = `-- name: OfferGateSatisfied :one
+SELECT (EXISTS (SELECT 1 FROM offers o WHERE o.application_id = $1 AND o.status = 'signed')
+        AND EXISTS (SELECT 1 FROM onboarding_profiles p WHERE p.application_id = $1
+                    AND p.bank_name <> '' AND p.bank_account_holder <> '' AND p.bank_account_last4 <> ''
+                    AND p.emergency_name <> '' AND p.emergency_phone <> '')
+        AND NOT EXISTS (SELECT 1 FROM onboarding_tasks t WHERE t.application_id = $1 AND t.required AND t.done_at IS NULL))::bool
+`
+
+// Pekerjaan 2-6: gerbang tahap bertipe offering (BRD 3.5). HIRED hanya bila kontrak tercatat ditandatangani, data
+// karyawan wajib lengkap, dan semua tugas onboarding wajib selesai.
+func (q *Queries) OfferGateSatisfied(ctx context.Context, applicationID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, offerGateSatisfied, applicationID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const setActiveWorkflowVersion = `-- name: SetActiveWorkflowVersion :exec
 UPDATE workflows SET active_version_id = $2, updated_at = now() WHERE id = $1
 `
