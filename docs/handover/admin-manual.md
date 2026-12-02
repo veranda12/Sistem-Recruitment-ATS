@@ -29,6 +29,12 @@ Produksi tidak memakai seed dan tidak memiliki sandi default. Prosedur (DBA + ca
 
 Fitur mati secara bawaan. Untuk mengaktifkan: (1) pasang Ollama di server lokal atau jaringan privat dan unduh model; (2) isi `AI_OLLAMA_URL` (contoh `http://localhost:11434`) dan `AI_OLLAMA_MODEL` di lingkungan API dan worker, lalu mulai ulang keduanya (alamat internet publik ditolak); (3) di *Pengaturan* nyalakan *Interpretasi AI psikotes* per track. Narasi hanya bahan peninjau dan tidak mengubah skor atau tahap. Bila model tidak menjawab, entri berstatus gagal dan dapat diminta ulang; semua permintaan dan catatan peninjau ada di Audit (`exam.ai_`).
 
+## Pengaturan HRIS (`/staf/pengaturan-hris`)
+
+- **Mapping kolom** (`settings.manage`): urutan baris = urutan kolom berkas CSV dan nama kunci di `record` API. Sesuaikan nama kolom dengan format impor HRIS, tandai field yang wajib terisi sebelum kandidat boleh masuk batch, isi alasan, lalu *Simpan mapping*. Setiap simpan menjadi versi baru di riwayat pengaturan; batch yang sudah dibuat tetap memakai mapping lamanya. Kolom `ref` (referensi migrasi) tidak dapat dihapus: HRIS wajib menyimpannya dan memakainya saat melaporkan hasil.
+- **Token integrasi** (`credentials.manage`): *Buat token* untuk setiap sistem HRIS (beri nama yang jelas, mis. lingkungannya). Token tampil sekali; serahkan ke tim HRIS lewat saluran aman. HRIS memanggil `GET /api/v1/integrations/hris/items` dan `POST /api/v1/integrations/hris/items/{ref}/result` dengan header `Authorization: Bearer <token>` (kontrak lengkap di `contracts/openapi.yaml`, tag `integrasi`). *Cabut* berlaku seketika; buat token baru untuk rotasi, lalu cabut yang lama setelah HRIS beralih.
+- Berkas dan API migrasi memuat data pribadi lengkap dan menolak (503) bila Redis tidak tersedia selama `STRICT_SENSITIVE_LIMITS=true`. Pakai Redis di instalasi yang memakai fitur ini.
+
 ## Komunikasi dan antrean (`/staf/komunikasi`)
 
 Riwayat email, event gagal permanen (dead-letter) dengan *Coba lagi* (teraudit). Status *Perlu rekonsiliasi* = pengiriman ambigu; cek log SMTP sebelum mengirim ulang manual.

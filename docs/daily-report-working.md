@@ -28,7 +28,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 20 | Pekerjaan 2-4 (Developer 2): PTK lanjutan, nomor PTK, PKWT/PKWTT, JD + kualifikasi, approval HR lalu Manajemen, amandemen headcount, versi dan notifikasi lowongan | Selesai dan diuji. Di-commit dan di-push di `feat/2-4-ptk-lanjutan` (di atas 2-2), belum di-merge ke `main`. Migrasi `0032` | 2026-12-01 | Claude (untuk Developer 2) |
 | 21 | Pekerjaan 2-5 (Developer 2): tahap MCU nyata, klinik, rujukan + surat kandidat, hasil tanpa diagnosis, gerbang tahap, akses terbatas + audit | Selesai dan diuji. Di-commit dan di-push di `feat/2-5-mcu` (di atas 2-4), belum di-merge ke `main`. Migrasi `0033` | 2026-12-01 | Claude (untuk Developer 2) |
 | 22 | Pekerjaan 2-6 (Developer 2): Offering Letter + PKWT/PKWTT berversi, persetujuan empat mata, konfirmasi elektronik kandidat, data karyawan terenkripsi, checklist onboarding, gerbang tahap offering | Selesai dan diuji. Di-commit dan di-push di `feat/2-6-offering-onboarding` (di atas 2-5), belum di-merge ke `main`. Migrasi `0034` | 2026-12-02 | Claude (untuk Developer 2) |
-| 23 | (belum diisi) | | | |
+| 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
+| 24 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -36,7 +37,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5), `0034` (2-6); migrasi berikutnya `0035`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5), `0034` (2-6), `0035` (2-7); migrasi berikutnya `0036`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -1527,6 +1528,77 @@ Binary lama di skema 27 tetap jalan (tabel baru tidak dibaca, izin baru diabaika
 
 ---
 
-## Pengerjaan 23: (belum diisi)
+## Pengerjaan 23: Pekerjaan 2-7, migrasi kandidat diterima ke HRIS (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-7-migrasi-hris`, **bertumpuk di atas `feat/2-6-offering-onboarding`** (rantai 2-3, 2-2, 2-4, 2-5, 2-6), migrasi `0035_migrasi_hris`; migrasi berikutnya `0036`. Urutan merge: 2-3, 2-2, 2-4, 2-5, 2-6, 2-7. Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-7; BRD 7.7 (integrasi HRIS), K-10, UAT-14, Lampiran D (Onboarding/HRIS). Belum di-commit (menunggu perintah pemilik).
+
+### Keputusan bisnis (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| H1 | Jalur integrasi | Berkas CSV + API tarik bertoken (HRIS mengambil data dan melaporkan hasil). Tanpa konektor dorong |
+| H2 | Kandidat yang dimigrasi | Hanya lamaran `hired`; status migrasi tampil terpisah dan tidak mengubah status lamaran |
+| H3 | Persetujuan | Batch dibuat `hris.manage` (HR Admin), disetujui orang lain `hris.approve` (empat mata) sebelum berkas/API tersedia; membatalkan migrasi tercatat juga `hris.approve` + alasan |
+| H4 | Data pribadi lengkap | Berkas/API memuat NIK, rekening, BPJS, NPWP lengkap; berkas dibuat saat diunduh dan tidak disimpan; setiap unduhan/tarikan diaudit dan dibatasi laju (limiter global + per pengguna/klien) |
+
+### Keputusan desain
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Validasi semua-atau-tidak | Lamaran dikunci berurutan (id terurut, mencegah deadlock) lalu diperiksa: hired, tugas onboarding wajib selesai, field wajib mapping terisi, tidak di batch aktif, NIK kandidat belum dimigrasi lewat lamaran lain, tidak ganda. Satu gagal = 422 `hris_validation_failed` dengan `details.items` per kandidat; tidak ada baris yang ditulis |
+| D2 | Referensi = id item | `hris_items.id` dipakai HRIS sebagai referensi transaksi dan kunci idempotensi. Hasil sama = `unchanged`; berhasil tidak dapat diganti (409 `already_migrated`, koreksi lewat pembatalan beralasan); gagal boleh menjadi berhasil (HRIS mencoba ulang dengan ref yang sama). Satu aturan (`applyHRISResult`) untuk impor CSV, API, dan isian manual |
+| D3 | Invarian di database | CHECK empat mata batch; satu item aktif per lamaran (indeks unik parsial `queued`/`migrated`); employee ID unik tanpa membedakan huruf besar/kecil di antara item `migrated` (`lower(employee_id)`); berhasil wajib employee ID, gagal wajib pesan. Balapan yang lolos dari pemeriksaan handler tetap ditolak indeks dan diterjemahkan ke 409 |
+| D4 | Mapping berversi tanpa tabel baru | `system_settings` kunci `hris.mapping` + `system_setting_history` + `expectedVersion`; divalidasi endpoint sendiri dan tidak masuk `settings.Specs` (tidak tampil di halaman Pengaturan umum). Batch menyimpan salinan mapping, jadi perubahan format tidak mengubah batch berjalan |
+| D5 | Penyederhanaan izin | Rencana awal menyebut izin terpisah untuk mapping dan token; dipakai izin yang sudah ada: mapping = `settings.manage`, token = `credentials.manage`. Izin baru hanya `hris.manage` dan `hris.approve` |
+| D6 | Token integrasi | `atsh_` + 32 byte acak (base64url); hanya SHA-256 yang disimpan, 4 karakter terakhir sebagai penanda; tampil sekali; dicek ke DB setiap permintaan sehingga pencabutan seketika. Rute `/integrations/hris` tanpa sesi; CSRF lolos karena tanpa sesi dan tanpa Origin. Audit aktor `system` dengan id klien |
+| D7 | Tanpa Redis = 503 | Berkas dan API memakai `RequireGlobalLimiter(STRICT_SENSITIVE_LIMITS)` seperti ekspor data pribadi. Tanpa Redis dan strict (bawaan) fitur menolak; dicatat di asumsi, manual admin, dan runbook. Test Go mengganti server ke non-strict (`e.withoutStrictLimits`); E2E memverifikasi 503 |
+| D8 | Tanpa kunci data karyawan tambahan | Rencana awal menambah kunci `hris_locked` di simpan data karyawan; ternyata aturan 2-6 sudah menolak perubahan sesudah lamaran tidak aktif (`application_inactive`), dan hanya lamaran hired yang bisa masuk batch. Kunci tambahan tidak pernah tercapai, jadi dihapus (KISS); test integrasi membuktikan kunci yang ada |
+| D9 | Item tetap tampil di tarikan | API tarik tidak punya status "sedang diambil": item antre tampil terus sampai hasilnya dilaporkan. HRIS wajib memakai `ref` untuk mencegah data ganda (didokumentasikan di kontrak dan manual admin) |
+| D10 | Privasi | Anonimisasi membatalkan item antre dan menghapus pesan galat (`[dihapus]` untuk item gagal agar CHECK tetap sah); employee ID item yang sudah pindah dipertahankan sebagai tautan ke HRIS. DSAR memuat bagian `migrasi_hris` |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0035_migrasi_hris.up.sql` | Baru | `hris_batch_counters`, `hris_batches`, `integration_clients`, `hris_items`, indeks unik parsial, izin `hris.manage` (HR Admin) dan `hris.approve` |
+| `backend/db/queries/hris.sql`, `admin.sql` (allowlist detail audit `hris.%`, `integration.%`), `backend/sqlc.yaml` (`token_hash` `json:"-"`), `backend/db/sqlc/*` | Baru / diubah / generate | Sumber data per lamaran, daftar siap, batch, item, hasil, klien integrasi |
+| `backend/internal/recruitment/hris.go`, `hris_integration.go` (+ `hris_test.go`) | Baru | Katalog field, validasi mapping, perakitan baris + CSV, parser hasil, `applyHRISResult`, handler staf, middleware token, API tarik + hasil, pengelolaan token |
+| `backend/internal/recruitment/applications.go`, `internal/auth/authz.go`, `internal/app/{router,seed}.go`, `internal/privacy/{privacy,export}.go` | Diubah | `hris` di detail lamaran, dua izin, rute staf + grup integrasi dengan limiter, anonimisasi + ekspor |
+| `backend/internal/app/hris_test.go` | Baru | 2 test integrasi + helper `hiredApps`, `withoutStrictLimits`, `integ` |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | 14 operasi staf + 2 operasi tag `integrasi` dengan skema keamanan `hrisToken`, `hris` di `ApplicationDetail` |
+| `frontend/src/features/backoffice/hris.tsx` | Baru | `/staf/hris`, `/staf/hris/:id`, `/staf/pengaturan-hris`, bagian *Migrasi HRIS* di detail lamaran |
+| `frontend/src/features/backoffice/{routes,applications}.tsx` | Diubah | Menu *Migrasi HRIS* dan *Pengaturan HRIS*, penempatan ringkasan |
+| `tests/e2e/hris.spec.ts` | Baru | 3 E2E |
+| `docs/product/{modules,authorization,assumptions,privacy}.md`, `docs/architecture/erd.md`, `docs/handover/{user-guide,admin-manual,uat-template}.md`, `docs/operations/runbook.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Termasuk UAT 42-44 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `TestValidateHRISMapping`, `TestHRISProblems`, `TestHRISCSV` (BOM, CRLF, netralisasi formula hanya di teks bebas, API tanpa netralisasi), `TestNormalizeAndParseHRISResults` | lulus |
+| Integrasi DB riil `TestHRISMigrationFlow`: 403 recruiter, NIK tersamar di daftar/detail, mapping (403 HR, ref wajib, field ganda, `stale_version`, riwayat 2 versi), 422 semua-atau-tidak tanpa batch tercatat, nomor `HRIS/<tahun>/0001`, lamaran di batch aktif ditolak, empat mata (403 tanpa izin, `same_approver`, `stale_version`), 404 HR unit lain, kunci data karyawan sesudah hired, 503 tanpa limiter global, CSV (BOM, CRLF, kolom mapping batch, NIK + rekening lengkap, hanya item antre, audit), token (403 HR, tampil sekali, hash saja), API (401 tanpa/salah token, tarik 2 item, audit `system`), hasil (berhasil, `unchanged`, `already_migrated`, validasi pesan/employee ID, 404 ref asing, gagal), impor CSV (pratinjau tidak menyimpan, employee ID ganda beda huruf dan ref asing ditolak per baris, terapkan, batch `closed`), ringkasan di detail lamaran, token dicabut 401, pembatalan (403 HR, alasan pendek, kembali ke daftar siap), 7 jenis audit, anonimisasi membatalkan item antre. `TestHRISFailedThenRetryAndManual`: tolak batch beralasan membatalkan item, batch ulang `0002`, gagal lalu berhasil, `duplicate_employee_id`, hasil manual | 2 lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (gofmt, vet, go test DB riil 11 paket ber-test, build backend, kontrak + typecheck, lint, Vitest 52, build frontend); `sqlc diff` dilewati skrip, dijalankan manual dengan `tools/sqlc/sqlc.exe`: exit 0. Total 160 fungsi test Go |
+| Playwright penuh tanpa `cv.spec.ts` (DB `ats_e2e`) | 69 lulus (66 sebelumnya + 3 `hris.spec.ts`). Putaran pertama 68/69: test menu mengharapkan daftar siap kosong, padahal `decision.spec.ts` sudah menerima satu kandidat lewat workflow standar tanpa offer. Test diubah: bila ada kandidat tak lengkap, dibuktikan daftar kekurangannya tampil dan batch ditolak utuh; bila spec dijalankan sendiri, daftar kosong. Kedua cabang lulus |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 ke 28, dirty=false, data utuh (9,8,2,4); DB uji dihapus sesudahnya |
+
+### Rollback
+
+Binary lama di skema 28 tetap jalan: tabel baru tidak dibaca, izin baru diabaikan, kunci `hris.mapping` di `system_settings` tidak dikenal binary lama dan tidak dibaca (halaman Pengaturan hanya membaca kunci di `settings.Specs`). Batch, item, dan token tetap tersimpan; API integrasi tidak tersedia selama binary lama berjalan (404), jadi HRIS harus menunda tarikan.
+
+### Catatan untuk Developer 1
+
+- Rute baru `/api/v1/integrations/hris/*` tanpa sesi dengan token Bearer; middleware sesi/CSRF tidak berubah.
+- Lamaran hired dari `decision.spec.ts` kini tampil di daftar *Siap dimigrasi* (`hris.spec.ts` bergantung pada urutan alfabet ini secara opsional, tidak wajib).
+
+### Belum dikerjakan
+
+- Commit + push (menunggu perintah pemilik), lalu merge berurutan 2-3, 2-2, 2-4, 2-5, 2-6, 2-7 (tanpa PR dulu); sesudah masuk `main` semua branch tugas dihapus.
+- Konektor dorong ke produk HRIS tertentu, format Excel, penempatan/rotasi MT, sinkronisasi balik data karyawan.
+
+---
+
+## Pengerjaan 24: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

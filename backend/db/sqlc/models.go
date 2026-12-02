@@ -683,6 +683,49 @@ type HistoryReview struct {
 	Version           int32           `json:"version"`
 }
 
+type HrisBatch struct {
+	ID             uuid.UUID       `json:"id"`
+	OrgID          uuid.UUID       `json:"orgId"`
+	Number         string          `json:"number"`
+	Mapping        json.RawMessage `json:"mapping"`
+	MappingVersion int32           `json:"mappingVersion"`
+	Note           string          `json:"note"`
+	Status         string          `json:"status"`
+	CreatedBy      uuid.UUID       `json:"createdBy"`
+	DecidedBy      *uuid.UUID      `json:"decidedBy"`
+	DecidedAt      *time.Time      `json:"decidedAt"`
+	DecisionNote   string          `json:"decisionNote"`
+	ClosedAt       *time.Time      `json:"closedAt"`
+	Version        int32           `json:"version"`
+	CreatedAt      time.Time       `json:"createdAt"`
+	UpdatedAt      time.Time       `json:"updatedAt"`
+}
+
+type HrisBatchCounter struct {
+	OrgID  uuid.UUID `json:"orgId"`
+	Year   int32     `json:"year"`
+	LastNo int32     `json:"lastNo"`
+}
+
+type HrisItem struct {
+	ID            uuid.UUID  `json:"id"`
+	OrgID         uuid.UUID  `json:"orgId"`
+	BatchID       uuid.UUID  `json:"batchId"`
+	ApplicationID uuid.UUID  `json:"applicationId"`
+	Status        string     `json:"status"`
+	EmployeeID    string     `json:"employeeId"`
+	Message       string     `json:"message"`
+	ResultSource  string     `json:"resultSource"`
+	ResultBy      *uuid.UUID `json:"resultBy"`
+	ResultClient  *uuid.UUID `json:"resultClient"`
+	ResultAt      *time.Time `json:"resultAt"`
+	CancelReason  string     `json:"cancelReason"`
+	CancelledBy   *uuid.UUID `json:"cancelledBy"`
+	CancelledAt   *time.Time `json:"cancelledAt"`
+	Version       int32      `json:"version"`
+	CreatedAt     time.Time  `json:"createdAt"`
+}
+
 type IdempotencyKey struct {
 	ActorID        uuid.UUID       `json:"actorId"`
 	Operation      string          `json:"operation"`
@@ -704,6 +747,19 @@ type IdentityClaim struct {
 	CreatedAt      time.Time  `json:"createdAt"`
 	ResolvedBy     *uuid.UUID `json:"resolvedBy"`
 	ResolvedAt     *time.Time `json:"resolvedAt"`
+}
+
+type IntegrationClient struct {
+	ID         uuid.UUID  `json:"id"`
+	OrgID      uuid.UUID  `json:"orgId"`
+	Name       string     `json:"name"`
+	TokenHash  []byte     `json:"-"`
+	TokenHint  string     `json:"tokenHint"`
+	CreatedBy  uuid.UUID  `json:"createdBy"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
+	RevokedBy  *uuid.UUID `json:"revokedBy"`
+	RevokedAt  *time.Time `json:"revokedAt"`
 }
 
 type Interview struct {
