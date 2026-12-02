@@ -24,6 +24,10 @@ Produksi tidak memakai seed dan tidak memiliki sandi default. Prosedur (DBA + ca
 - *Kebijakan*: retensi, batas idle staf, kesempatan ujian, batas akomodasi. Setiap perubahan butuh alasan, dapat diberi waktu berlaku, tercatat versi dan riwayatnya. Nilai "belum ditetapkan" menunggu keputusan pemilik kebijakan.
 - Master data unit/lokasi dinonaktifkan (bukan dihapus) agar histori tetap utuh: `POST /api/v1/admin/units|locations/{id}/active`.
 
+## Interpretasi AI psikotes
+
+Fitur mati secara bawaan. Untuk mengaktifkan: (1) pasang Ollama di server lokal atau jaringan privat dan unduh model; (2) isi `AI_OLLAMA_URL` (contoh `http://localhost:11434`) dan `AI_OLLAMA_MODEL` di lingkungan API dan worker, lalu mulai ulang keduanya (alamat internet publik ditolak); (3) di *Pengaturan* nyalakan *Interpretasi AI psikotes* per track. Narasi hanya bahan peninjau dan tidak mengubah skor atau tahap. Bila model tidak menjawab, entri berstatus gagal dan dapat diminta ulang; semua permintaan dan catatan peninjau ada di Audit (`exam.ai_`).
+
 ## Komunikasi dan antrean (`/staf/komunikasi`)
 
 Riwayat email, event gagal permanen (dead-letter) dengan *Coba lagi* (teraudit). Status *Perlu rekonsiliasi* = pengiriman ambigu; cek log SMTP sebelum mengirim ulang manual.

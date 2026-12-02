@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -57,6 +58,36 @@ type Config struct {
 
 	// MFARequiredRoles: peran staf yang wajib MFA. Default produksi: super_admin,hr_admin.
 	MFARequiredRoles []string
+
+	// Interpretasi AI (pekerjaan 1-5): LLM lokal lewat API Ollama. Kosong = fitur AI tidak tersedia (proses inti tetap
+	// berjalan). Alamat wajib lokal/jaringan privat agar data tidak dikirim ke model publik (BRD K-16).
+	AIOllamaURL   string
+	AIOllamaModel string
+	AITimeout     time.Duration
+}
+
+// LocalAIHost: host loopback, IP privat, nama tanpa titik, atau domain lokal (.local/.lan/.internal/.home.arpa).
+// Nama domain lain ditolak walau mungkin mengarah ke jaringan internal, agar konfigurasi publik tidak lolos tanpa sengaja.
+func LocalAIHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.Trim(strings.ToLower(host), "[]")
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	for _, s := range []string{".localhost", ".local", ".lan", ".internal", ".home.arpa"} {
+		if strings.HasSuffix(host, s) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }
@@ -140,6 +171,20 @@ func LoadConfig() (Config, error) {
 		RateLimitScale:     atoi("RATE_LIMIT_SCALE", 1),
 		MetricsAddr:        os.Getenv("METRICS_ADDR"),
 		ScanCommand:        os.Getenv("SCAN_COMMAND"),
+
+		AIOllamaURL:   strings.TrimRight(os.Getenv("AI_OLLAMA_URL"), "/"),
+		AIOllamaModel: os.Getenv("AI_OLLAMA_MODEL"),
+		AITimeout:     dur("AI_TIMEOUT", 3*time.Minute),
+	}
+	if c.AIOllamaURL != "" {
+		if u, err := url.Parse(c.AIOllamaURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, "AI_OLLAMA_URL harus URL http(s), contoh http://127.0.0.1:11434")
+		} else if !LocalAIHost(u.Host) {
+			errs = append(errs, "AI_OLLAMA_URL wajib server lokal/jaringan privat (data tidak boleh dikirim ke model publik)")
+		}
+		if c.AIOllamaModel == "" {
+			errs = append(errs, "AI_OLLAMA_MODEL wajib diisi bila AI_OLLAMA_URL diisi, contoh qwen2.5:7b")
+		}
 	}
 	mfaRoles := os.Getenv("MFA_REQUIRED_ROLES")
 	if mfaRoles == "" && c.IsProduction() {

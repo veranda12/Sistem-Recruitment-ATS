@@ -12,7 +12,8 @@
 | Operasi (Windows dev, Linux, runbook, backup/restore, rotasi kunci, uji beban) | `docs/operations/` |
 | Panduan pengguna, manual admin, UAT, dukungan, VAPT, known issues, dependency | `docs/handover/` |
 | Status dan hasil uji aktual | `docs/STATUS.md` |
-| Paket kebutuhan BRD ringan 1 sampai 5 (migrasi 0016 sampai 0021) | Branch `release/all-paket-ready` (satu merge commit per paket); keputusan, deviasi, hasil uji, dan sisa pekerjaan di `docs/daily-report-working.md` |
+| Paket kebutuhan BRD ringan 1 sampai 5 (migrasi 0016 sampai 0021) | Branch `release/all-paket-ready` (satu merge commit per paket), di-merge ke `main` 2026-11-30; keputusan, deviasi, hasil uji, dan sisa pekerjaan di `docs/daily-report-working.md` |
+| Paket 6: psikotes Kraepelin/Pauli digital (migrasi 0022) | Di `main` (commit `cbc5bbb`); modul di `docs/product/modules.md` bagian "Psikotes Kraepelin/Pauli digital", panduan di `docs/handover/user-guide.md`, rincian di `docs/daily-report-working.md` Pengerjaan 10 |
 
 ## Prosedur serah terima akses dan kredensial
 

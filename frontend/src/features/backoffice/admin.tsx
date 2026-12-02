@@ -216,7 +216,7 @@ type Setting = { key: string; label: string; value: unknown; version: number; ef
 type Org = { organization: { name: string; version: number; profile: { tagline?: string; about?: string }; brand: { displayName?: string; primaryColor?: string } } };
 
 // Pengaturan ya/tidak dikenali dari akhiran kuncinya (mis. retention.auto_enabled).
-const isBoolSetting = (key: string) => key.endsWith("_enabled");
+const isBoolSetting = (key: string) => /(^|[._])enabled([._]|$)/.test(key);
 function settingText(s: Setting): string {
   if (isBoolSetting(s.key)) return s.value === true ? "Ya" : s.value === null ? "Tidak (bawaan)" : "Tidak";
   return s.value === null ? "belum ditetapkan" : String(s.value);

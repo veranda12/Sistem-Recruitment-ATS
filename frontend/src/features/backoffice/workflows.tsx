@@ -244,7 +244,7 @@ export function WorkflowEditor() {
                       </Field>
                     ) : null}
                     {s.type === "assessment" ? (
-                      <Field label="Kunci paket ujian" required>{({ id: fid }) => <Input id={fid} value={s.assessmentKey ?? ""} onChange={(e) => setStage(i, { assessmentKey: e.target.value })} />}</Field>
+                      <Field label="Kunci paket ujian atau battery" required>{({ id: fid }) => <Input id={fid} value={s.assessmentKey ?? ""} onChange={(e) => setStage(i, { assessmentKey: e.target.value })} />}</Field>
                     ) : null}
                     {s.type === "approval" ? (
                       <>

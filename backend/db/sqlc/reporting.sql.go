@@ -85,6 +85,63 @@ func (q *Queries) ApplicationsForExport(ctx context.Context, arg ApplicationsFor
 	return items, nil
 }
 
+const batteryFailuresReport = `-- name: BatteryFailuresReport :many
+SELECT b.key AS battery_key, br.components
+FROM battery_results br
+JOIN battery_versions v ON v.id = br.battery_version_id
+JOIN assessment_batteries b ON b.id = v.battery_id
+JOIN job_applications ja ON ja.id = br.application_id
+JOIN job_openings j ON j.id = ja.job_id
+WHERE br.org_id = $1 AND NOT br.passed AND br.computed_at >= $2::timestamptz AND br.computed_at < $3::timestamptz
+  AND ($4::text IS NULL OR j.track = $4::text)
+  AND ($5::bool OR ja.unit_id = ANY($6::uuid[]) OR ja.job_id = ANY($7::uuid[]))
+ORDER BY br.computed_at, br.id
+`
+
+type BatteryFailuresReportParams struct {
+	OrgID   uuid.UUID   `json:"orgId"`
+	FromAt  time.Time   `json:"fromAt"`
+	ToAt    time.Time   `json:"toAt"`
+	Track   *string     `json:"track"`
+	OrgWide bool        `json:"orgWide"`
+	UnitIds []uuid.UUID `json:"unitIds"`
+	JobIds  []uuid.UUID `json:"jobIds"`
+}
+
+type BatteryFailuresReportRow struct {
+	BatteryKey string          `json:"batteryKey"`
+	Components json.RawMessage `json:"components"`
+}
+
+// Battery yang tidak lulus dalam [from, to) menurut waktu penilaian; komponen memuat subtes di bawah cut-off.
+func (q *Queries) BatteryFailuresReport(ctx context.Context, arg BatteryFailuresReportParams) ([]BatteryFailuresReportRow, error) {
+	rows, err := q.db.Query(ctx, batteryFailuresReport,
+		arg.OrgID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Track,
+		arg.OrgWide,
+		arg.UnitIds,
+		arg.JobIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BatteryFailuresReportRow{}
+	for rows.Next() {
+		var i BatteryFailuresReportRow
+		if err := rows.Scan(&i.BatteryKey, &i.Components); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidatesInCohort = `-- name: CandidatesInCohort :one
 SELECT count(DISTINCT a.candidate_user_id)::bigint FROM job_applications a
 WHERE a.org_id = $1
@@ -606,6 +663,89 @@ func (q *Queries) StatusByJob(ctx context.Context, arg StatusByJobParams) ([]Sta
 			&i.Withdrawn,
 			&i.Rejected,
 			&i.Hired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const testResultsReport = `-- name: TestResultsReport :many
+SELECT r.attempt_id, r.score, r.passed, r.review_required, r.manual_category, r.metrics,
+       s.id AS schedule_id, s.name AS schedule_name, j.track, p.key AS package_key, p.name AS package_name
+FROM exam_results r
+JOIN exam_attempts a ON a.id = r.attempt_id
+JOIN exam_participants ep ON ep.id = a.participant_id
+JOIN exam_schedules s ON s.id = ep.schedule_id
+JOIN exam_package_versions v ON v.id = a.package_version_id
+JOIN exam_packages p ON p.id = v.package_id
+JOIN job_applications ja ON ja.id = ep.application_id
+JOIN job_openings j ON j.id = ja.job_id
+WHERE r.org_id = $1 AND a.finalized_at >= $2::timestamptz AND a.finalized_at < $3::timestamptz
+  AND ($4::text IS NULL OR j.track = $4::text)
+  AND ($5::bool OR ja.unit_id = ANY($6::uuid[]) OR ja.job_id = ANY($7::uuid[]))
+ORDER BY s.opens_at, s.id, a.finalized_at, r.attempt_id
+`
+
+type TestResultsReportParams struct {
+	OrgID   uuid.UUID   `json:"orgId"`
+	FromAt  time.Time   `json:"fromAt"`
+	ToAt    time.Time   `json:"toAt"`
+	Track   *string     `json:"track"`
+	OrgWide bool        `json:"orgWide"`
+	UnitIds []uuid.UUID `json:"unitIds"`
+	JobIds  []uuid.UUID `json:"jobIds"`
+}
+
+type TestResultsReportRow struct {
+	AttemptID      uuid.UUID       `json:"attemptId"`
+	Score          *float64        `json:"score"`
+	Passed         *bool           `json:"passed"`
+	ReviewRequired bool            `json:"reviewRequired"`
+	ManualCategory *string         `json:"manualCategory"`
+	Metrics        json.RawMessage `json:"metrics"`
+	ScheduleID     uuid.UUID       `json:"scheduleId"`
+	ScheduleName   string          `json:"scheduleName"`
+	Track          string          `json:"track"`
+	PackageKey     string          `json:"packageKey"`
+	PackageName    string          `json:"packageName"`
+}
+
+// Laporan hasil tes (pekerjaan 1-7): satu baris per hasil ujian yang selesai dalam [from, to), scope sama dengan laporan lain.
+// metrics hanya dipakai ekspor metrik psikotes (tanpa identitas kandidat).
+func (q *Queries) TestResultsReport(ctx context.Context, arg TestResultsReportParams) ([]TestResultsReportRow, error) {
+	rows, err := q.db.Query(ctx, testResultsReport,
+		arg.OrgID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Track,
+		arg.OrgWide,
+		arg.UnitIds,
+		arg.JobIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TestResultsReportRow{}
+	for rows.Next() {
+		var i TestResultsReportRow
+		if err := rows.Scan(
+			&i.AttemptID,
+			&i.Score,
+			&i.Passed,
+			&i.ReviewRequired,
+			&i.ManualCategory,
+			&i.Metrics,
+			&i.ScheduleID,
+			&i.ScheduleName,
+			&i.Track,
+			&i.PackageKey,
+			&i.PackageName,
 		); err != nil {
 			return nil, err
 		}

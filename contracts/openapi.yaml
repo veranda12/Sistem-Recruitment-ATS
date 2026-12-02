@@ -444,12 +444,27 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MPPReport" } } } }
         "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /reports/tests:
+    get:
+      tags: [laporan]
+      summary: Laporan hasil tes per jadwal dan track, pareto alasan gagal (reports.read; scope unit/lowongan)
+      description: |
+        Hasil ujian yang selesai pada tanggal (zona organisasi) dalam rentang, inklusif; maks 2 tahun. Definisi tiap angka ada di respons.
+        failedPackages = pareto paket yang tidak lulus ambang; failedBattery = pareto subtes di bawah cut-off (atau skor total) pada battery tidak lulus.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date }, description: Bawaan 89 hari sebelum hari ini }
+        - { name: to, in: query, schema: { type: string, format: date }, description: Inklusif; bawaan hari ini }
+        - { name: track, in: query, description: Nilai lain 422, schema: { $ref: "#/components/schemas/Track" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TestReport" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /reports/exports:
     post:
       tags: [laporan]
       summary: Minta ekspor CSV asinkron (diproses worker; scope dibaca ulang saat dibuat)
       description: |
-        funnel dan mpp butuh reports.export; applications (data pribadi) butuh pii.export dan limiter global.
+        funnel, mpp, tests (rekap hasil tes), dan psikotes (metrik per peserta tanpa identitas, kode P-XXXXXXXX) butuh reports.export; applications (data pribadi) butuh pii.export dan limiter global.
         CSV memakai pemisah titik koma, BOM UTF-8, desimal koma (mpp), dan sel berawalan = + - @ dinetralkan.
       parameters: [{ $ref: "#/components/parameters/CSRF" }]
       requestBody:
@@ -460,11 +475,12 @@ paths:
               type: object
               required: [kind]
               properties:
-                kind: { type: string, enum: [funnel, applications, mpp] }
+                kind: { type: string, enum: [funnel, applications, mpp, tests, psikotes] }
                 from: { type: string, format: date }
                 to: { type: string, format: date }
                 track: { $ref: "#/components/schemas/Track" }
                 unit: { type: string, description: Kode unit (khusus mpp) }
+                # track juga berlaku untuk kind tests dan psikotes
       responses:
         "202": { description: Diterima, diproses worker }
         "403": { $ref: "#/components/responses/Error" }
@@ -755,7 +771,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, status, extraMinutes, scheduleName, opensAt, closesAt, devicePolicy, pinRequired, durationMinutes, packageName, jobTitle, attemptId, attemptStatus]
+                      required: [id, status, extraMinutes, scheduleName, opensAt, closesAt, devicePolicy, pinRequired, attendanceRequired, durationMinutes, packageName, jobTitle, attemptId, attemptStatus]
                       properties:
                         id: { type: string, format: uuid }
                         status: { type: string, enum: [invited, started, submitted, expired, cancelled] }
@@ -765,6 +781,7 @@ paths:
                         closesAt: { type: string, format: date-time }
                         devicePolicy: { $ref: "#/components/schemas/DevicePolicy" }
                         pinRequired: { type: boolean }
+                        attendanceRequired: { type: boolean, description: Peserta harus di-check-in pengawas (kartu peserta) sebelum mulai }
                         durationMinutes: { type: integer }
                         packageName: { type: string }
                         jobTitle: { type: string }
@@ -796,7 +813,7 @@ paths:
         "409":
           description: |
             schedule_not_open | schedule_closed | attempts_exhausted | invitation_cancelled |
-            device_not_allowed (details.policy, details.reason, details.minScreenWidth) | pin_required | pin_invalid | pin_expired
+            device_not_allowed (details.policy, details.reason, details.minScreenWidth) | pin_required | pin_invalid | pin_expired | attendance_required
           content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
         "429": { $ref: "#/components/responses/Error" }
   /exam-attempts/{id}:
@@ -942,7 +959,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, opensAt, closesAt, devicePolicy, pinRequired, packageKey, packageName, participantCount]
+                      required: [id, name, opensAt, closesAt, devicePolicy, pinRequired, attendanceRequired, packageKey, packageName, participantCount]
                       properties:
                         id: { type: string, format: uuid }
                         name: { type: string }
@@ -950,6 +967,7 @@ paths:
                         closesAt: { type: string, format: date-time }
                         devicePolicy: { $ref: "#/components/schemas/DevicePolicy" }
                         pinRequired: { type: boolean }
+                        attendanceRequired: { type: boolean }
                         packageKey: { type: string }
                         packageName: { type: string }
                         participantCount: { type: integer }
@@ -972,9 +990,52 @@ paths:
                 maxAttempts: { type: integer, minimum: 1, maximum: 5 }
                 devicePolicy: { $ref: "#/components/schemas/DevicePolicy" }
                 pinRequired: { type: boolean, description: Peserta wajib memasukkan PIN sesi dari pengawas untuk mulai }
+                attendanceRequired: { type: boolean, description: Peserta wajib di-check-in pengawas (kartu peserta) sebelum mulai }
       responses:
         "201": { description: Dibuat (tanpa digest PIN) }
         "422": { $ref: "#/components/responses/Error" }
+  /exam-invitations/{id}/card:
+    get:
+      tags: [ujian]
+      summary: Kartu peserta milik kandidat. code (ABCD-EFGH-IJKL) dibuat menjadi QR di perangkat; tidak membuka akun dan tidak menggantikan PIN sesi.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ExamCard" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /exam-schedules/{id}/attendance:
+    post:
+      tags: [ujian-staf]
+      summary: >
+        Check-in peserta (exams.proctor): code hasil pindai atau ketikan, atau participantId + note (wajib, 5 sampai 500 karakter)
+        untuk peserta tanpa kartu. Check-in ulang menjawab 200 alreadyCheckedIn tanpa baris baru. Absensi append-only dan diaudit.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string }
+                participantId: { type: string, format: uuid }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Tercatat atau sudah tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [participantId, candidateName, checkedInAt, alreadyCheckedIn]
+                properties:
+                  participantId: { type: string, format: uuid }
+                  candidateName: { type: string }
+                  checkedInAt: { type: string, format: date-time }
+                  alreadyCheckedIn: { type: boolean }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /exam-schedules/{id}/pin:
     post:
       tags: [ujian-staf]
@@ -1084,6 +1145,204 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /exam-attempts/{id}/psikotes:
+    get:
+      tags: [ujian-staf]
+      summary: Hasil tes terbangkit (kraepelin, ketelitian) tanpa identitas kandidat (exams.manage atau exams.grade). Bentuk metrics mengikuti kind.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PsikotesResult" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /exam-attempts/{id}/interpretation:
+    get:
+      tags: [ujian-staf]
+      summary: Status fitur dan riwayat interpretasi AI hasil psikotes (ai.interpretation, dalam scope lamaran). Narasi bahan peninjau, bukan keputusan.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AIInterpretationList" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ujian-staf]
+      summary: >
+        Minta interpretasi AI (ai.interpretation). Diproses worker dengan LLM lokal; jawaban 202 berisi baris pending.
+        409 ai_unavailable (server model belum dikonfigurasi), ai_disabled (saklar track mati), not_finalized, already_pending.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      responses:
+        "202": { description: Diterima, content: { application/json: { schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [pending] } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /ai-interpretations/{id}/review:
+    post:
+      tags: [ujian-staf]
+      summary: Catatan peninjau atas narasi AI yang selesai (ai.interpretation); append-only dan diaudit.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verdict]
+              properties:
+                verdict: { type: string, enum: [setuju, tidak_setuju] }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        "204": { description: Tersimpan }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /exam-packages/{key}/versions:
+    post:
+      tags: [ujian-staf]
+      summary: >
+        Terbitkan versi paket immutable (exams.manage); paket baru dibuat bila kunci belum ada. drawRules (opsional) = generator:
+        tiap peserta mendapat sampel acak per kelompok soal (config.group) dengan komposisi sama.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{2,60}$" } }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionVersionIds, durationMinutes, passScore]
+              properties:
+                name: { type: string, description: Wajib untuk paket baru }
+                questionVersionIds: { type: array, items: { type: string, format: uuid }, minItems: 1, maxItems: 200 }
+                durationMinutes: { type: integer, minimum: 1, maximum: 600 }
+                passScore: { type: number, minimum: 0, maximum: 100 }
+                shuffleItems: { type: boolean }
+                shuffleOptions: { type: boolean }
+                drawRules: { type: array, items: { $ref: "#/components/schemas/DrawRule" } }
+      responses:
+        "201": { description: Versi terbit, content: { application/json: { schema: { type: object, required: [id, versionNo], properties: { id: { type: string, format: uuid }, versionNo: { type: integer } } } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /batteries:
+    get:
+      tags: [ujian-staf]
+      summary: Daftar assessment battery dengan versi terbaru (exams.manage)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Battery" } } } } } } }
+  /batteries/{key}/versions:
+    post:
+      tags: [ujian-staf]
+      summary: >
+        Terbitkan versi battery immutable (exams.manage); battery baru dibuat bila kunci belum ada. Subtes = paket terbit
+        dengan bobot dan cut-off. Lulus = skor berbobot >= passScore dan setiap subtes >= cut-off. Kunci battery dipakai
+        sebagai kunci assessment tahap workflow dan tidak boleh sama dengan kunci paket.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{2,60}$" } }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [components, passScore]
+              properties:
+                name: { type: string, description: Wajib untuk battery baru }
+                track: { type: [string, "null"], enum: [OPERATOR, STAFF, MT_S1_D4, "", null] }
+                components: { type: array, minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/BatteryComponent" } }
+                passScore: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        "201": { description: Versi terbit, content: { application/json: { schema: { type: object, required: [id, versionNo], properties: { id: { type: string, format: uuid }, versionNo: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /batteries/{key}/results:
+    get:
+      tags: [ujian-staf]
+      summary: Hasil battery (exams.manage), disaring scope applications.read pemanggil
+      parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: OK }
+        "404": { $ref: "#/components/responses/Error" }
+  /exam-attempts/{id}/review-score:
+    post:
+      tags: [ujian-staf]
+      summary: >
+        Nilai tinjauan untuk hasil wajib ditinjau (exams.manage atau exams.grade): kurang 40, cukup 60, baik 80, baik_sekali 100.
+        Diaudit dengan nilai lama; bila hasil sudah dirilis, battery lamaran dievaluasi ulang (hasil battery dibuat sekali).
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [category], properties: { category: { type: string, enum: [kurang, cukup, baik, baik_sekali] } } }
+      responses:
+        "200": { description: Hasil terbaru }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /exam-banks/{id}/images:
+    get:
+      tags: [ujian-staf]
+      summary: Gambar soal di bank (exams.manage), terbaru dulu, maksimal 200
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ExamImage" } } } } } } }
+    post:
+      tags: [ujian-staf]
+      summary: >
+        Unggah gambar soal (exams.manage). PNG/JPEG/WebP maksimal 2 MB dan sisi 2000 px; server mendekode dan menyimpan ulang
+        sebagai PNG. Rujuk dari teks soal/opsi dengan token [gambar:<id>]; impor menolak token ke gambar di luar bank.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+      responses:
+        "201": { description: Gambar disimpan, content: { application/json: { schema: { $ref: "#/components/schemas/ExamImage" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /exam-images/{id}:
+    get:
+      tags: [ujian-staf]
+      summary: Pratinjau gambar soal untuk staf (exams.manage atau exams.grade); image/png, nosniff
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: PNG, content: { image/png: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /exam-attempts/{id}/images/{imageId}:
+    get:
+      tags: [kandidat]
+      summary: Gambar yang dirujuk butir percobaan milik peserta; gambar lain atau percobaan orang lain 404
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: imageId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: PNG, content: { image/png: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /exam-banks/{id}/ketelitian:
+    post:
+      tags: [ujian-staf]
+      summary: Soal Ketelitian & Kecepatan baru (exams.manage). Paket yang memuatnya hanya berisi soal itu, durasi minimal waktu tes + 3 menit.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stem, pairs, seconds]
+              properties:
+                stem: { type: string, minLength: 1, maxLength: 10000 }
+                pairs: { type: integer, minimum: 20, maximum: 200 }
+                seconds: { type: integer, minimum: 60, maximum: 1800 }
+      responses:
+        "201": { description: Versi soal dibuat }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /exam-banks/{id}/kraepelin:
     post:
       tags: [ujian-staf]
@@ -1845,6 +2104,208 @@ components:
       description: Pesan netral
       content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string } } } } }
   schemas:
+    DrawRule:
+      type: object
+      required: [group, count]
+      properties:
+        group: { type: string, maxLength: 40 }
+        count: { type: integer, minimum: 1 }
+    BatteryComponent:
+      type: object
+      required: [packageKey, weight, cutoff]
+      properties:
+        packageKey: { type: string }
+        weight: { type: number, exclusiveMinimum: 0, maximum: 100 }
+        cutoff: { type: number, minimum: 0, maximum: 100 }
+    Battery:
+      type: object
+      required: [id, key, name, track, versionNo, components, passScore, publishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        name: { type: string }
+        track: { type: [string, "null"] }
+        versionNo: { type: [integer, "null"] }
+        components: { type: [array, "null"], items: { $ref: "#/components/schemas/BatteryComponent" } }
+        passScore: { type: [number, "null"] }
+        publishedAt: { type: [string, "null"], format: date-time }
+    ExamImage:
+      type: object
+      required: [id, fileName, width, height, sizeBytes, token, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        sizeBytes: { type: integer }
+        token: { type: string, examples: ["[gambar:0f8fad5b-d9cb-469f-a165-70867728950e]"] }
+        createdAt: { type: string, format: date-time }
+    PsikotesResult:
+      type: object
+      required: [attemptId, kind, participantCode, packageName, passScore, status, resultStatus, score, passed, reviewRequired, startedAt, metrics]
+      properties:
+        attemptId: { type: string, format: uuid }
+        kind: { type: string, enum: [kraepelin, ketelitian, sikap] }
+        participantCode: { type: string }
+        packageName: { type: string }
+        passScore: { type: number }
+        status: { type: string, enum: [in_progress, submitted, expired] }
+        resultStatus: { type: string, enum: [pending, graded, released] }
+        score: { type: [number, "null"], description: Kraepelin selalu null (tanpa lulus otomatis) }
+        passed: { type: [boolean, "null"] }
+        reviewRequired: { type: boolean }
+        manualScore: { type: [number, "null"], description: Nilai tinjauan (dipakai battery bila reviewRequired) }
+        manualCategory: { type: [string, "null"], enum: [kurang, cukup, baik, baik_sekali, null] }
+        startedAt: { type: string, format: date-time }
+        finalizedAt: { type: [string, "null"], format: date-time }
+        metrics:
+          description: KraepelinMetrics bila kind kraepelin, KetelitianMetrics bila kind ketelitian, SikapMetrics bila kind sikap
+          oneOf: [{ $ref: "#/components/schemas/KraepelinMetrics" }, { $ref: "#/components/schemas/KetelitianMetrics" }, { $ref: "#/components/schemas/SikapMetrics" }]
+    TestRecapRow:
+      type: object
+      required: [scheduleId, scheduleName, track, participants, passed, failed, noVerdict, passPercent, averageScore, reviewRequired, reviewPending, ratings]
+      properties:
+        scheduleId: { type: [string, "null"], format: uuid, description: Null pada baris total }
+        scheduleName: { type: string }
+        track: { type: string }
+        participants: { type: integer }
+        passed: { type: integer }
+        failed: { type: integer }
+        noVerdict: { type: integer, description: Tanpa keputusan otomatis (Kraepelin, hasil wajib ditinjau) }
+        passPercent: { type: [number, "null"] }
+        averageScore: { type: [number, "null"] }
+        reviewRequired: { type: integer }
+        reviewPending: { type: integer }
+        ratings:
+          type: object
+          required: [kurang, cukup, baik, baik_sekali]
+          properties:
+            kurang: { type: integer }
+            cukup: { type: integer }
+            baik: { type: integer }
+            baik_sekali: { type: integer }
+    ParetoItem:
+      type: object
+      required: [key, label, count, percent, cumulative]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        count: { type: integer }
+        percent: { type: number }
+        cumulative: { type: number }
+    TestReport:
+      type: object
+      required: [range, filter, definitions, rows, totals, failedPackages, failedBattery]
+      properties:
+        range: { type: object, required: [from, to, timezone], properties: { from: { type: string }, to: { type: string }, timezone: { type: string } } }
+        filter: { type: object, required: [track], properties: { track: { type: [string, "null"] } } }
+        definitions: { type: object, additionalProperties: { type: string } }
+        rows: { type: array, items: { $ref: "#/components/schemas/TestRecapRow" } }
+        totals: { $ref: "#/components/schemas/TestRecapRow" }
+        failedPackages: { type: array, items: { $ref: "#/components/schemas/ParetoItem" } }
+        failedBattery: { type: array, items: { $ref: "#/components/schemas/ParetoItem" } }
+    ExamCard:
+      type: object
+      required: [participantId, code, scheduleName, jobTitle, opensAt, closesAt, attendanceRequired, attendedAt]
+      properties:
+        participantId: { type: string, format: uuid }
+        code: { type: string, pattern: "^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$" }
+        scheduleName: { type: string }
+        jobTitle: { type: string }
+        opensAt: { type: string, format: date-time }
+        closesAt: { type: string, format: date-time }
+        attendanceRequired: { type: boolean }
+        attendedAt: { type: [string, "null"], format: date-time }
+    AIInterpretationList:
+      type: object
+      required: [configured, enabled, model, items]
+      properties:
+        configured: { type: boolean, description: Server Ollama lokal dikonfigurasi (AI_OLLAMA_URL) }
+        enabled: { type: boolean, description: Saklar ai.enabled.psikotes.<track> menyala dan server dikonfigurasi }
+        model: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/AIInterpretation" } }
+    AIInterpretation:
+      type: object
+      required: [id, status, narrative, model, promptVersion, error, input, createdByName, createdAt, completedAt, reviews]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, done, failed] }
+        narrative: { type: [string, "null"] }
+        model: { type: [string, "null"] }
+        promptVersion: { type: integer }
+        error: { type: [string, "null"] }
+        input: { type: object, additionalProperties: true, description: Ringkasan skor dan metrik yang dikirim ke model, tanpa identitas }
+        createdByName: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [id, verdict, note, createdAt, reviewerName]
+            properties:
+              id: { type: integer }
+              verdict: { type: string, enum: [setuju, tidak_setuju] }
+              note: { type: string }
+              createdAt: { type: string, format: date-time }
+              reviewerName: { type: string }
+    SikapMetrics:
+      type: object
+      description: >
+        Skor dimensi = rata-rata persen poin butir terjawab dalam dimensi. Konsistensi = 100 - rata-rata selisih persen antarbutir
+        berkode pasangan sama (null bila tidak ada pasangan lengkap). Skor total ada di PsikotesResult.score.
+      required: [kind, items, answered, dimensions, pairs, consistency, flags]
+      properties:
+        kind: { type: string, enum: [sikap] }
+        items: { type: integer }
+        answered: { type: integer }
+        dimensions:
+          type: array
+          items:
+            type: object
+            required: [name, items, answered, score]
+            properties:
+              name: { type: string }
+              items: { type: integer }
+              answered: { type: integer }
+              score: { type: number }
+        pairs: { type: integer }
+        consistency: { type: [number, "null"] }
+        flags:
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string, enum: [inconsistent, uniform_pattern] }
+              message: { type: string }
+    KetelitianMetrics:
+      type: object
+      description: Kecepatan = pasangan dijawab per menit; Ketelitian = persen benar dari yang dijawab; skor = maks(benar - salah, 0) / pasangan x 100.
+      required: [algo, pairs, seconds, perPage, totalAnswered, totalCorrect, totalWrong, accuracy, perMinute, score, flags]
+      properties:
+        algo: { type: integer }
+        pairs: { type: integer }
+        seconds: { type: integer }
+        perPage:
+          type: array
+          items:
+            type: object
+            required: [page, pairs, answered, correct, wrong]
+            properties:
+              page: { type: integer }
+              pairs: { type: integer }
+              answered: { type: integer }
+              correct: { type: integer }
+              wrong: { type: integer }
+              savedAt: { type: string, format: date-time }
+        totalAnswered: { type: integer }
+        totalCorrect: { type: integer }
+        totalWrong: { type: integer }
+        accuracy: { type: number }
+        perMinute: { type: number }
+        score: { type: number }
+        flags: { $ref: "#/components/schemas/KraepelinMetrics/properties/flags" }
     KraepelinResult:
       type: object
       required: [attemptId, participantCode, packageName, status, resultStatus, startedAt, metrics]
@@ -1941,6 +2402,7 @@ components:
         selected: { type: array, items: { type: string }, description: ID opsi opaque per attempt }
         text: { type: string, maxLength: 10000 }
         digits: { type: string, pattern: "^[0-9]*$", maxLength: 60, description: Jawaban kolom Kraepelin per baris dari atas }
+        marks: { type: string, pattern: "^[SB-]*$", maxLength: 10, description: "Halaman Ketelitian: S (sama), B (beda), - (belum) per pasangan" }
     AnswerInput:
       type: object
       required: [itemId, value, baseRevision]
@@ -1978,7 +2440,7 @@ components:
             properties:
               itemId: { type: string, format: uuid }
               number: { type: integer }
-              kind: { type: string, enum: [single, multiple, essay, kraepelin] }
+              kind: { type: string, enum: [single, multiple, essay, kraepelin, ketelitian, sikap], description: "sikap = pilihan satu jawaban dengan poin per opsi; urutan opsi tidak diacak" }
               stem: { type: string }
               options: { type: array, items: { type: object, required: [id, text], properties: { id: { type: string }, text: { type: string } } } }
               maxChars: { type: integer }
@@ -1992,6 +2454,16 @@ components:
                   rows: { type: integer }
                   secondsPerColumn: { type: integer }
                   digits: { type: string, description: rows+1 angka 1 sampai 9 dari atas ke bawah }
+              ketelitian:
+                type: object
+                description: Hanya untuk kind ketelitian. Satu butir = satu halaman pasangan; kunci SAMA/BEDA tidak dikirim.
+                required: [page, pages, totalPairs, seconds, pairs]
+                properties:
+                  page: { type: integer, minimum: 1 }
+                  pages: { type: integer }
+                  totalPairs: { type: integer }
+                  seconds: { type: integer, description: Waktu tes total }
+                  pairs: { type: array, items: { type: object, required: [left, right], properties: { left: { type: string }, right: { type: string } } } }
         answers:
           type: array
           items:

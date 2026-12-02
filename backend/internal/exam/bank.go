@@ -24,19 +24,25 @@ import (
 const MaxImportRows = 500
 
 // ImportRow adalah satu baris CSV impor soal yang sudah divalidasi.
-// Format (pemisah ';'): jenis;pertanyaan;opsi (dipisah |);kunci (huruf, dipisah koma);bobot;rubrik
+// Format (pemisah ';'): jenis;pertanyaan;opsi (dipisah |);kunci (huruf, dipisah koma);bobot;rubrik;dimensi;pasangan;kelompok
+// Untuk jenis sikap, kolom kunci berisi poin per opsi (dipisah |), dimensi wajib, pasangan opsional.
 type ImportRow struct {
-	Line    int      `json:"line"`
-	Kind    string   `json:"kind"`
-	Stem    string   `json:"stem"`
-	Options []string `json:"options"`
-	Key     []string `json:"key"`
-	Weight  float64  `json:"weight"`
-	Rubric  string   `json:"rubric"`
-	Errors  []string `json:"errors"`
+	Line      int      `json:"line"`
+	Kind      string   `json:"kind"`
+	Stem      string   `json:"stem"`
+	Options   []string `json:"options"`
+	Key       []string `json:"key"`
+	Weight    float64  `json:"weight"`
+	Rubric    string   `json:"rubric"`
+	Points    []int    `json:"points,omitempty"`
+	Dimension string   `json:"dimension,omitempty"`
+	Pair      string   `json:"pair,omitempty"`
+	Group     string   `json:"group,omitempty"`
+	Errors    []string `json:"errors"`
 }
 
-var kindAlias = map[string]string{"tunggal": "single", "single": "single", "jamak": "multiple", "multiple": "multiple", "esai": "essay", "essay": "essay"}
+var kindAlias = map[string]string{"tunggal": "single", "single": "single", "jamak": "multiple", "multiple": "multiple", "esai": "essay", "essay": "essay",
+	"sikap": "sikap", "sjt": "sikap", "likert": "sikap"}
 
 // ParseImport memvalidasi seluruh baris tanpa menulis apa pun. Digest dipakai untuk memastikan
 // impor yang dikonfirmasi sama persis dengan yang dipratinjau.
@@ -74,7 +80,7 @@ func ParseImport(content string) ([]ImportRow, string, error) {
 		}
 		k, ok := kindAlias[strings.ToLower(get(0))]
 		if !ok {
-			row.Errors = append(row.Errors, "Jenis harus tunggal, jamak, atau esai.")
+			row.Errors = append(row.Errors, "Jenis harus tunggal, jamak, esai, atau sikap.")
 		}
 		row.Kind = k
 		row.Stem = get(1)
@@ -86,7 +92,18 @@ func ParseImport(content string) ([]ImportRow, string, error) {
 				row.Options = append(row.Options, strings.TrimSpace(o))
 			}
 		}
-		if get(3) != "" {
+		if k == "sikap" {
+			for _, s := range strings.Split(get(3), "|") {
+				n, err := strconv.Atoi(strings.TrimSpace(s))
+				if err != nil {
+					row.Errors = append(row.Errors, "Poin sikap harus bilangan bulat dipisah |, mis. 1|2|3|4|5.")
+					row.Points = nil
+					break
+				}
+				row.Points = append(row.Points, n)
+			}
+			row.Dimension, row.Pair = get(6), get(7)
+		} else if get(3) != "" {
 			for _, kk := range strings.Split(get(3), ",") {
 				row.Key = append(row.Key, strings.ToUpper(strings.TrimSpace(kk)))
 			}
@@ -100,6 +117,9 @@ func ParseImport(content string) ([]ImportRow, string, error) {
 			row.Weight = f
 		}
 		row.Rubric = get(5)
+		if row.Group = get(8); row.Group != "" && !groupRe.MatchString(row.Group) {
+			row.Errors = append(row.Errors, "Kelompok hanya huruf, angka, spasi, _ atau - (maksimal 40), mis. Logika-mudah.")
+		}
 		switch row.Kind {
 		case "single", "multiple":
 			if len(row.Options) < 2 || len(row.Options) > 10 || slices.Contains(row.Options, "") {
@@ -120,6 +140,13 @@ func ParseImport(content string) ([]ImportRow, string, error) {
 			if len(row.Options) > 0 || len(row.Key) > 0 {
 				row.Errors = append(row.Errors, "Soal esai tidak memiliki pilihan atau kunci.")
 			}
+		case "sikap":
+			if slices.Contains(row.Options, "") {
+				row.Errors = append(row.Errors, "Pilihan jawaban tidak boleh kosong.")
+			}
+			if row.Points != nil || len(row.Errors) == 0 {
+				row.Errors = append(row.Errors, validateSikap(SikapConfig{Dimension: row.Dimension, Points: row.Points, Pair: row.Pair}, len(row.Options))...)
+			}
 		}
 		rows = append(rows, row)
 	}
@@ -131,7 +158,9 @@ func ParseImport(content string) ([]ImportRow, string, error) {
 	return rows, hex.EncodeToString(sum[:]), nil
 }
 
-func optionPayload(row ImportRow) ([]byte, []byte) {
+// optionPayload: opsi (id a, b, c, ...), kunci, dan config (sikap: poin sejajar urutan opsi, dimensi, pasangan;
+// semua jenis: kelompok untuk generator). Tanpa isi config = nil (disimpan {}).
+func optionPayload(row ImportRow) ([]byte, []byte, []byte) {
 	opts := []map[string]string{}
 	for i, o := range row.Options {
 		opts = append(opts, map[string]string{"id": string(rune('a' + i)), "text": o})
@@ -142,7 +171,13 @@ func optionPayload(row ImportRow) ([]byte, []byte) {
 	}
 	ob, _ := json.Marshal(opts)
 	kb, _ := json.Marshal(key)
-	return ob, kb
+	var cfg []byte
+	if row.Kind == "sikap" {
+		cfg, _ = json.Marshal(SikapConfig{Dimension: row.Dimension, Points: row.Points, Pair: row.Pair, Group: row.Group})
+	} else if row.Group != "" {
+		cfg, _ = json.Marshal(map[string]string{"group": row.Group})
+	}
+	return ob, kb, cfg
 }
 
 // GET /exam-banks
@@ -232,7 +267,8 @@ type importReq struct {
 
 // POST /exam-banks/:id/import/preview: validasi tanpa menulis.
 func (h *Handler) ImportPreview(c *gin.Context) {
-	if _, ok := h.bank(c); !ok {
+	b, ok := h.bank(c)
+	if !ok {
 		return
 	}
 	var req importReq
@@ -242,6 +278,10 @@ func (h *Handler) ImportPreview(c *gin.Context) {
 	}
 	rows, digest, err := ParseImport(req.Content)
 	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	if rows, err = missingImages(c.Request.Context(), h.Q, b.ID, rows); err != nil {
 		platform.Fail(c, err)
 		return
 	}
@@ -275,6 +315,10 @@ func (h *Handler) Import(c *gin.Context) {
 		platform.Fail(c, platform.ErrConflict("preview_mismatch", "Isi impor berbeda dari yang dipratinjau. Ulangi pratinjau."))
 		return
 	}
+	if rows, err = missingImages(c.Request.Context(), h.Q, b.ID, rows); err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	for _, r := range rows {
 		if len(r.Errors) > 0 {
 			platform.Fail(c, platform.ErrConflict("import_invalid", "Masih ada baris yang tidak valid."))
@@ -289,9 +333,9 @@ func (h *Handler) Import(c *gin.Context) {
 			if err != nil {
 				return err
 			}
-			ob, kb := optionPayload(r)
+			ob, kb, cfg := optionPayload(r)
 			if _, err := q.InsertQuestionVersion(ctx, sqlc.InsertQuestionVersionParams{QuestionID: qu.ID, VersionNo: 1, Kind: r.Kind, Stem: r.Stem,
-				Options: ob, AnswerKey: kb, Weight: r.Weight, Rubric: r.Rubric, CreatedBy: &p.UserID}); err != nil {
+				Options: ob, AnswerKey: kb, Weight: r.Weight, Rubric: r.Rubric, CreatedBy: &p.UserID, Config: cfg}); err != nil {
 				return err
 			}
 		}
@@ -342,13 +386,22 @@ func (h *Handler) NewQuestionVersion(c *gin.Context) {
 		if err != nil {
 			return err
 		}
+		checked, err := missingImages(ctx, q, qu.BankID, rows)
+		if err != nil {
+			return err
+		}
+		if len(checked[0].Errors) > 0 {
+			e := platform.ErrValidation(map[string]string{"row": checked[0].Errors[0]})
+			e.Details = checked
+			return e
+		}
 		no, err := q.NextQuestionVersionNo(ctx, id)
 		if err != nil {
 			return err
 		}
-		ob, kb := optionPayload(rows[0])
+		ob, kb, cfg := optionPayload(rows[0])
 		v, err = q.InsertQuestionVersion(ctx, sqlc.InsertQuestionVersionParams{QuestionID: id, VersionNo: no, Kind: rows[0].Kind, Stem: rows[0].Stem,
-			Options: ob, AnswerKey: kb, Weight: rows[0].Weight, Rubric: rows[0].Rubric, CreatedBy: &p.UserID})
+			Options: ob, AnswerKey: kb, Weight: rows[0].Weight, Rubric: rows[0].Rubric, CreatedBy: &p.UserID, Config: cfg})
 		if err != nil {
 			return err
 		}
@@ -410,22 +463,84 @@ func (h *Handler) CreateKraepelin(c *gin.Context) {
 	c.JSON(http.StatusCreated, v)
 }
 
-// checkKraepelinPackage: paket berisi soal Kraepelin hanya boleh berisi satu soal itu (urutan kolom tetap, subtes
-// terpisah), dan durasinya cukup untuk semua kolom ditambah instruksi dan latihan.
-func checkKraepelinPackage(qvs []sqlc.QuestionVersion, duration int32) map[string]string {
+// POST /exam-banks/:id/ketelitian {stem, pairs, seconds}: soal Ketelitian & Kecepatan baru (versi 1).
+func (h *Handler) CreateKetelitian(c *gin.Context) {
+	b, ok := h.bank(c)
+	if !ok {
+		return
+	}
+	p := auth.Current(c)
+	var req struct {
+		Stem string `json:"stem"`
+		KetelitianConfig
+	}
+	if err := platform.BindJSON(c, &req); err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	f := req.KetelitianConfig.Validate()
+	req.Stem = strings.TrimSpace(req.Stem)
+	if l := len(req.Stem); l < 1 || l > 10000 {
+		f["stem"] = "Instruksi wajib diisi (maksimal 10000 karakter)."
+	}
+	if len(f) > 0 {
+		platform.Fail(c, platform.ErrValidation(f))
+		return
+	}
+	cfg, _ := json.Marshal(req.KetelitianConfig)
+	ctx := c.Request.Context()
+	var v sqlc.QuestionVersion
+	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
+		q := h.Q.WithTx(tx)
+		qu, err := q.CreateQuestion(ctx, sqlc.CreateQuestionParams{OrgID: h.OrgID, BankID: b.ID})
+		if err != nil {
+			return err
+		}
+		v, err = q.InsertGeneratedVersion(ctx, sqlc.InsertGeneratedVersionParams{QuestionID: qu.ID, VersionNo: 1, Kind: "ketelitian", Stem: req.Stem, Config: cfg, CreatedBy: &p.UserID})
+		if err != nil {
+			return err
+		}
+		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "exam.question_ketelitian",
+			TargetType: "question", TargetID: qu.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"bank_id": b.ID, "config": req.KetelitianConfig}})
+	})
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, v)
+}
+
+// generatedKinds: jenis soal yang butirnya dibangkitkan dari seed attempt. Paketnya hanya boleh berisi satu soal itu
+// (urutan halaman/kolom tetap, subtes terpisah) dengan durasi cukup untuk tes ditambah instruksi dan latihan.
+var generatedKinds = map[string]string{"kraepelin": "Kraepelin", "ketelitian": "Ketelitian"}
+
+func checkGeneratedPackage(qvs []sqlc.QuestionVersion, duration int32) map[string]string {
 	for _, v := range qvs {
-		if v.Kind != "kraepelin" {
+		label, ok := generatedKinds[v.Kind]
+		if !ok {
 			continue
 		}
 		if len(qvs) != 1 {
-			return map[string]string{"questionVersionIds": "Paket Kraepelin hanya boleh berisi satu soal Kraepelin, tanpa soal lain."}
+			return map[string]string{"questionVersionIds": fmt.Sprintf("Paket %s hanya boleh berisi satu soal %s, tanpa soal lain.", label, label)}
 		}
-		cfg, err := parseKraepelinConfig(v.Config)
-		if err != nil {
-			return map[string]string{"questionVersionIds": "Konfigurasi soal Kraepelin tidak valid."}
+		var need int32
+		var detail string
+		switch v.Kind {
+		case "kraepelin":
+			cfg, err := parseKraepelinConfig(v.Config)
+			if err != nil {
+				return map[string]string{"questionVersionIds": "Konfigurasi soal Kraepelin tidak valid."}
+			}
+			need, detail = cfg.MinDurationMinutes(), fmt.Sprintf("%d kolom x %d detik", cfg.Columns, cfg.SecondsPerColumn)
+		case "ketelitian":
+			cfg, err := parseKetelitianConfig(v.Config)
+			if err != nil {
+				return map[string]string{"questionVersionIds": "Konfigurasi soal Ketelitian tidak valid."}
+			}
+			need, detail = cfg.MinDurationMinutes(), fmt.Sprintf("tes %d detik", cfg.Seconds)
 		}
-		if need := cfg.MinDurationMinutes(); duration < need {
-			return map[string]string{"durationMinutes": fmt.Sprintf("Durasi minimal %d menit untuk %d kolom x %d detik ditambah instruksi dan latihan.", need, cfg.Columns, cfg.SecondsPerColumn)}
+		if duration < need {
+			return map[string]string{"durationMinutes": fmt.Sprintf("Durasi minimal %d menit untuk %s ditambah instruksi dan latihan.", need, detail)}
 		}
 	}
 	return nil
@@ -438,6 +553,8 @@ type packageVersionReq struct {
 	PassScore          float64     `json:"passScore"`
 	ShuffleItems       bool        `json:"shuffleItems"`
 	ShuffleOptions     bool        `json:"shuffleOptions"`
+	// DrawRules: generator per kelompok (1-4); kosong = semua soal paket.
+	DrawRules []DrawRule `json:"drawRules"`
 }
 
 // POST /exam-packages/:key/versions: menerbitkan versi paket immutable (membuat paket bila belum ada).
@@ -478,7 +595,14 @@ func (h *Handler) PublishPackageVersion(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		if f := checkKraepelinPackage(qvs, req.DurationMinutes); f != nil {
+		var draw []byte
+		if len(req.DrawRules) > 0 {
+			if msg := validateDraw(req.DrawRules, qvs); msg != "" {
+				return platform.ErrValidation(map[string]string{"drawRules": msg})
+			}
+			draw, _ = json.Marshal(req.DrawRules)
+		}
+		if f := checkGeneratedPackage(qvs, req.DurationMinutes); f != nil {
 			return platform.ErrValidation(f)
 		}
 		pkg, err := q.GetExamPackageByKey(ctx, sqlc.GetExamPackageByKeyParams{OrgID: h.OrgID, Key: key})
@@ -501,12 +625,12 @@ func (h *Handler) PublishPackageVersion(c *gin.Context) {
 			return err
 		}
 		v, err = q.InsertPackageVersion(ctx, sqlc.InsertPackageVersionParams{OrgID: h.OrgID, PackageID: pkg.ID, VersionNo: no, QuestionVersionIds: req.QuestionVersionIDs,
-			DurationMinutes: req.DurationMinutes, PassScore: req.PassScore, ShuffleItems: req.ShuffleItems, ShuffleOptions: req.ShuffleOptions, PublishedBy: &p.UserID})
+			DurationMinutes: req.DurationMinutes, PassScore: req.PassScore, ShuffleItems: req.ShuffleItems, ShuffleOptions: req.ShuffleOptions, PublishedBy: &p.UserID, DrawRules: draw})
 		if err != nil {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "exam.package_publish",
-			TargetType: "exam_package", TargetID: pkg.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"version": no, "items": len(req.QuestionVersionIDs)}})
+			TargetType: "exam_package", TargetID: pkg.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"version": no, "items": len(req.QuestionVersionIDs), "draw_rules": req.DrawRules}})
 	})
 	if err != nil {
 		platform.Fail(c, err)

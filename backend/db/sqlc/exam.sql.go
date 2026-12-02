@@ -121,21 +121,22 @@ func (q *Queries) CreateQuestionBank(ctx context.Context, arg CreateQuestionBank
 }
 
 const createSchedule = `-- name: CreateSchedule :one
-INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, device_policy, pin_required)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at, device_policy, pin_required, pin_digest, pin_expires_at, pin_issued_at, pin_issued_by
+INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, device_policy, pin_required, attendance_required)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at, device_policy, pin_required, pin_digest, pin_expires_at, pin_issued_at, pin_issued_by, attendance_required
 `
 
 type CreateScheduleParams struct {
-	OrgID            uuid.UUID  `json:"orgId"`
-	PackageVersionID uuid.UUID  `json:"packageVersionId"`
-	Name             string     `json:"name"`
-	OpensAt          time.Time  `json:"opensAt"`
-	ClosesAt         time.Time  `json:"closesAt"`
-	MaxAttempts      int32      `json:"maxAttempts"`
-	CreatedBy        *uuid.UUID `json:"createdBy"`
-	DevicePolicy     string     `json:"devicePolicy"`
-	PinRequired      bool       `json:"pinRequired"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	PackageVersionID   uuid.UUID  `json:"packageVersionId"`
+	Name               string     `json:"name"`
+	OpensAt            time.Time  `json:"opensAt"`
+	ClosesAt           time.Time  `json:"closesAt"`
+	MaxAttempts        int32      `json:"maxAttempts"`
+	CreatedBy          *uuid.UUID `json:"createdBy"`
+	DevicePolicy       string     `json:"devicePolicy"`
+	PinRequired        bool       `json:"pinRequired"`
+	AttendanceRequired bool       `json:"attendanceRequired"`
 }
 
 func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) (ExamSchedule, error) {
@@ -149,6 +150,7 @@ func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) 
 		arg.CreatedBy,
 		arg.DevicePolicy,
 		arg.PinRequired,
+		arg.AttendanceRequired,
 	)
 	var i ExamSchedule
 	err := row.Scan(
@@ -167,6 +169,7 @@ func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) 
 		&i.PinExpiresAt,
 		&i.PinIssuedAt,
 		&i.PinIssuedBy,
+		&i.AttendanceRequired,
 	)
 	return i, err
 }
@@ -277,24 +280,25 @@ func (q *Queries) GetExamPackageByKey(ctx context.Context, arg GetExamPackageByK
 }
 
 const getPackageVersion = `-- name: GetPackageVersion :one
-SELECT v.id, v.org_id, v.package_id, v.version_no, v.question_version_ids, v.duration_minutes, v.pass_score, v.shuffle_items, v.shuffle_options, v.published_by, v.published_at, p.key AS package_key, p.name AS package_name
+SELECT v.id, v.org_id, v.package_id, v.version_no, v.question_version_ids, v.duration_minutes, v.pass_score, v.shuffle_items, v.shuffle_options, v.published_by, v.published_at, v.draw_rules, p.key AS package_key, p.name AS package_name
 FROM exam_package_versions v JOIN exam_packages p ON p.id = v.package_id WHERE v.id = $1
 `
 
 type GetPackageVersionRow struct {
-	ID                 uuid.UUID   `json:"id"`
-	OrgID              uuid.UUID   `json:"orgId"`
-	PackageID          uuid.UUID   `json:"packageId"`
-	VersionNo          int32       `json:"versionNo"`
-	QuestionVersionIds []uuid.UUID `json:"questionVersionIds"`
-	DurationMinutes    int32       `json:"durationMinutes"`
-	PassScore          float64     `json:"passScore"`
-	ShuffleItems       bool        `json:"shuffleItems"`
-	ShuffleOptions     bool        `json:"shuffleOptions"`
-	PublishedBy        *uuid.UUID  `json:"publishedBy"`
-	PublishedAt        time.Time   `json:"publishedAt"`
-	PackageKey         string      `json:"packageKey"`
-	PackageName        string      `json:"packageName"`
+	ID                 uuid.UUID       `json:"id"`
+	OrgID              uuid.UUID       `json:"orgId"`
+	PackageID          uuid.UUID       `json:"packageId"`
+	VersionNo          int32           `json:"versionNo"`
+	QuestionVersionIds []uuid.UUID     `json:"questionVersionIds"`
+	DurationMinutes    int32           `json:"durationMinutes"`
+	PassScore          float64         `json:"passScore"`
+	ShuffleItems       bool            `json:"shuffleItems"`
+	ShuffleOptions     bool            `json:"shuffleOptions"`
+	PublishedBy        *uuid.UUID      `json:"publishedBy"`
+	PublishedAt        time.Time       `json:"publishedAt"`
+	DrawRules          json.RawMessage `json:"drawRules"`
+	PackageKey         string          `json:"packageKey"`
+	PackageName        string          `json:"packageName"`
 }
 
 func (q *Queries) GetPackageVersion(ctx context.Context, id uuid.UUID) (GetPackageVersionRow, error) {
@@ -312,6 +316,7 @@ func (q *Queries) GetPackageVersion(ctx context.Context, id uuid.UUID) (GetPacka
 		&i.ShuffleOptions,
 		&i.PublishedBy,
 		&i.PublishedAt,
+		&i.DrawRules,
 		&i.PackageKey,
 		&i.PackageName,
 	)
@@ -340,7 +345,7 @@ func (q *Queries) GetParticipant(ctx context.Context, id uuid.UUID) (ExamPartici
 }
 
 const getResult = `-- name: GetResult :one
-SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at, review_required, metrics FROM exam_results WHERE attempt_id = $1
+SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at, review_required, metrics, manual_score, manual_category, manual_by, manual_at FROM exam_results WHERE attempt_id = $1
 `
 
 func (q *Queries) GetResult(ctx context.Context, attemptID uuid.UUID) (ExamResult, error) {
@@ -362,6 +367,10 @@ func (q *Queries) GetResult(ctx context.Context, attemptID uuid.UUID) (ExamResul
 		&i.UpdatedAt,
 		&i.ReviewRequired,
 		&i.Metrics,
+		&i.ManualScore,
+		&i.ManualCategory,
+		&i.ManualBy,
+		&i.ManualAt,
 	)
 	return i, err
 }
@@ -390,7 +399,7 @@ func (q *Queries) GetSaveReceipt(ctx context.Context, arg GetSaveReceiptParams) 
 }
 
 const getSchedule = `-- name: GetSchedule :one
-SELECT s.id, s.org_id, s.package_version_id, s.name, s.opens_at, s.closes_at, s.max_attempts, s.created_by, s.created_at, s.device_policy, s.pin_required, s.pin_digest, s.pin_expires_at, s.pin_issued_at, s.pin_issued_by, v.duration_minutes, v.pass_score, p.key AS package_key, p.name AS package_name
+SELECT s.id, s.org_id, s.package_version_id, s.name, s.opens_at, s.closes_at, s.max_attempts, s.created_by, s.created_at, s.device_policy, s.pin_required, s.pin_digest, s.pin_expires_at, s.pin_issued_at, s.pin_issued_by, s.attendance_required, v.duration_minutes, v.pass_score, p.key AS package_key, p.name AS package_name
 FROM exam_schedules s
 JOIN exam_package_versions v ON v.id = s.package_version_id
 JOIN exam_packages p ON p.id = v.package_id
@@ -398,25 +407,26 @@ WHERE s.id = $1
 `
 
 type GetScheduleRow struct {
-	ID               uuid.UUID  `json:"id"`
-	OrgID            uuid.UUID  `json:"orgId"`
-	PackageVersionID uuid.UUID  `json:"packageVersionId"`
-	Name             string     `json:"name"`
-	OpensAt          time.Time  `json:"opensAt"`
-	ClosesAt         time.Time  `json:"closesAt"`
-	MaxAttempts      int32      `json:"maxAttempts"`
-	CreatedBy        *uuid.UUID `json:"createdBy"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	DevicePolicy     string     `json:"devicePolicy"`
-	PinRequired      bool       `json:"pinRequired"`
-	PinDigest        []byte     `json:"-"`
-	PinExpiresAt     *time.Time `json:"pinExpiresAt"`
-	PinIssuedAt      *time.Time `json:"pinIssuedAt"`
-	PinIssuedBy      *uuid.UUID `json:"pinIssuedBy"`
-	DurationMinutes  int32      `json:"durationMinutes"`
-	PassScore        float64    `json:"passScore"`
-	PackageKey       string     `json:"packageKey"`
-	PackageName      string     `json:"packageName"`
+	ID                 uuid.UUID  `json:"id"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	PackageVersionID   uuid.UUID  `json:"packageVersionId"`
+	Name               string     `json:"name"`
+	OpensAt            time.Time  `json:"opensAt"`
+	ClosesAt           time.Time  `json:"closesAt"`
+	MaxAttempts        int32      `json:"maxAttempts"`
+	CreatedBy          *uuid.UUID `json:"createdBy"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	DevicePolicy       string     `json:"devicePolicy"`
+	PinRequired        bool       `json:"pinRequired"`
+	PinDigest          []byte     `json:"-"`
+	PinExpiresAt       *time.Time `json:"pinExpiresAt"`
+	PinIssuedAt        *time.Time `json:"pinIssuedAt"`
+	PinIssuedBy        *uuid.UUID `json:"pinIssuedBy"`
+	AttendanceRequired bool       `json:"attendanceRequired"`
+	DurationMinutes    int32      `json:"durationMinutes"`
+	PassScore          float64    `json:"passScore"`
+	PackageKey         string     `json:"packageKey"`
+	PackageName        string     `json:"packageName"`
 }
 
 func (q *Queries) GetSchedule(ctx context.Context, id uuid.UUID) (GetScheduleRow, error) {
@@ -438,6 +448,7 @@ func (q *Queries) GetSchedule(ctx context.Context, id uuid.UUID) (GetScheduleRow
 		&i.PinExpiresAt,
 		&i.PinIssuedAt,
 		&i.PinIssuedBy,
+		&i.AttendanceRequired,
 		&i.DurationMinutes,
 		&i.PassScore,
 		&i.PackageKey,
@@ -630,6 +641,49 @@ func (q *Queries) InsertEssayGrade(ctx context.Context, arg InsertEssayGradePara
 	return err
 }
 
+const insertGeneratedVersion = `-- name: InsertGeneratedVersion :one
+INSERT INTO question_versions (question_id, version_no, kind, stem, config, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at, config
+`
+
+type InsertGeneratedVersionParams struct {
+	QuestionID uuid.UUID       `json:"questionId"`
+	VersionNo  int32           `json:"versionNo"`
+	Kind       string          `json:"kind"`
+	Stem       string          `json:"stem"`
+	Config     json.RawMessage `json:"config"`
+	CreatedBy  *uuid.UUID      `json:"createdBy"`
+}
+
+// Soal terbangkit lain (mis. ketelitian): konfigurasi saja, butir dibangkitkan dari seed attempt.
+func (q *Queries) InsertGeneratedVersion(ctx context.Context, arg InsertGeneratedVersionParams) (QuestionVersion, error) {
+	row := q.db.QueryRow(ctx, insertGeneratedVersion,
+		arg.QuestionID,
+		arg.VersionNo,
+		arg.Kind,
+		arg.Stem,
+		arg.Config,
+		arg.CreatedBy,
+	)
+	var i QuestionVersion
+	err := row.Scan(
+		&i.ID,
+		&i.QuestionID,
+		&i.VersionNo,
+		&i.Kind,
+		&i.Stem,
+		&i.Options,
+		&i.AnswerKey,
+		&i.Weight,
+		&i.Rubric,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.Config,
+	)
+	return i, err
+}
+
 const insertKraepelinVersion = `-- name: InsertKraepelinVersion :one
 INSERT INTO question_versions (question_id, version_no, kind, stem, config, created_by)
 VALUES ($1, $2, 'kraepelin', $3, $4, $5)
@@ -672,23 +726,25 @@ func (q *Queries) InsertKraepelinVersion(ctx context.Context, arg InsertKraepeli
 }
 
 const insertPackageVersion = `-- name: InsertPackageVersion :one
-INSERT INTO exam_package_versions (org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by, published_at
+INSERT INTO exam_package_versions (org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by, draw_rules)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by, published_at, draw_rules
 `
 
 type InsertPackageVersionParams struct {
-	OrgID              uuid.UUID   `json:"orgId"`
-	PackageID          uuid.UUID   `json:"packageId"`
-	VersionNo          int32       `json:"versionNo"`
-	QuestionVersionIds []uuid.UUID `json:"questionVersionIds"`
-	DurationMinutes    int32       `json:"durationMinutes"`
-	PassScore          float64     `json:"passScore"`
-	ShuffleItems       bool        `json:"shuffleItems"`
-	ShuffleOptions     bool        `json:"shuffleOptions"`
-	PublishedBy        *uuid.UUID  `json:"publishedBy"`
+	OrgID              uuid.UUID       `json:"orgId"`
+	PackageID          uuid.UUID       `json:"packageId"`
+	VersionNo          int32           `json:"versionNo"`
+	QuestionVersionIds []uuid.UUID     `json:"questionVersionIds"`
+	DurationMinutes    int32           `json:"durationMinutes"`
+	PassScore          float64         `json:"passScore"`
+	ShuffleItems       bool            `json:"shuffleItems"`
+	ShuffleOptions     bool            `json:"shuffleOptions"`
+	PublishedBy        *uuid.UUID      `json:"publishedBy"`
+	DrawRules          json.RawMessage `json:"drawRules"`
 }
 
+// draw_rules NULL = semua soal; selain itu soal diambil per kelompok per peserta (generator 1-4).
 func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVersionParams) (ExamPackageVersion, error) {
 	row := q.db.QueryRow(ctx, insertPackageVersion,
 		arg.OrgID,
@@ -700,6 +756,7 @@ func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVer
 		arg.ShuffleItems,
 		arg.ShuffleOptions,
 		arg.PublishedBy,
+		arg.DrawRules,
 	)
 	var i ExamPackageVersion
 	err := row.Scan(
@@ -714,6 +771,7 @@ func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVer
 		&i.ShuffleOptions,
 		&i.PublishedBy,
 		&i.PublishedAt,
+		&i.DrawRules,
 	)
 	return i, err
 }
@@ -759,8 +817,8 @@ func (q *Queries) InsertParticipant(ctx context.Context, arg InsertParticipantPa
 }
 
 const insertQuestionVersion = `-- name: InsertQuestionVersion :one
-INSERT INTO question_versions (question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO question_versions (question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, config)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10::jsonb, '{}'::jsonb))
 RETURNING id, question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, created_at, config
 `
 
@@ -774,8 +832,10 @@ type InsertQuestionVersionParams struct {
 	Weight     float64         `json:"weight"`
 	Rubric     string          `json:"rubric"`
 	CreatedBy  *uuid.UUID      `json:"createdBy"`
+	Config     json.RawMessage `json:"config"`
 }
 
+// config kosong untuk soal biasa; soal sikap menyimpan poin per opsi, dimensi, dan kode pasangan.
 func (q *Queries) InsertQuestionVersion(ctx context.Context, arg InsertQuestionVersionParams) (QuestionVersion, error) {
 	row := q.db.QueryRow(ctx, insertQuestionVersion,
 		arg.QuestionID,
@@ -787,6 +847,7 @@ func (q *Queries) InsertQuestionVersion(ctx context.Context, arg InsertQuestionV
 		arg.Weight,
 		arg.Rubric,
 		arg.CreatedBy,
+		arg.Config,
 	)
 	var i QuestionVersion
 	err := row.Scan(
@@ -1007,7 +1068,7 @@ func (q *Queries) LatestEssayGrades(ctx context.Context, attemptID uuid.UUID) ([
 }
 
 const latestPackageVersion = `-- name: LatestPackageVersion :one
-SELECT v.id, v.org_id, v.package_id, v.version_no, v.question_version_ids, v.duration_minutes, v.pass_score, v.shuffle_items, v.shuffle_options, v.published_by, v.published_at FROM exam_package_versions v WHERE v.package_id = $1 ORDER BY v.version_no DESC LIMIT 1
+SELECT v.id, v.org_id, v.package_id, v.version_no, v.question_version_ids, v.duration_minutes, v.pass_score, v.shuffle_items, v.shuffle_options, v.published_by, v.published_at, v.draw_rules FROM exam_package_versions v WHERE v.package_id = $1 ORDER BY v.version_no DESC LIMIT 1
 `
 
 func (q *Queries) LatestPackageVersion(ctx context.Context, packageID uuid.UUID) (ExamPackageVersion, error) {
@@ -1025,6 +1086,7 @@ func (q *Queries) LatestPackageVersion(ctx context.Context, packageID uuid.UUID)
 		&i.ShuffleOptions,
 		&i.PublishedBy,
 		&i.PublishedAt,
+		&i.DrawRules,
 	)
 	return i, err
 }
@@ -1164,7 +1226,7 @@ func (q *Queries) ListAttemptItems(ctx context.Context, attemptID uuid.UUID) ([]
 
 const listCandidateInvitations = `-- name: ListCandidateInvitations :many
 SELECT ep.id, ep.status, ep.extra_minutes, ep.invited_at, s.name AS schedule_name, s.opens_at, s.closes_at,
-       s.device_policy, s.pin_required, v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
+       s.device_policy, s.pin_required, s.attendance_required, v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
 FROM exam_participants ep
 LEFT JOIN exam_attempts la ON la.participant_id = ep.id
      AND la.attempt_no = (SELECT max(x.attempt_no) FROM exam_attempts x WHERE x.participant_id = ep.id)
@@ -1178,20 +1240,21 @@ ORDER BY s.opens_at DESC
 `
 
 type ListCandidateInvitationsRow struct {
-	ID              uuid.UUID  `json:"id"`
-	Status          string     `json:"status"`
-	ExtraMinutes    int32      `json:"extraMinutes"`
-	InvitedAt       time.Time  `json:"invitedAt"`
-	ScheduleName    string     `json:"scheduleName"`
-	OpensAt         time.Time  `json:"opensAt"`
-	ClosesAt        time.Time  `json:"closesAt"`
-	DevicePolicy    string     `json:"devicePolicy"`
-	PinRequired     bool       `json:"pinRequired"`
-	DurationMinutes int32      `json:"durationMinutes"`
-	PackageName     string     `json:"packageName"`
-	JobTitle        string     `json:"jobTitle"`
-	AttemptID       *uuid.UUID `json:"attemptId"`
-	AttemptStatus   *string    `json:"attemptStatus"`
+	ID                 uuid.UUID  `json:"id"`
+	Status             string     `json:"status"`
+	ExtraMinutes       int32      `json:"extraMinutes"`
+	InvitedAt          time.Time  `json:"invitedAt"`
+	ScheduleName       string     `json:"scheduleName"`
+	OpensAt            time.Time  `json:"opensAt"`
+	ClosesAt           time.Time  `json:"closesAt"`
+	DevicePolicy       string     `json:"devicePolicy"`
+	PinRequired        bool       `json:"pinRequired"`
+	AttendanceRequired bool       `json:"attendanceRequired"`
+	DurationMinutes    int32      `json:"durationMinutes"`
+	PackageName        string     `json:"packageName"`
+	JobTitle           string     `json:"jobTitle"`
+	AttemptID          *uuid.UUID `json:"attemptId"`
+	AttemptStatus      *string    `json:"attemptStatus"`
 }
 
 func (q *Queries) ListCandidateInvitations(ctx context.Context, candidateUserID uuid.UUID) ([]ListCandidateInvitationsRow, error) {
@@ -1213,6 +1276,7 @@ func (q *Queries) ListCandidateInvitations(ctx context.Context, candidateUserID 
 			&i.ClosesAt,
 			&i.DevicePolicy,
 			&i.PinRequired,
+			&i.AttendanceRequired,
 			&i.DurationMinutes,
 			&i.PackageName,
 			&i.JobTitle,
@@ -1314,7 +1378,7 @@ func (q *Queries) ListQuestionVersions(ctx context.Context, ids []uuid.UUID) ([]
 }
 
 const listSchedules = `-- name: ListSchedules :many
-SELECT s.id, s.name, s.opens_at, s.closes_at, s.device_policy, s.pin_required, p.key AS package_key, p.name AS package_name,
+SELECT s.id, s.name, s.opens_at, s.closes_at, s.device_policy, s.pin_required, s.attendance_required, p.key AS package_key, p.name AS package_name,
        (SELECT count(*) FROM exam_participants ep WHERE ep.schedule_id = s.id)::bigint AS participant_count
 FROM exam_schedules s
 JOIN exam_package_versions v ON v.id = s.package_version_id
@@ -1325,15 +1389,16 @@ LIMIT 100
 `
 
 type ListSchedulesRow struct {
-	ID               uuid.UUID `json:"id"`
-	Name             string    `json:"name"`
-	OpensAt          time.Time `json:"opensAt"`
-	ClosesAt         time.Time `json:"closesAt"`
-	DevicePolicy     string    `json:"devicePolicy"`
-	PinRequired      bool      `json:"pinRequired"`
-	PackageKey       string    `json:"packageKey"`
-	PackageName      string    `json:"packageName"`
-	ParticipantCount int64     `json:"participantCount"`
+	ID                 uuid.UUID `json:"id"`
+	Name               string    `json:"name"`
+	OpensAt            time.Time `json:"opensAt"`
+	ClosesAt           time.Time `json:"closesAt"`
+	DevicePolicy       string    `json:"devicePolicy"`
+	PinRequired        bool      `json:"pinRequired"`
+	AttendanceRequired bool      `json:"attendanceRequired"`
+	PackageKey         string    `json:"packageKey"`
+	PackageName        string    `json:"packageName"`
+	ParticipantCount   int64     `json:"participantCount"`
 }
 
 func (q *Queries) ListSchedules(ctx context.Context, orgID uuid.UUID) ([]ListSchedulesRow, error) {
@@ -1352,6 +1417,7 @@ func (q *Queries) ListSchedules(ctx context.Context, orgID uuid.UUID) ([]ListSch
 			&i.ClosesAt,
 			&i.DevicePolicy,
 			&i.PinRequired,
+			&i.AttendanceRequired,
 			&i.PackageKey,
 			&i.PackageName,
 			&i.ParticipantCount,
@@ -1434,7 +1500,7 @@ func (q *Queries) LockParticipant(ctx context.Context, id uuid.UUID) (ExamPartic
 }
 
 const lockResult = `-- name: LockResult :one
-SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at, review_required, metrics FROM exam_results WHERE attempt_id = $1 FOR UPDATE
+SELECT attempt_id, org_id, application_id, earned, max_points, score, essay_pending, passed, status, released_at, released_by, version, updated_at, review_required, metrics, manual_score, manual_category, manual_by, manual_at FROM exam_results WHERE attempt_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockResult(ctx context.Context, attemptID uuid.UUID) (ExamResult, error) {
@@ -1456,12 +1522,16 @@ func (q *Queries) LockResult(ctx context.Context, attemptID uuid.UUID) (ExamResu
 		&i.UpdatedAt,
 		&i.ReviewRequired,
 		&i.Metrics,
+		&i.ManualScore,
+		&i.ManualCategory,
+		&i.ManualBy,
+		&i.ManualAt,
 	)
 	return i, err
 }
 
 const lockSchedule = `-- name: LockSchedule :one
-SELECT id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at, device_policy, pin_required, pin_digest, pin_expires_at, pin_issued_at, pin_issued_by FROM exam_schedules WHERE id = $1 AND org_id = $2 FOR UPDATE
+SELECT id, org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, created_at, device_policy, pin_required, pin_digest, pin_expires_at, pin_issued_at, pin_issued_by, attendance_required FROM exam_schedules WHERE id = $1 AND org_id = $2 FOR UPDATE
 `
 
 type LockScheduleParams struct {
@@ -1488,6 +1558,7 @@ func (q *Queries) LockSchedule(ctx context.Context, arg LockScheduleParams) (Exa
 		&i.PinExpiresAt,
 		&i.PinIssuedAt,
 		&i.PinIssuedBy,
+		&i.AttendanceRequired,
 	)
 	return i, err
 }
@@ -1497,9 +1568,11 @@ SELECT ep.id AS participant_id, ep.status AS participant_status, ep.extra_minute
        a.id AS attempt_id, a.status AS attempt_status, a.started_at, a.deadline_at, a.last_seen_at, a.revision,
        (SELECT count(*) FROM exam_answers ea WHERE ea.attempt_id = a.id AND ea.value IS NOT NULL)::bigint AS answered,
        (SELECT count(*) FROM attempt_items ai WHERE ai.attempt_id = a.id)::bigint AS total_items,
-       r.score, r.essay_pending, r.status AS result_status, r.passed, r.review_required
+       r.score, r.essay_pending, r.status AS result_status, r.passed, r.review_required,
+       att.checked_in_at AS attended_at, att.method AS attendance_method
 FROM exam_participants ep
 JOIN users c ON c.id = ep.candidate_user_id
+LEFT JOIN exam_attendance att ON att.participant_id = ep.id
 LEFT JOIN exam_attempts a ON a.participant_id = ep.id
      AND a.attempt_no = (SELECT max(x.attempt_no) FROM exam_attempts x WHERE x.participant_id = ep.id)
 LEFT JOIN exam_results r ON r.attempt_id = a.id
@@ -1525,6 +1598,8 @@ type MonitorScheduleRow struct {
 	ResultStatus      *string    `json:"resultStatus"`
 	Passed            *bool      `json:"passed"`
 	ReviewRequired    *bool      `json:"reviewRequired"`
+	AttendedAt        *time.Time `json:"attendedAt"`
+	AttendanceMethod  *string    `json:"attendanceMethod"`
 }
 
 // Satu query agregat berindeks untuk dashboard monitoring (bukan satu query per peserta).
@@ -1555,6 +1630,8 @@ func (q *Queries) MonitorSchedule(ctx context.Context, scheduleID uuid.UUID) ([]
 			&i.ResultStatus,
 			&i.Passed,
 			&i.ReviewRequired,
+			&i.AttendedAt,
+			&i.AttendanceMethod,
 		); err != nil {
 			return nil, err
 		}
@@ -1585,7 +1662,7 @@ func (q *Queries) ReleaseResult(ctx context.Context, arg ReleaseResultParams) (i
 }
 
 const resultsForSchedule = `-- name: ResultsForSchedule :many
-SELECT r.attempt_id, r.org_id, r.application_id, r.earned, r.max_points, r.score, r.essay_pending, r.passed, r.status, r.released_at, r.released_by, r.version, r.updated_at, r.review_required, r.metrics, a.participant_id FROM exam_results r
+SELECT r.attempt_id, r.org_id, r.application_id, r.earned, r.max_points, r.score, r.essay_pending, r.passed, r.status, r.released_at, r.released_by, r.version, r.updated_at, r.review_required, r.metrics, r.manual_score, r.manual_category, r.manual_by, r.manual_at, a.participant_id FROM exam_results r
 JOIN exam_attempts a ON a.id = r.attempt_id
 JOIN exam_participants ep ON ep.id = a.participant_id
 WHERE ep.schedule_id = $1
@@ -1607,6 +1684,10 @@ type ResultsForScheduleRow struct {
 	UpdatedAt      time.Time       `json:"updatedAt"`
 	ReviewRequired bool            `json:"reviewRequired"`
 	Metrics        json.RawMessage `json:"metrics"`
+	ManualScore    *float64        `json:"manualScore"`
+	ManualCategory *string         `json:"manualCategory"`
+	ManualBy       *uuid.UUID      `json:"manualBy"`
+	ManualAt       *time.Time      `json:"manualAt"`
 	ParticipantID  uuid.UUID       `json:"participantId"`
 }
 
@@ -1635,6 +1716,10 @@ func (q *Queries) ResultsForSchedule(ctx context.Context, scheduleID uuid.UUID) 
 			&i.UpdatedAt,
 			&i.ReviewRequired,
 			&i.Metrics,
+			&i.ManualScore,
+			&i.ManualCategory,
+			&i.ManualBy,
+			&i.ManualAt,
 			&i.ParticipantID,
 		); err != nil {
 			return nil, err

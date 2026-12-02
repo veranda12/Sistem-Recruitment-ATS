@@ -201,7 +201,7 @@ type exportReq struct {
 	Kind  string `json:"kind"`
 	From  string `json:"from"`
 	To    string `json:"to"`
-	Track string `json:"track,omitempty"` // khusus kind=mpp
+	Track string `json:"track,omitempty"` // kind=mpp, tests, psikotes
 	Unit  string `json:"unit,omitempty"`  // khusus kind=mpp (kode unit)
 }
 
@@ -220,13 +220,19 @@ func (h *Handler) CreateExport(c *gin.Context) {
 		return
 	}
 	switch req.Kind {
-	case "funnel", "mpp":
+	case "funnel", "mpp", "tests", "psikotes":
 		if !p.CanAny(auth.PermReportsExport) {
 			platform.Fail(c, platform.ErrForbidden())
 			return
 		}
 		if req.Kind == "mpp" {
 			if _, err := resolveMPPFilter(ctx, h.Q, h.OrgID, req.Track, req.Unit); err != nil {
+				platform.Fail(c, err)
+				return
+			}
+		}
+		if req.Kind == "tests" || req.Kind == "psikotes" {
+			if _, err := resolveTestFilter(req.Track); err != nil {
 				platform.Fail(c, err)
 				return
 			}
@@ -446,6 +452,23 @@ func Generate(ctx context.Context, pool *pgxpool.Pool, objectDir string, payload
 			return err
 		}
 		rows = mppCSV(rep)
+	case "tests", "psikotes":
+		if !pr.CanAny(auth.PermReportsExport) {
+			return fail("izin ekspor sudah dicabut")
+		}
+		f, err := resolveTestFilter(req.Track)
+		if err != nil {
+			return fail("filter ekspor tidak valid")
+		}
+		rep, err := BuildTests(ctx, q, e.OrgID, pr.Scope(auth.PermReportsRead), r, f)
+		if err != nil {
+			return err
+		}
+		if e.Kind == "tests" {
+			rows = testsCSV(rep)
+		} else {
+			rows = psikotesCSV(rep)
+		}
 	case "applications":
 		if !pr.CanAny(auth.PermPIIExport) {
 			return fail("izin ekspor data pribadi sudah dicabut")

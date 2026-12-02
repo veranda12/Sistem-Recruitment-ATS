@@ -9,6 +9,8 @@ import { Alert, Button, Dialog, cx } from "../../ui";
 import { AutosaveQueue, type SaveStatus, type Value } from "./autosave";
 import { clockOffset, deleteDraft, fmtRemaining, loadDraft, remainingMs, saveDraft } from "./draftStore";
 import { makeSender, type AttemptDTO, type ExamItem, type Receipt } from "./transport";
+import { KetelitianBoard } from "./KetelitianBoard";
+import { RichText } from "./RichText";
 import { KraepelinBoard } from "./KraepelinBoard";
 import { fallbackStart } from "./kraepelin";
 
@@ -106,6 +108,14 @@ export function ExamRoom() {
         if (k) {
           // Waktu mulai kolom pertama: dari draft perangkat ini, atau diperkirakan dari jawaban yang sudah diterima server.
           const start = draft?.kraepelinStartedAt ?? fallbackStart(d.items.map((it) => q.valueOf(it.itemId)?.digits), k.secondsPerColumn, Date.now());
+          kStartRef.current = start;
+          setKStart(start);
+        }
+        if (d.items[0]?.ketelitian) {
+          // Tanpa draft tetapi sudah ada jawaban (perangkat lain): waktu dihitung sejak percobaan dimulai di server,
+          // sehingga pindah perangkat tidak pernah menambah waktu.
+          const answered = d.items.some((it) => /[SB]/.test(q.valueOf(it.itemId)?.marks ?? ""));
+          const start = draft?.kraepelinStartedAt ?? (answered ? Date.parse(d.startedAt) - offset.current : null);
           kStartRef.current = start;
           setKStart(start);
         }
@@ -280,7 +290,22 @@ export function ExamRoom() {
 
   const st = statusText(status);
 
-  if (items[0]?.kind === "kraepelin" && q) {
+  if ((items[0]?.kind === "kraepelin" || items[0]?.kind === "ketelitian") && q) {
+    const board = {
+      items,
+      queue: q,
+      startedAt: kStart,
+      onStart: (at: number) => {
+        kStartRef.current = at;
+        setKStart(at);
+        q.persistNow();
+      },
+      onFinished: () => void doSubmit(false),
+      submitting,
+      submitErr,
+      onRetrySubmit: () => void doSubmit(false),
+      rerender,
+    };
     return (
       <div className="flex min-h-dvh flex-col bg-white">
         <header className="sticky top-0 z-20 border-b border-line bg-white">
@@ -314,21 +339,7 @@ export function ExamRoom() {
             </Alert>
           </div>
         ) : null}
-        <KraepelinBoard
-          items={items}
-          queue={q}
-          startedAt={kStart}
-          onStart={(at) => {
-            kStartRef.current = at;
-            setKStart(at);
-            q.persistNow();
-          }}
-          onFinished={() => void doSubmit(false)}
-          submitting={submitting}
-          submitErr={submitErr}
-          onRetrySubmit={() => void doSubmit(false)}
-          rerender={rerender}
-        />
+        {items[0]?.kind === "kraepelin" ? <KraepelinBoard {...board} /> : <KetelitianBoard {...board} />}
       </div>
     );
   }
@@ -437,7 +448,7 @@ export function ExamRoom() {
                     <span className="text-ink-2">Belum dijawab</span>
                   )}
                 </p>
-                <p className="mt-4 whitespace-pre-line text-[16px] leading-relaxed">{item.stem}</p>
+                <p className="mt-4 whitespace-pre-line text-[16px] leading-relaxed"><RichText text={item.stem} attemptId={id} label={`Soal ${item.number}`} /></p>
               </div>
 
               {conflictMine !== undefined && status.kind === "conflict" ? (
@@ -473,8 +484,8 @@ export function ExamRoom() {
                   </div>
                 ) : (
                   <fieldset>
-                    <legend className="sr-only">{item.kind === "single" ? "Pilih satu jawaban" : "Pilih semua jawaban yang benar"}</legend>
-                    <p className="mb-2 text-sm text-ink-2">{item.kind === "single" ? "Pilih satu jawaban." : "Pilih semua jawaban yang benar."}</p>
+                    <legend className="sr-only">{item.kind === "sikap" ? "Pilih satu jawaban yang paling sesuai dengan Anda" : item.kind === "single" ? "Pilih satu jawaban" : "Pilih semua jawaban yang benar"}</legend>
+                    <p className="mb-2 text-sm text-ink-2">{item.kind === "sikap" ? "Pilih satu jawaban yang paling sesuai dengan Anda. Tidak ada jawaban benar atau salah." : item.kind === "single" ? "Pilih satu jawaban." : "Pilih semua jawaban yang benar."}</p>
                     <ul className="flex flex-col gap-2">
                       {item.options.map((o, i) => {
                         const sel = v?.selected ?? [];
@@ -488,12 +499,12 @@ export function ExamRoom() {
                               )}
                             >
                               <input
-                                type={item.kind === "single" ? "radio" : "checkbox"}
+                                type={item.kind !== "multiple" ? "radio" : "checkbox"}
                                 name={`opsi-${item.itemId}`}
                                 className="mt-1 h-5 w-5 shrink-0"
                                 checked={checked}
                                 onChange={() => {
-                                  if (item.kind === "single") setValue({ selected: [o.id] });
+                                  if (item.kind !== "multiple") setValue({ selected: [o.id] });
                                   else {
                                     const next = checked ? sel.filter((s) => s !== o.id) : [...sel, o.id];
                                     setValue(next.length ? { selected: next } : null);
@@ -501,14 +512,14 @@ export function ExamRoom() {
                                 }}
                               />
                               <span>
-                                <span className="font-semibold">{letters[i]}.</span> {o.text}
+                                <span className="font-semibold">{letters[i]}.</span> <RichText text={o.text} attemptId={id} label={`Pilihan ${letters[i]}`} />
                               </span>
                             </label>
                           </li>
                         );
                       })}
                     </ul>
-                    {item.kind === "single" && (v?.selected?.length ?? 0) > 0 ? (
+                    {item.kind !== "multiple" && (v?.selected?.length ?? 0) > 0 ? (
                       <Button variant="ghost" size="sm" className="mt-2" onClick={() => setValue(null)}>
                         Kosongkan jawaban
                       </Button>

@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"ats/db/sqlc"
@@ -32,15 +33,17 @@ type option struct {
 }
 
 // Value adalah jawaban peserta. Pilihan memakai ID opsi opaque per attempt; esai memakai Text; kolom Kraepelin
-// memakai Digits (jawaban per baris berurutan dari atas).
+// memakai Digits (jawaban per baris berurutan dari atas); halaman Ketelitian memakai Marks (S/B/- per pasangan).
 type Value struct {
 	Selected []string `json:"selected,omitempty"`
 	Text     *string  `json:"text,omitempty"`
 	Digits   *string  `json:"digits,omitempty"`
+	Marks    *string  `json:"marks,omitempty"`
 }
 
 func (v *Value) empty() bool {
-	return v == nil || (len(v.Selected) == 0 && (v.Text == nil || *v.Text == "") && (v.Digits == nil || *v.Digits == ""))
+	return v == nil || (len(v.Selected) == 0 && (v.Text == nil || *v.Text == "") && (v.Digits == nil || *v.Digits == "") &&
+		(v.Marks == nil || strings.Trim(*v.Marks, "-") == ""))
 }
 
 // ---- Start ----
@@ -113,6 +116,15 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 	} else if s.PinRequired {
 		return sqlc.ExamAttempt{}, false, platform.ErrConflict("pin_required", "Ujian ini memerlukan PIN sesi. Minta PIN kepada pengawas ujian.")
 	}
+	if s.AttendanceRequired {
+		here, err := q.AttendanceExists(ctx, p.ID)
+		if err != nil {
+			return sqlc.ExamAttempt{}, false, err
+		}
+		if !here {
+			return sqlc.ExamAttempt{}, false, platform.ErrConflict("attendance_required", "Anda belum dicatat hadir. Tunjukkan kartu peserta kepada pengawas ujian.")
+		}
+	}
 	seed := make([]byte, 32)
 	if _, err := rand.Read(seed); err != nil {
 		return sqlc.ExamAttempt{}, false, err
@@ -136,7 +148,18 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 	for _, v := range qvs {
 		byID[v.ID] = v
 	}
-	order := make([]int, len(pv.QuestionVersionIds))
+	// Generator (1-4): paket dengan aturan ambil memilih soal per kelompok dari seed peserta; tanpa aturan, semua soal.
+	ids := pv.QuestionVersionIds
+	if len(pv.DrawRules) > 0 && string(pv.DrawRules) != "null" {
+		var rules []DrawRule
+		if err := json.Unmarshal(pv.DrawRules, &rules); err != nil {
+			return a, false, err
+		}
+		if ids, err = drawQuestions(seed, rules, qvs); err != nil {
+			return a, false, err
+		}
+	}
+	order := make([]int, len(ids))
 	for i := range order {
 		order[i] = i
 	}
@@ -144,9 +167,9 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 		order = permutation(seed, "items", len(order))
 	}
 	for pos, idx := range order {
-		qv, ok := byID[pv.QuestionVersionIds[idx]]
+		qv, ok := byID[ids[idx]]
 		if !ok {
-			return a, false, fmt.Errorf("versi soal %s tidak ditemukan", pv.QuestionVersionIds[idx])
+			return a, false, fmt.Errorf("versi soal %s tidak ditemukan", ids[idx])
 		}
 		if qv.Kind == "kraepelin" {
 			// Paket Kraepelin hanya berisi satu soal (dijaga saat terbit): satu butir per kolom, urutan kolom tetap.
@@ -162,13 +185,28 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 			}
 			continue
 		}
+		if qv.Kind == "ketelitian" {
+			// Seperti Kraepelin: paket hanya berisi soal ini; satu butir per halaman, urutan halaman tetap.
+			cfg, err := parseKetelitianConfig(qv.Config)
+			if err != nil {
+				return a, false, err
+			}
+			for page := 1; page <= cfg.Pages(); page++ {
+				if err := q.InsertAttemptItem(ctx, sqlc.InsertAttemptItemParams{AttemptID: a.ID, ItemID: uuid.New(), Position: int32(page),
+					QuestionVersionID: qv.ID, OptionOrder: []byte("[]"), OptionMap: []byte("{}")}); err != nil {
+					return a, false, err
+				}
+			}
+			continue
+		}
 		var opts []option
 		_ = json.Unmarshal(qv.Options, &opts)
 		perm := make([]int, len(opts))
 		for i := range perm {
 			perm[i] = i
 		}
-		if pv.ShuffleOptions && qv.Kind != "essay" {
+		// Opsi sikap tidak diacak: urutan skala (mis. Sangat Tidak Setuju sampai Sangat Setuju) bermakna.
+		if pv.ShuffleOptions && qv.Kind != "essay" && qv.Kind != "sikap" {
 			perm = permutation(seed, "opts:"+qv.ID.String(), len(opts))
 		}
 		optOrder := make([]string, 0, len(opts))
@@ -194,13 +232,23 @@ func Start(ctx context.Context, q *sqlc.Queries, participantID, candidate uuid.U
 // ---- Resume (DTO peserta) ----
 
 type ItemDTO struct {
-	ItemID    uuid.UUID     `json:"itemId"`
-	Number    int32         `json:"number"`
-	Kind      string        `json:"kind"`
-	Stem      string        `json:"stem"`
-	Options   []option      `json:"options"`
-	MaxChars  int           `json:"maxChars,omitempty"`
-	Kraepelin *KraepelinDTO `json:"kraepelin,omitempty"`
+	ItemID     uuid.UUID      `json:"itemId"`
+	Number     int32          `json:"number"`
+	Kind       string         `json:"kind"`
+	Stem       string         `json:"stem"`
+	Options    []option       `json:"options"`
+	MaxChars   int            `json:"maxChars,omitempty"`
+	Kraepelin  *KraepelinDTO  `json:"kraepelin,omitempty"`
+	Ketelitian *KetelitianDTO `json:"ketelitian,omitempty"`
+}
+
+// KetelitianDTO: satu halaman pasangan untuk peserta, tanpa kunci SAMA/BEDA.
+type KetelitianDTO struct {
+	Page       int                 `json:"page"`
+	Pages      int                 `json:"pages"`
+	TotalPairs int                 `json:"totalPairs"`
+	Seconds    int                 `json:"seconds"`
+	Pairs      []KetelitianPairDTO `json:"pairs"`
 }
 
 // KraepelinDTO: deret angka satu kolom untuk peserta. Kunci jawaban tidak dikirim (dihitung server saat finalisasi).
@@ -269,6 +317,18 @@ func Resume(ctx context.Context, q *sqlc.Queries, a sqlc.ExamAttempt) (AttemptDT
 			}
 			dto.Kraepelin = &KraepelinDTO{Column: int(it.Position), Columns: cfg.Columns, Rows: cfg.Rows, SecondsPerColumn: cfg.SecondsPerColumn,
 				Digits: kraepelinDigits(a.Seed, it.QuestionVersionID, int(it.Position), cfg.Rows)}
+		}
+		if it.Kind == "ketelitian" {
+			cfg, err := parseKetelitianConfig(it.Config)
+			if err != nil {
+				return d, err
+			}
+			page := int(it.Position)
+			k := &KetelitianDTO{Page: page, Pages: cfg.Pages(), TotalPairs: cfg.Pairs, Seconds: cfg.Seconds, Pairs: []KetelitianPairDTO{}}
+			for _, p := range ketelitianPairs(a.Seed, it.QuestionVersionID, page, cfg.pageSize(page)) {
+				k.Pairs = append(k.Pairs, KetelitianPairDTO{Left: p.Left, Right: p.Right})
+			}
+			dto.Ketelitian = k
 		}
 		d.Items = append(d.Items, dto)
 	}
@@ -442,13 +502,20 @@ func validateValue(it sqlc.ListAttemptItemsRow, v *Value) string {
 	}
 	if it.Kind == "kraepelin" {
 		cfg, err := parseKraepelinConfig(it.Config)
-		if err != nil || len(v.Selected) > 0 || v.Text != nil || v.Digits == nil || !validKraepelinAnswer(*v.Digits, cfg.Rows) {
+		if err != nil || len(v.Selected) > 0 || v.Text != nil || v.Marks != nil || v.Digits == nil || !validKraepelinAnswer(*v.Digits, cfg.Rows) {
 			return "Jawaban kolom harus berupa angka 0 sampai 9, paling banyak sejumlah baris kolom."
 		}
 		return ""
 	}
-	if v.Digits != nil {
-		return "Jawaban soal ini tidak boleh berupa deret angka."
+	if it.Kind == "ketelitian" {
+		cfg, err := parseKetelitianConfig(it.Config)
+		if err != nil || len(v.Selected) > 0 || v.Text != nil || v.Digits != nil || v.Marks == nil || !validKetelitianMarks(*v.Marks, cfg.pageSize(int(it.Position))) {
+			return "Jawaban halaman harus berupa tanda S, B, atau -, paling banyak sejumlah pasangan di halaman."
+		}
+		return ""
+	}
+	if v.Digits != nil || v.Marks != nil {
+		return "Jawaban soal ini tidak boleh berupa deret angka atau tanda."
 	}
 	if it.Kind == "essay" {
 		if len(v.Selected) > 0 || v.Text == nil {
@@ -464,7 +531,7 @@ func validateValue(it sqlc.ListAttemptItemsRow, v *Value) string {
 	}
 	var order []string
 	_ = json.Unmarshal(it.OptionOrder, &order)
-	if it.Kind == "single" && len(v.Selected) > 1 {
+	if (it.Kind == "single" || it.Kind == "sikap") && len(v.Selected) > 1 {
 		return "Pilih satu jawaban."
 	}
 	seen := map[string]bool{}
@@ -634,6 +701,17 @@ func finalize(ctx context.Context, q *sqlc.Queries, attemptID uuid.UUID, reason 
 		res.Metrics, _ = json.Marshal(km)
 		res.Earned, res.MaxPoints = float64(km.TotalCorrect), float64(km.Columns*km.Rows)
 		res.Status, res.ReviewRequired = "graded", true
+	} else if isKind(items, "ketelitian") {
+		// Ketelitian: skor objektif dibandingkan ambang paket; tanda tidak wajar membuat hasil wajib ditinjau manusia.
+		km, err := ketelitianOf(a, items, byItem)
+		if err != nil {
+			return ReceiptDTO{}, err
+		}
+		res.Metrics, _ = json.Marshal(km)
+		res.Earned, res.MaxPoints, res.Score, res.Status = float64(km.TotalCorrect), float64(km.Pairs), &km.Score, "graded"
+		ok := km.Score >= pv.PassScore
+		res.Passed = &ok
+		res.ReviewRequired = len(km.Flags) > 0
 	} else {
 		sc, err := scoreAttempt(ctx, q, a.ID, items, byItem)
 		if err != nil {
@@ -644,6 +722,12 @@ func finalize(ctx context.Context, q *sqlc.Queries, attemptID uuid.UUID, reason 
 			res.Status = "graded"
 			ok := *sc.Score >= pv.PassScore
 			res.Passed = &ok
+		}
+		// Butir sikap: skor ikut skor paket; profil dimensi dan konsistensi disimpan untuk peninjau,
+		// dan pola yang tidak wajar membuat hasil wajib ditinjau (rilis tanpa workflow).
+		if sm := sikapMetricsOf(items, byItem); sm != nil {
+			res.Metrics, _ = json.Marshal(sm)
+			res.ReviewRequired = len(sm.Flags) > 0
 		}
 	}
 	if err := q.InsertResult(ctx, res); err != nil {
@@ -700,6 +784,13 @@ func scoreAttempt(ctx context.Context, q *sqlc.Queries, attemptID uuid.UUID, ite
 		}
 		var omap map[string]string
 		_ = json.Unmarshal(it.OptionMap, &omap)
+		if it.Kind == "sikap" {
+			// Poin opsi terpilih / poin maksimal x bobot (bukan benar/salah).
+			if s, ok := sikapOf(it, omap, v).share(); ok {
+				r.Earned += s * it.Weight
+			}
+			continue
+		}
 		var key []string
 		_ = json.Unmarshal(it.AnswerKey, &key)
 		got := make([]string, 0, len(v.Selected))
@@ -719,8 +810,70 @@ func scoreAttempt(ctx context.Context, q *sqlc.Queries, attemptID uuid.UUID, ite
 	return r, nil
 }
 
-func isKraepelin(items []sqlc.ListAttemptItemsRow) bool {
-	return len(items) > 0 && items[0].Kind == "kraepelin"
+// sikapOf: posisi opsi asli yang dipilih (0 = a) beserta konfigurasi poin; Index -1 bila kosong atau tidak dikenal.
+func sikapOf(it sqlc.ListAttemptItemsRow, omap map[string]string, v Value) sikapResponse {
+	cfg, err := parseSikapConfig(it.Config)
+	r := sikapResponse{Config: cfg, Index: -1}
+	if err != nil || len(v.Selected) != 1 {
+		return r
+	}
+	if orig := omap[v.Selected[0]]; len(orig) == 1 {
+		r.Index = int(orig[0] - 'a')
+	}
+	return r
+}
+
+// sikapMetricsOf: metrik dimensi dan konsistensi untuk butir sikap dalam attempt; nil bila tidak ada butir sikap.
+func sikapMetricsOf(items []sqlc.ListAttemptItemsRow, answers map[uuid.UUID]sqlc.ListAnswersRow) *SikapMetrics {
+	var rs []sikapResponse
+	for _, it := range items {
+		if it.Kind != "sikap" {
+			continue
+		}
+		var v Value
+		if x, ok := answers[it.ItemID]; ok && len(x.Value) > 0 {
+			_ = json.Unmarshal(x.Value, &v)
+		}
+		var omap map[string]string
+		_ = json.Unmarshal(it.OptionMap, &omap)
+		rs = append(rs, sikapOf(it, omap, v))
+	}
+	if len(rs) == 0 {
+		return nil
+	}
+	m := BuildSikap(rs)
+	return &m
+}
+
+func isKraepelin(items []sqlc.ListAttemptItemsRow) bool { return isKind(items, "kraepelin") }
+
+// isKind: paket tes terbangkit (kraepelin, ketelitian) selalu berisi satu jenis soal saja (dijaga saat terbit).
+func isKind(items []sqlc.ListAttemptItemsRow, kind string) bool {
+	return len(items) > 0 && items[0].Kind == kind
+}
+
+// ketelitianOf membangkitkan ulang kunci tiap halaman dari seed attempt lalu menilai jawaban committed.
+func ketelitianOf(a sqlc.ExamAttempt, items []sqlc.ListAttemptItemsRow, answers map[uuid.UUID]sqlc.ListAnswersRow) (KetelitianMetrics, error) {
+	cfg, err := parseKetelitianConfig(items[0].Config)
+	if err != nil {
+		return KetelitianMetrics{}, err
+	}
+	keys := ketelitianKeys(a.Seed, items[0].QuestionVersionID, cfg)
+	given := make([]ketelitianAnswer, cfg.Pages())
+	for _, it := range items {
+		p := int(it.Position) - 1
+		if it.Kind != "ketelitian" || p < 0 || p >= cfg.Pages() || it.QuestionVersionID != items[0].QuestionVersionID {
+			return KetelitianMetrics{}, fmt.Errorf("butir ketelitian %s tidak sesuai konfigurasi", it.ItemID)
+		}
+		if x, ok := answers[it.ItemID]; ok && len(x.Value) > 0 {
+			var v Value
+			if err := json.Unmarshal(x.Value, &v); err == nil && v.Marks != nil {
+				at := x.UpdatedAt
+				given[p] = ketelitianAnswer{Marks: *v.Marks, SavedAt: &at}
+			}
+		}
+	}
+	return BuildKetelitian(cfg, keys, given), nil
 }
 
 // kraepelinOf membangkitkan ulang deret tiap kolom dari seed attempt lalu menilai jawaban committed.

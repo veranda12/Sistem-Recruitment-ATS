@@ -12,6 +12,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AiInterpretation struct {
+	ID            uuid.UUID       `json:"id"`
+	OrgID         uuid.UUID       `json:"orgId"`
+	AttemptID     uuid.UUID       `json:"attemptId"`
+	Status        string          `json:"status"`
+	Input         json.RawMessage `json:"input"`
+	Narrative     *string         `json:"narrative"`
+	Model         *string         `json:"model"`
+	PromptVersion int32           `json:"promptVersion"`
+	Error         *string         `json:"error"`
+	CreatedBy     *uuid.UUID      `json:"createdBy"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	CompletedAt   *time.Time      `json:"completedAt"`
+}
+
+type AiInterpretationReview struct {
+	ID               int64     `json:"id"`
+	OrgID            uuid.UUID `json:"orgId"`
+	InterpretationID uuid.UUID `json:"interpretationId"`
+	Verdict          string    `json:"verdict"`
+	Note             string    `json:"note"`
+	ReviewerID       uuid.UUID `json:"reviewerId"`
+	CreatedAt        time.Time `json:"createdAt"`
+}
+
 type Announcement struct {
 	ID             uuid.UUID  `json:"id"`
 	OrgID          uuid.UUID  `json:"orgId"`
@@ -52,6 +77,15 @@ type Approval struct {
 	InvalidatedAt  *time.Time `json:"invalidatedAt"`
 }
 
+type AssessmentBattery struct {
+	ID        uuid.UUID `json:"id"`
+	OrgID     uuid.UUID `json:"orgId"`
+	Key       string    `json:"key"`
+	Name      string    `json:"name"`
+	Track     *string   `json:"track"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type AttemptItem struct {
 	AttemptID         uuid.UUID       `json:"attemptId"`
 	ItemID            uuid.UUID       `json:"itemId"`
@@ -75,6 +109,28 @@ type AuditLog struct {
 	RequestID   *string         `json:"requestId"`
 	Detail      json.RawMessage `json:"detail"`
 	CreatedAt   time.Time       `json:"createdAt"`
+}
+
+type BatteryResult struct {
+	ID               uuid.UUID       `json:"id"`
+	OrgID            uuid.UUID       `json:"orgId"`
+	ApplicationID    uuid.UUID       `json:"applicationId"`
+	BatteryVersionID uuid.UUID       `json:"batteryVersionId"`
+	Score            float64         `json:"score"`
+	Passed           bool            `json:"passed"`
+	Components       json.RawMessage `json:"components"`
+	ComputedAt       time.Time       `json:"computedAt"`
+}
+
+type BatteryVersion struct {
+	ID          uuid.UUID       `json:"id"`
+	OrgID       uuid.UUID       `json:"orgId"`
+	BatteryID   uuid.UUID       `json:"batteryId"`
+	VersionNo   int32           `json:"versionNo"`
+	Components  json.RawMessage `json:"components"`
+	PassScore   float64         `json:"passScore"`
+	PublishedBy *uuid.UUID      `json:"publishedBy"`
+	PublishedAt time.Time       `json:"publishedAt"`
 }
 
 type CandidateIdentity struct {
@@ -356,6 +412,31 @@ type ExamAttemptEvent struct {
 	ReceivedAt time.Time `json:"receivedAt"`
 }
 
+type ExamAttendance struct {
+	ID            int64     `json:"id"`
+	OrgID         uuid.UUID `json:"orgId"`
+	ScheduleID    uuid.UUID `json:"scheduleId"`
+	ParticipantID uuid.UUID `json:"participantId"`
+	Method        string    `json:"method"`
+	Note          string    `json:"note"`
+	CheckedInBy   uuid.UUID `json:"checkedInBy"`
+	CheckedInAt   time.Time `json:"checkedInAt"`
+}
+
+type ExamImage struct {
+	ID        uuid.UUID  `json:"id"`
+	OrgID     uuid.UUID  `json:"orgId"`
+	BankID    uuid.UUID  `json:"bankId"`
+	FileName  string     `json:"fileName"`
+	Width     int32      `json:"width"`
+	Height    int32      `json:"height"`
+	SizeBytes int32      `json:"sizeBytes"`
+	Sha256    []byte     `json:"sha256"`
+	ObjectKey string     `json:"objectKey"`
+	CreatedBy *uuid.UUID `json:"createdBy"`
+	CreatedAt time.Time  `json:"createdAt"`
+}
+
 type ExamPackage struct {
 	ID        uuid.UUID `json:"id"`
 	OrgID     uuid.UUID `json:"orgId"`
@@ -365,17 +446,18 @@ type ExamPackage struct {
 }
 
 type ExamPackageVersion struct {
-	ID                 uuid.UUID   `json:"id"`
-	OrgID              uuid.UUID   `json:"orgId"`
-	PackageID          uuid.UUID   `json:"packageId"`
-	VersionNo          int32       `json:"versionNo"`
-	QuestionVersionIds []uuid.UUID `json:"questionVersionIds"`
-	DurationMinutes    int32       `json:"durationMinutes"`
-	PassScore          float64     `json:"passScore"`
-	ShuffleItems       bool        `json:"shuffleItems"`
-	ShuffleOptions     bool        `json:"shuffleOptions"`
-	PublishedBy        *uuid.UUID  `json:"publishedBy"`
-	PublishedAt        time.Time   `json:"publishedAt"`
+	ID                 uuid.UUID       `json:"id"`
+	OrgID              uuid.UUID       `json:"orgId"`
+	PackageID          uuid.UUID       `json:"packageId"`
+	VersionNo          int32           `json:"versionNo"`
+	QuestionVersionIds []uuid.UUID     `json:"questionVersionIds"`
+	DurationMinutes    int32           `json:"durationMinutes"`
+	PassScore          float64         `json:"passScore"`
+	ShuffleItems       bool            `json:"shuffleItems"`
+	ShuffleOptions     bool            `json:"shuffleOptions"`
+	PublishedBy        *uuid.UUID      `json:"publishedBy"`
+	PublishedAt        time.Time       `json:"publishedAt"`
+	DrawRules          json.RawMessage `json:"drawRules"`
 }
 
 type ExamParticipant struct {
@@ -406,6 +488,10 @@ type ExamResult struct {
 	UpdatedAt      time.Time       `json:"updatedAt"`
 	ReviewRequired bool            `json:"reviewRequired"`
 	Metrics        json.RawMessage `json:"metrics"`
+	ManualScore    *float64        `json:"manualScore"`
+	ManualCategory *string         `json:"manualCategory"`
+	ManualBy       *uuid.UUID      `json:"manualBy"`
+	ManualAt       *time.Time      `json:"manualAt"`
 }
 
 type ExamSaveReceipt struct {
@@ -418,21 +504,22 @@ type ExamSaveReceipt struct {
 }
 
 type ExamSchedule struct {
-	ID               uuid.UUID  `json:"id"`
-	OrgID            uuid.UUID  `json:"orgId"`
-	PackageVersionID uuid.UUID  `json:"packageVersionId"`
-	Name             string     `json:"name"`
-	OpensAt          time.Time  `json:"opensAt"`
-	ClosesAt         time.Time  `json:"closesAt"`
-	MaxAttempts      int32      `json:"maxAttempts"`
-	CreatedBy        *uuid.UUID `json:"createdBy"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	DevicePolicy     string     `json:"devicePolicy"`
-	PinRequired      bool       `json:"pinRequired"`
-	PinDigest        []byte     `json:"-"`
-	PinExpiresAt     *time.Time `json:"pinExpiresAt"`
-	PinIssuedAt      *time.Time `json:"pinIssuedAt"`
-	PinIssuedBy      *uuid.UUID `json:"pinIssuedBy"`
+	ID                 uuid.UUID  `json:"id"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	PackageVersionID   uuid.UUID  `json:"packageVersionId"`
+	Name               string     `json:"name"`
+	OpensAt            time.Time  `json:"opensAt"`
+	ClosesAt           time.Time  `json:"closesAt"`
+	MaxAttempts        int32      `json:"maxAttempts"`
+	CreatedBy          *uuid.UUID `json:"createdBy"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	DevicePolicy       string     `json:"devicePolicy"`
+	PinRequired        bool       `json:"pinRequired"`
+	PinDigest          []byte     `json:"-"`
+	PinExpiresAt       *time.Time `json:"pinExpiresAt"`
+	PinIssuedAt        *time.Time `json:"pinIssuedAt"`
+	PinIssuedBy        *uuid.UUID `json:"pinIssuedBy"`
+	AttendanceRequired bool       `json:"attendanceRequired"`
 }
 
 type ExamSubmission struct {

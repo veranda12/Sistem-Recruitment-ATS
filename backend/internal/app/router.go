@@ -55,7 +55,8 @@ func NewRouter(d Deps) *gin.Engine {
 	wf := &workflow.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID}
 	inbox := &notify.InboxHandler{Q: q}
 	prefs := &notify.PreferencesHandler{Q: q, OrgID: d.OrgID, WhatsAppEnabled: d.Cfg.WhatsAppMode != "off"}
-	ex := &exam.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, PinKey: d.Cfg.SessionKey, Limiter: d.Limiter, RateLimitScale: d.Cfg.RateLimitScale}
+	ex := &exam.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, PinKey: d.Cfg.SessionKey, Limiter: d.Limiter, RateLimitScale: d.Cfg.RateLimitScale, ObjectDir: d.Cfg.ObjectDir,
+		AIConfigured: d.Cfg.AIOllamaURL != "", AIModel: d.Cfg.AIOllamaModel}
 	docs := &documents.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir, SigningKey: d.Cfg.SessionKey}
 	rec.Docs = docs.ListForCandidate
 	cv := &cvreview.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir, Limits: cvparse.DefaultLimits(), Enq: d.CVQueue}
@@ -144,7 +145,9 @@ func NewRouter(d Deps) *gin.Engine {
 	cand := api.Group("", auth.RequireKind("candidate"))
 	cand.GET("/me/exam-invitations", interactive, ex.MyInvitations)
 	cand.POST("/exam-invitations/:id/start", critical, ex.Start)
+	cand.GET("/exam-invitations/:id/card", interactive, ex.MyCard)
 	cand.GET("/exam-attempts/:id", interactive, ex.Resume)
+	cand.GET("/exam-attempts/:id/images/:imageId", interactive, ex.AttemptImage)
 	cand.PUT("/exam-attempts/:id/answers", platform.BodyLimit(256<<10), critical, ex.Save)
 	cand.POST("/exam-attempts/:id/submit", platform.BodyLimit(256<<10), critical, ex.Submit)
 	cand.POST("/exam-attempts/:id/heartbeat", rl("heartbeat", 10, func(c *gin.Context) string { return c.Param("id") }), ex.Heartbeat)
@@ -213,18 +216,32 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.POST("/exam-schedules", auth.RequireAnyPerm(auth.PermExamsManage), ex.CreateSchedule)
 	staff.POST("/exam-schedules/:id/invitations", ex.Invite)
 	staff.GET("/exam-schedules/:id/monitor", auth.RequireAnyPerm(auth.PermExamsManage), ex.Monitor)
+	staff.POST("/exam-schedules/:id/attendance", auth.RequireAnyPerm(auth.PermExamsProctor), ex.CheckIn)
 	staff.POST("/exam-schedules/:id/pin", auth.RequireAnyPerm(auth.PermExamsProctor), ex.IssuePin)
 	staff.POST("/exam-schedules/:id/pin/extend", auth.RequireAnyPerm(auth.PermExamsProctor), ex.ExtendPin)
 	staff.POST("/exam-schedules/:id/release", auth.RequireAnyPerm(auth.PermResultsRelease), ex.Release)
 	staff.GET("/exam-attempts/:id/review", auth.RequireAnyPerm(auth.PermExamsGrade), ex.Review)
 	staff.GET("/exam-attempts/:id/activity", auth.RequireAnyPerm(auth.PermExamsManage), ex.AttemptActivity)
 	staff.GET("/exam-attempts/:id/kraepelin", ex.KraepelinResult)
+	staff.GET("/exam-attempts/:id/psikotes", ex.PsikotesResult)
+	staff.POST("/exam-attempts/:id/interpretation", auth.RequireAnyPerm(auth.PermAIInterpretation), ex.RequestInterpretation)
+	staff.GET("/exam-attempts/:id/interpretation", auth.RequireAnyPerm(auth.PermAIInterpretation), ex.ListInterpretations)
+	staff.POST("/ai-interpretations/:id/review", auth.RequireAnyPerm(auth.PermAIInterpretation), ex.ReviewInterpretation)
+	staff.POST("/exam-banks/:id/ketelitian", auth.RequireAnyPerm(auth.PermExamsManage), ex.CreateKetelitian)
+	staff.POST("/exam-banks/:id/images", platform.BodyLimit(exam.MaxImageBytes+(64<<10)), auth.RequireAnyPerm(auth.PermExamsManage), ex.UploadImage)
+	staff.GET("/exam-banks/:id/images", auth.RequireAnyPerm(auth.PermExamsManage), ex.ListImages)
+	staff.GET("/exam-images/:id", ex.StaffImage)
+	staff.GET("/batteries", auth.RequireAnyPerm(auth.PermExamsManage), ex.ListBatteries)
+	staff.POST("/batteries/:key/versions", auth.RequireAnyPerm(auth.PermExamsManage), ex.PublishBatteryVersion)
+	staff.GET("/batteries/:key/results", auth.RequireAnyPerm(auth.PermExamsManage), ex.BatteryResults)
+	staff.POST("/exam-attempts/:id/review-score", ex.ReviewScore)
 	staff.POST("/exam-attempts/:id/essay-grades", auth.RequireAnyPerm(auth.PermExamsGrade), ex.Grade)
 
 	// Pelaporan: deadline lebih panjang (background-read).
 	reports := api.Group("/reports", auth.RequireKind("staff"), sessions.RequireMFAEnrollment(), platform.Deadline(30*time.Second))
 	reports.GET("/recruitment", auth.RequireAnyPerm(auth.PermReportsRead), rep.Recruitment)
 	reports.GET("/mpp", auth.RequireAnyPerm(auth.PermReportsRead), rep.MPP)
+	reports.GET("/tests", auth.RequireAnyPerm(auth.PermReportsRead), rep.Tests)
 	reports.POST("/exports", rep.CreateExport)
 	reports.GET("/exports", rep.MyExports)
 	reports.POST("/exports/:id/link", rep.Link)

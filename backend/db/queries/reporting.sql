@@ -129,3 +129,34 @@ SELECT r.id, r.title, r.track, r.headcount, r.decided_at, r.unit_code, r.unit_na
 FROM r
 LEFT JOIN hires f ON f.requisition_id = r.id AND f.n = r.headcount
 ORDER BY r.track, r.decided_at, r.id;
+
+-- name: TestResultsReport :many
+-- Laporan hasil tes (pekerjaan 1-7): satu baris per hasil ujian yang selesai dalam [from, to), scope sama dengan laporan lain.
+-- metrics hanya dipakai ekspor metrik psikotes (tanpa identitas kandidat).
+SELECT r.attempt_id, r.score, r.passed, r.review_required, r.manual_category, r.metrics,
+       s.id AS schedule_id, s.name AS schedule_name, j.track, p.key AS package_key, p.name AS package_name
+FROM exam_results r
+JOIN exam_attempts a ON a.id = r.attempt_id
+JOIN exam_participants ep ON ep.id = a.participant_id
+JOIN exam_schedules s ON s.id = ep.schedule_id
+JOIN exam_package_versions v ON v.id = a.package_version_id
+JOIN exam_packages p ON p.id = v.package_id
+JOIN job_applications ja ON ja.id = ep.application_id
+JOIN job_openings j ON j.id = ja.job_id
+WHERE r.org_id = @org_id AND a.finalized_at >= @from_at::timestamptz AND a.finalized_at < @to_at::timestamptz
+  AND (sqlc.narg(track)::text IS NULL OR j.track = sqlc.narg(track)::text)
+  AND (@org_wide::bool OR ja.unit_id = ANY(@unit_ids::uuid[]) OR ja.job_id = ANY(@job_ids::uuid[]))
+ORDER BY s.opens_at, s.id, a.finalized_at, r.attempt_id;
+
+-- name: BatteryFailuresReport :many
+-- Battery yang tidak lulus dalam [from, to) menurut waktu penilaian; komponen memuat subtes di bawah cut-off.
+SELECT b.key AS battery_key, br.components
+FROM battery_results br
+JOIN battery_versions v ON v.id = br.battery_version_id
+JOIN assessment_batteries b ON b.id = v.battery_id
+JOIN job_applications ja ON ja.id = br.application_id
+JOIN job_openings j ON j.id = ja.job_id
+WHERE br.org_id = @org_id AND NOT br.passed AND br.computed_at >= @from_at::timestamptz AND br.computed_at < @to_at::timestamptz
+  AND (sqlc.narg(track)::text IS NULL OR j.track = sqlc.narg(track)::text)
+  AND (@org_wide::bool OR ja.unit_id = ANY(@unit_ids::uuid[]) OR ja.job_id = ANY(@job_ids::uuid[]))
+ORDER BY br.computed_at, br.id;

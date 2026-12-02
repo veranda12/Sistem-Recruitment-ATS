@@ -1440,6 +1440,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Laporan hasil tes per jadwal dan track, pareto alasan gagal (reports.read; scope unit/lowongan)
+         * @description Hasil ujian yang selesai pada tanggal (zona organisasi) dalam rentang, inklusif; maks 2 tahun. Definisi tiap angka ada di respons.
+         *     failedPackages = pareto paket yang tidak lulus ambang; failedBattery = pareto subtes di bawah cut-off (atau skor total) pada battery tidak lulus.
+         *
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Bawaan 89 hari sebelum hari ini */
+                    from?: string;
+                    /** @description Inklusif; bawaan hari ini */
+                    to?: string;
+                    /** @description Nilai lain 422 */
+                    track?: components["schemas"]["Track"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestReport"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/exports": {
         parameters: {
             query?: never;
@@ -1451,7 +1501,7 @@ export interface paths {
         put?: never;
         /**
          * Minta ekspor CSV asinkron (diproses worker; scope dibaca ulang saat dibuat)
-         * @description funnel dan mpp butuh reports.export; applications (data pribadi) butuh pii.export dan limiter global.
+         * @description funnel, mpp, tests (rekap hasil tes), dan psikotes (metrik per peserta tanpa identitas, kode P-XXXXXXXX) butuh reports.export; applications (data pribadi) butuh pii.export dan limiter global.
          *     CSV memakai pemisah titik koma, BOM UTF-8, desimal koma (mpp), dan sel berawalan = + - @ dinetralkan.
          *
          */
@@ -1468,7 +1518,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind: "funnel" | "applications" | "mpp";
+                        kind: "funnel" | "applications" | "mpp" | "tests" | "psikotes";
                         /** Format: date */
                         from?: string;
                         /** Format: date */
@@ -2228,6 +2278,8 @@ export interface paths {
                                 closesAt: string;
                                 devicePolicy: components["schemas"]["DevicePolicy"];
                                 pinRequired: boolean;
+                                /** @description Peserta harus di-check-in pengawas (kartu peserta) sebelum mulai */
+                                attendanceRequired: boolean;
                                 durationMinutes: number;
                                 packageName: string;
                                 jobTitle: string;
@@ -2311,7 +2363,7 @@ export interface paths {
                 };
                 404: components["responses"]["Error"];
                 /** @description schedule_not_open | schedule_closed | attempts_exhausted | invitation_cancelled |
-                 *     device_not_allowed (details.policy, details.reason, details.minScreenWidth) | pin_required | pin_invalid | pin_expired
+                 *     device_not_allowed (details.policy, details.reason, details.minScreenWidth) | pin_required | pin_invalid | pin_expired | attendance_required
                  *      */
                 409: {
                     headers: {
@@ -2691,6 +2743,7 @@ export interface paths {
                                 closesAt: string;
                                 devicePolicy: components["schemas"]["DevicePolicy"];
                                 pinRequired: boolean;
+                                attendanceRequired: boolean;
                                 packageKey: string;
                                 packageName: string;
                                 participantCount: number;
@@ -2724,6 +2777,8 @@ export interface paths {
                         devicePolicy?: components["schemas"]["DevicePolicy"];
                         /** @description Peserta wajib memasukkan PIN sesi dari pengawas untuk mulai */
                         pinRequired?: boolean;
+                        /** @description Peserta wajib di-check-in pengawas (kartu peserta) sebelum mulai */
+                        attendanceRequired?: boolean;
                     };
                 };
             };
@@ -2736,6 +2791,106 @@ export interface paths {
                     content?: never;
                 };
                 422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-invitations/{id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kartu peserta milik kandidat. code (ABCD-EFGH-IJKL) dibuat menjadi QR di perangkat; tidak membuka akun dan tidak menggantikan PIN sesi. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExamCard"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-schedules/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check-in peserta (exams.proctor): code hasil pindai atau ketikan, atau participantId + note (wajib, 5 sampai 500 karakter) untuk peserta tanpa kartu. Check-in ulang menjawab 200 alreadyCheckedIn tanpa baris baru. Absensi append-only dan diaudit.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code?: string;
+                        /** Format: uuid */
+                        participantId?: string;
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Tercatat atau sudah tercatat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            participantId: string;
+                            candidateName: string;
+                            /** Format: date-time */
+                            checkedInAt: string;
+                            alreadyCheckedIn: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                429: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -3074,6 +3229,615 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-attempts/{id}/psikotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hasil tes terbangkit (kraepelin, ketelitian) tanpa identitas kandidat (exams.manage atau exams.grade). Bentuk metrics mengikuti kind. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PsikotesResult"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-attempts/{id}/interpretation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status fitur dan riwayat interpretasi AI hasil psikotes (ai.interpretation, dalam scope lamaran). Narasi bahan peninjau, bukan keputusan. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AIInterpretationList"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Minta interpretasi AI (ai.interpretation). Diproses worker dengan LLM lokal; jawaban 202 berisi baris pending. 409 ai_unavailable (server model belum dikonfigurasi), ai_disabled (saklar track mati), not_finalized, already_pending.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Diterima */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "pending";
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-interpretations/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catatan peninjau atas narasi AI yang selesai (ai.interpretation); append-only dan diaudit. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        verdict: "setuju" | "tidak_setuju";
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Tersimpan */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-packages/{key}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terbitkan versi paket immutable (exams.manage); paket baru dibuat bila kunci belum ada. drawRules (opsional) = generator: tiap peserta mendapat sampel acak per kelompok soal (config.group) dengan komposisi sama.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Wajib untuk paket baru */
+                        name?: string;
+                        questionVersionIds: string[];
+                        durationMinutes: number;
+                        passScore: number;
+                        shuffleItems?: boolean;
+                        shuffleOptions?: boolean;
+                        drawRules?: components["schemas"]["DrawRule"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description Versi terbit */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            versionNo: number;
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batteries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar assessment battery dengan versi terbaru (exams.manage) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Battery"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batteries/{key}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terbitkan versi battery immutable (exams.manage); battery baru dibuat bila kunci belum ada. Subtes = paket terbit dengan bobot dan cut-off. Lulus = skor berbobot >= passScore dan setiap subtes >= cut-off. Kunci battery dipakai sebagai kunci assessment tahap workflow dan tidak boleh sama dengan kunci paket.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Wajib untuk battery baru */
+                        name?: string;
+                        /** @enum {string|null} */
+                        track?: "OPERATOR" | "STAFF" | "MT_S1_D4" | "" | null;
+                        components: components["schemas"]["BatteryComponent"][];
+                        passScore: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Versi terbit */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            versionNo: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batteries/{key}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hasil battery (exams.manage), disaring scope applications.read pemanggil */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-attempts/{id}/review-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nilai tinjauan untuk hasil wajib ditinjau (exams.manage atau exams.grade): kurang 40, cukup 60, baik 80, baik_sekali 100. Diaudit dengan nilai lama; bila hasil sudah dirilis, battery lamaran dievaluasi ulang (hasil battery dibuat sekali).
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        category: "kurang" | "cukup" | "baik" | "baik_sekali";
+                    };
+                };
+            };
+            responses: {
+                /** @description Hasil terbaru */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-banks/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gambar soal di bank (exams.manage), terbaru dulu, maksimal 200 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["ExamImage"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Unggah gambar soal (exams.manage). PNG/JPEG/WebP maksimal 2 MB dan sisi 2000 px; server mendekode dan menyimpan ulang sebagai PNG. Rujuk dari teks soal/opsi dengan token [gambar:<id>]; impor menolak token ke gambar di luar bank.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Gambar disimpan */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExamImage"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                413: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-images/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pratinjau gambar soal untuk staf (exams.manage atau exams.grade); image/png, nosniff */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PNG */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-attempts/{id}/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gambar yang dirujuk butir percobaan milik peserta; gambar lain atau percobaan orang lain 404 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                    imageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PNG */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-banks/{id}/ketelitian": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soal Ketelitian & Kecepatan baru (exams.manage). Paket yang memuatnya hanya berisi soal itu, durasi minimal waktu tes + 3 menit. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        stem: string;
+                        pairs: number;
+                        seconds: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Versi soal dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5232,6 +5996,206 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DrawRule: {
+            group: string;
+            count: number;
+        };
+        BatteryComponent: {
+            packageKey: string;
+            weight: number;
+            cutoff: number;
+        };
+        Battery: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            track: string | null;
+            versionNo: number | null;
+            components: components["schemas"]["BatteryComponent"][] | null;
+            passScore: number | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+        };
+        ExamImage: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            width: number;
+            height: number;
+            sizeBytes: number;
+            token: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PsikotesResult: {
+            /** Format: uuid */
+            attemptId: string;
+            /** @enum {string} */
+            kind: "kraepelin" | "ketelitian" | "sikap";
+            participantCode: string;
+            packageName: string;
+            passScore: number;
+            /** @enum {string} */
+            status: "in_progress" | "submitted" | "expired";
+            /** @enum {string} */
+            resultStatus: "pending" | "graded" | "released";
+            /** @description Kraepelin selalu null (tanpa lulus otomatis) */
+            score: number | null;
+            passed: boolean | null;
+            reviewRequired: boolean;
+            /** @description Nilai tinjauan (dipakai battery bila reviewRequired) */
+            manualScore?: number | null;
+            /** @enum {string|null} */
+            manualCategory?: "kurang" | "cukup" | "baik" | "baik_sekali" | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finalizedAt?: string | null;
+            /** @description KraepelinMetrics bila kind kraepelin, KetelitianMetrics bila kind ketelitian, SikapMetrics bila kind sikap */
+            metrics: components["schemas"]["KraepelinMetrics"] | components["schemas"]["KetelitianMetrics"] | components["schemas"]["SikapMetrics"];
+        };
+        TestRecapRow: {
+            /**
+             * Format: uuid
+             * @description Null pada baris total
+             */
+            scheduleId: string | null;
+            scheduleName: string;
+            track: string;
+            participants: number;
+            passed: number;
+            failed: number;
+            /** @description Tanpa keputusan otomatis (Kraepelin */
+            noVerdict: number;
+            passPercent: number | null;
+            averageScore: number | null;
+            reviewRequired: number;
+            reviewPending: number;
+            ratings: {
+                kurang: number;
+                cukup: number;
+                baik: number;
+                baik_sekali: number;
+            };
+        };
+        ParetoItem: {
+            key: string;
+            label: string;
+            count: number;
+            percent: number;
+            cumulative: number;
+        };
+        TestReport: {
+            range: {
+                from: string;
+                to: string;
+                timezone: string;
+            };
+            filter: {
+                track: string | null;
+            };
+            definitions: {
+                [key: string]: string;
+            };
+            rows: components["schemas"]["TestRecapRow"][];
+            totals: components["schemas"]["TestRecapRow"];
+            failedPackages: components["schemas"]["ParetoItem"][];
+            failedBattery: components["schemas"]["ParetoItem"][];
+        };
+        ExamCard: {
+            /** Format: uuid */
+            participantId: string;
+            code: string;
+            scheduleName: string;
+            jobTitle: string;
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+            attendanceRequired: boolean;
+            /** Format: date-time */
+            attendedAt: string | null;
+        };
+        AIInterpretationList: {
+            /** @description Server Ollama lokal dikonfigurasi (AI_OLLAMA_URL) */
+            configured: boolean;
+            /** @description Saklar ai.enabled.psikotes.<track> menyala dan server dikonfigurasi */
+            enabled: boolean;
+            model: string;
+            items: components["schemas"]["AIInterpretation"][];
+        };
+        AIInterpretation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending" | "done" | "failed";
+            narrative: string | null;
+            model: string | null;
+            promptVersion: number;
+            error: string | null;
+            /** @description Ringkasan skor dan metrik yang dikirim ke model */
+            input: {
+                [key: string]: unknown;
+            };
+            createdByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            reviews: {
+                id: number;
+                /** @enum {string} */
+                verdict: "setuju" | "tidak_setuju";
+                note: string;
+                /** Format: date-time */
+                createdAt: string;
+                reviewerName: string;
+            }[];
+        };
+        /** @description Skor dimensi = rata-rata persen poin butir terjawab dalam dimensi. Konsistensi = 100 - rata-rata selisih persen antarbutir berkode pasangan sama (null bila tidak ada pasangan lengkap). Skor total ada di PsikotesResult.score.
+         *      */
+        SikapMetrics: {
+            /** @enum {string} */
+            kind: "sikap";
+            items: number;
+            answered: number;
+            dimensions: {
+                name: string;
+                items: number;
+                answered: number;
+                score: number;
+            }[];
+            pairs: number;
+            consistency: number | null;
+            flags: {
+                /** @enum {string} */
+                code: "inconsistent" | "uniform_pattern";
+                message: string;
+            }[];
+        };
+        /** @description Kecepatan = pasangan dijawab per menit; Ketelitian = persen benar dari yang dijawab; skor = maks(benar - salah, 0) / pasangan x 100. */
+        KetelitianMetrics: {
+            algo: number;
+            pairs: number;
+            seconds: number;
+            perPage: {
+                page: number;
+                pairs: number;
+                answered: number;
+                correct: number;
+                wrong: number;
+                /** Format: date-time */
+                savedAt?: string;
+            }[];
+            totalAnswered: number;
+            totalCorrect: number;
+            totalWrong: number;
+            accuracy: number;
+            perMinute: number;
+            score: number;
+            flags: components["schemas"]["KraepelinMetrics"]["flags"];
+        };
         KraepelinResult: {
             /** Format: uuid */
             attemptId: string;
@@ -5334,6 +6298,8 @@ export interface components {
             text?: string;
             /** @description Jawaban kolom Kraepelin per baris dari atas */
             digits?: string;
+            /** @description Halaman Ketelitian: S (sama), B (beda), - (belum) per pasangan */
+            marks?: string;
         } | null;
         AnswerInput: {
             /** Format: uuid */
@@ -5369,8 +6335,11 @@ export interface components {
                 /** Format: uuid */
                 itemId: string;
                 number: number;
-                /** @enum {string} */
-                kind: "single" | "multiple" | "essay" | "kraepelin";
+                /**
+                 * @description sikap = pilihan satu jawaban dengan poin per opsi; urutan opsi tidak diacak
+                 * @enum {string}
+                 */
+                kind: "single" | "multiple" | "essay" | "kraepelin" | "ketelitian" | "sikap";
                 stem: string;
                 options: {
                     id: string;
@@ -5385,6 +6354,18 @@ export interface components {
                     secondsPerColumn: number;
                     /** @description rows+1 angka 1 sampai 9 dari atas ke bawah */
                     digits: string;
+                };
+                /** @description Hanya untuk kind ketelitian. Satu butir = satu halaman pasangan; kunci SAMA/BEDA tidak dikirim. */
+                ketelitian?: {
+                    page: number;
+                    pages: number;
+                    totalPairs: number;
+                    /** @description Waktu tes total */
+                    seconds: number;
+                    pairs: {
+                        left: string;
+                        right: string;
+                    }[];
                 };
             }[];
             answers: {

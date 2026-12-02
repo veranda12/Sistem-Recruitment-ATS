@@ -426,6 +426,10 @@ var Specs = map[string]settingSpec{
 	"history.cooldown_months.OPERATOR": {"Cooldown histori track Operator (bulan)", intRange(1, 60)},
 	"history.cooldown_months.STAFF":    {"Cooldown histori track Staff (bulan)", intRange(1, 60)},
 	"history.cooldown_months.MT_S1_D4": {"Cooldown histori track MT S1/D4 (bulan)", intRange(1, 60)},
+	// Interpretasi AI psikotes (BRD K-16), bawaan mati; tetap butuh AI_OLLAMA_URL di server.
+	"ai.enabled.psikotes.OPERATOR": {"Interpretasi AI psikotes track Operator", boolValue},
+	"ai.enabled.psikotes.STAFF":    {"Interpretasi AI psikotes track Staff", boolValue},
+	"ai.enabled.psikotes.MT_S1_D4": {"Interpretasi AI psikotes track MT S1/D4", boolValue},
 }
 
 // GET /admin/settings
