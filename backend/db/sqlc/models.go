@@ -438,19 +438,38 @@ type Education struct {
 }
 
 type EmailDelivery struct {
-	ID          uuid.UUID  `json:"id"`
-	OrgID       uuid.UUID  `json:"orgId"`
-	EventID     uuid.UUID  `json:"eventId"`
-	TemplateKey string     `json:"templateKey"`
-	ToUserID    *uuid.UUID `json:"toUserId"`
-	ToAddress   string     `json:"toAddress"`
-	Status      string     `json:"status"`
-	Attempts    int32      `json:"attempts"`
-	LastError   *string    `json:"lastError"`
-	ProviderID  *string    `json:"providerId"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	SentAt      *time.Time `json:"sentAt"`
-	Channel     string     `json:"channel"`
+	ID               uuid.UUID  `json:"id"`
+	OrgID            uuid.UUID  `json:"orgId"`
+	EventID          uuid.UUID  `json:"eventId"`
+	TemplateKey      string     `json:"templateKey"`
+	ToUserID         *uuid.UUID `json:"toUserId"`
+	ToAddress        string     `json:"toAddress"`
+	Status           string     `json:"status"`
+	Attempts         int32      `json:"attempts"`
+	LastError        *string    `json:"lastError"`
+	ProviderID       *string    `json:"providerId"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	SentAt           *time.Time `json:"sentAt"`
+	Channel          string     `json:"channel"`
+	ProviderStatus   *string    `json:"providerStatus"`
+	ProviderStatusAt *time.Time `json:"providerStatusAt"`
+	BounceCode       *string    `json:"bounceCode"`
+	ResendOf         *uuid.UUID `json:"resendOf"`
+	ResentBy         *uuid.UUID `json:"resentBy"`
+}
+
+type EmailDeliveryEvent struct {
+	ID         int64      `json:"id"`
+	OrgID      uuid.UUID  `json:"orgId"`
+	DeliveryID uuid.UUID  `json:"deliveryId"`
+	Kind       string     `json:"kind"`
+	Code       *string    `json:"code"`
+	Source     string     `json:"source"`
+	ExternalID *string    `json:"externalId"`
+	ClientID   *uuid.UUID `json:"clientId"`
+	RecordedBy *uuid.UUID `json:"recordedBy"`
+	OccurredAt time.Time  `json:"occurredAt"`
+	ReceivedAt time.Time  `json:"receivedAt"`
 }
 
 type EmailToken struct {
@@ -792,6 +811,7 @@ type IntegrationClient struct {
 	LastUsedAt *time.Time `json:"lastUsedAt"`
 	RevokedBy  *uuid.UUID `json:"revokedBy"`
 	RevokedAt  *time.Time `json:"revokedAt"`
+	Purpose    string     `json:"purpose"`
 }
 
 type Interview struct {

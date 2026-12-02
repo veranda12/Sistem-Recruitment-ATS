@@ -12,6 +12,7 @@ import { McuSection } from "./mcu";
 import { OfferSection } from "./offers";
 import { HrisSummarySection } from "./hris";
 import { NikCorrectionSection } from "./nikCorrections";
+import { CandidateDeliveriesSection } from "./deliveries";
 import { UnmetList, unmetOf } from "./rules";
 import { Alert, Badge, Button, DL, Dialog, Field, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
@@ -459,6 +460,7 @@ export function ApplicationDetail() {
               <NoShowSection d={d} onDone={q.reload} />
               <HistoryCategorySection h={d.historyCategory} />
               <NikCorrectionSection basePath={`/applications/${d.id}/nik-corrections`} onChanged={q.reload} />
+              <CandidateDeliveriesSection applicationId={d.id} />
               {d.otherApplications.length > 0 || d.hiddenOtherApplications > 0 ? (
                 <div className="mt-6">
                   <h3 className="mb-2 font-semibold">Lamaran lain kandidat ini</h3>

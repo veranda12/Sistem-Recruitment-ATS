@@ -51,6 +51,11 @@ Fitur mati secara bawaan. Untuk mengaktifkan: (1) pasang Ollama di server lokal 
 
 Riwayat email, event gagal permanen (dead-letter) dengan *Coba lagi* (teraudit). Status *Perlu rekonsiliasi* = pengiriman ambigu; cek log SMTP sebelum mengirim ulang manual.
 
+- *Ringkasan per template* (7/30/90 hari): terkirim, gagal, diterima, bounce (persen dari terkirim), spam, kirim ulang. Dasar laporan deliverability (K-09).
+- Kolom *Status penyedia* terisi dari webhook penyedia email. Untuk SMTP biasa (bounce datang sebagai email balasan otomatis), pakai *Catat status* pada barisnya. *Rincian* menampilkan setiap laporan.
+- *Kirim ulang* mengirim email ke alamat akun saat ini (kandidat maupun staf), diaudit.
+- *Token webhook status email* (izin `credentials.manage`): buat token `atse_` untuk penyedia; token tampil sekali. Prasyarat domain (SPF/DKIM/DMARC), format webhook, dan pemetaan per penyedia: `docs/operations/email-deliverability.md`.
+
 ## Audit (`/staf/audit`)
 
 Read-only, saring berdasarkan awalan tindakan (contoh `application.`, `identity.reveal`, `admin.`, `exam.`). Tidak dapat diubah atau dihapus (dijaga trigger database).

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, post, put, type Schemas } from "../../lib/api";
 import { fmtDate, fmtDateTime } from "../../lib/format";
@@ -543,7 +543,7 @@ export function HrisSettingsPage() {
     <div>
       <PageHeader title="Pengaturan HRIS" subtitle="Format kolom berkas/API untuk HRIS dan token yang dipakai HRIS mengambil data." />
       {can("settings.manage") || can("hris.manage") ? <MappingEditor /> : null}
-      {can("credentials.manage") ? <ClientsSection /> : null}
+      {can("credentials.manage") ? <ClientsSection {...hrisClients} /> : null}
     </div>
   );
 }
@@ -667,8 +667,25 @@ function MappingEditor() {
   );
 }
 
-function ClientsSection() {
-  const q = useQuery<{ items: Client[] }>("/hris/clients");
+type ClientsProps = { path: string; title: string; intro: ReactNode; nameHint: string; revokeNote: string; headingId: string };
+
+const hrisClients: ClientsProps = {
+  path: "/hris/clients",
+  title: "Token integrasi HRIS",
+  intro: (
+    <>
+      HRIS memakai token ini sebagai header <code>Authorization: Bearer</code> untuk <code>GET /api/v1/integrations/hris/items</code> dan{" "}
+      <code>POST /api/v1/integrations/hris/items/&#123;ref&#125;/result</code>. Token hanya tampil sekali.
+    </>
+  ),
+  nameHint: "Mis. HRIS Payroll produksi.",
+  revokeNote: "HRIS yang memakai token ini langsung ditolak. Tidak dapat dibatalkan; buat token baru bila perlu.",
+  headingId: "h-token",
+};
+
+/** Token klien integrasi (credentials.manage): HRIS dan webhook status email memakai tabel yang sama, tujuan berbeda. */
+export function ClientsSection({ path, title, intro, nameHint, revokeNote, headingId }: ClientsProps) {
+  const q = useQuery<{ items: Client[] }>(path);
   const toast = useToast();
   const [name, setName] = useState("");
   const [created, setCreated] = useState<{ name: string; token: string } | null>(null);
@@ -679,7 +696,7 @@ function ClientsSection() {
     setBusy(true);
     setErr(null);
     try {
-      const r = await post<{ id: string; name: string; tokenHint: string; token: string }>("/hris/clients", { name });
+      const r = await post<{ id: string; name: string; tokenHint: string; token: string }>(path, { name });
       setCreated({ name: r.name, token: r.token });
       setName("");
       q.reload();
@@ -692,7 +709,7 @@ function ClientsSection() {
   const revoke = async () => {
     if (!revoking) return;
     try {
-      await post(`/hris/clients/${revoking.id}/revoke`);
+      await post(`${path}/${revoking.id}/revoke`);
       toast("success", `Token ${revoking.name} dicabut.`);
       setRevoking(null);
       q.reload();
@@ -701,14 +718,11 @@ function ClientsSection() {
     }
   };
   return (
-    <section aria-labelledby="h-token">
-      <h2 id="h-token" className="mb-1 text-xl">
-        Token integrasi HRIS
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="mb-1 text-xl">
+        {title}
       </h2>
-      <p className="mb-3 text-sm text-ink-2">
-        HRIS memakai token ini sebagai header <code>Authorization: Bearer</code> untuk <code>GET /api/v1/integrations/hris/items</code> dan{" "}
-        <code>POST /api/v1/integrations/hris/items/&#123;ref&#125;/result</code>. Token hanya tampil sekali.
-      </p>
+      <p className="mb-3 text-sm text-ink-2">{intro}</p>
       {created ? (
         <Alert tone="warning" title={`Token untuk ${created.name}: salin sekarang, tidak akan ditampilkan lagi`}>
           <code className="block break-all rounded-sm bg-white p-2 text-[13px]" aria-label="Token baru">
@@ -720,7 +734,7 @@ function ClientsSection() {
         </Alert>
       ) : null}
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <Field label="Nama klien" hint="Mis. HRIS Payroll produksi." error={err?.fieldErrors.name}>
+        <Field label="Nama klien" hint={nameHint} error={err?.fieldErrors.name}>
           {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />}
         </Field>
         <Button variant="primary" busy={busy} disabled={name.trim().length < 3} onClick={create}>
@@ -749,7 +763,7 @@ function ClientsSection() {
         </ul>
       </PageState>
       {revoking ? (
-        <Dialog open onOpenChange={(o) => !o && setRevoking(null)} title={`Cabut token ${revoking.name}?`} description="HRIS yang memakai token ini langsung ditolak. Tidak dapat dibatalkan; buat token baru bila perlu.">
+        <Dialog open onOpenChange={(o) => !o && setRevoking(null)} title={`Cabut token ${revoking.name}?`} description={revokeNote}>
           <div className="flex justify-end gap-2">
             <Button onClick={() => setRevoking(null)}>Kembali</Button>
             <Button variant="danger" onClick={revoke}>

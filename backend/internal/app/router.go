@@ -284,6 +284,10 @@ func NewRouter(d Deps) *gin.Engine {
 		rl("hris_api", 120, recruitment.IntegrationClientKey), interactive)
 	integ.GET("/items", rec.PullHRISItems)
 	integ.POST("/items/:ref/result", rec.PushHRISResult)
+	// Webhook status penyedia email (2-10c): token atse_ terpisah dari HRIS, tanpa PII, limiter per klien.
+	api.POST("/integrations/email-events", rec.EmailEventsAuth(), rl("email_events", 600, recruitment.IntegrationClientKey), interactive, rec.ReceiveEmailEvents)
+	staff.GET("/applications/:id/deliveries", rec.ListApplicationDeliveries)
+	staff.POST("/applications/:id/deliveries/:deliveryId/resend", auth.RequireAnyPerm(auth.PermDeliveriesResend), rec.ResendApplicationDelivery)
 
 	staff.GET("/workflows", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.List)
 	staff.GET("/workflows/:id", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.Get)
@@ -377,6 +381,13 @@ func NewRouter(d Deps) *gin.Engine {
 	admin.PUT("/message-templates/:key/:channel", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SaveTemplate)
 	admin.POST("/message-templates/:key/:channel/preview", auth.RequireAnyPerm(auth.PermSettingsManage), adm.PreviewTemplate)
 	admin.GET("/deliveries", auth.RequireAnyPerm(auth.PermSettingsManage), adm.Deliveries)
+	admin.GET("/deliveries/summary", auth.RequireAnyPerm(auth.PermSettingsManage), adm.DeliverySummary)
+	admin.GET("/deliveries/:id/events", auth.RequireAnyPerm(auth.PermSettingsManage), adm.DeliveryEvents)
+	admin.POST("/deliveries/:id/events", auth.RequireAnyPerm(auth.PermSettingsManage), adm.RecordDeliveryEvent)
+	admin.POST("/deliveries/:id/resend", auth.RequireAnyPerm(auth.PermSettingsManage), adm.ResendDelivery)
+	admin.GET("/email-event-clients", rec.ListEmailEventClients)
+	admin.POST("/email-event-clients", rec.CreateEmailEventClient)
+	admin.POST("/email-event-clients/:id/revoke", rec.RevokeIntegrationClient)
 	admin.POST("/outbox/:id/replay", auth.RequireAnyPerm(auth.PermSettingsManage), adm.Replay)
 
 	r.NoRoute(func(c *gin.Context) { platform.Fail(c, platform.ErrNotFound("Alamat tidak ditemukan.")) })

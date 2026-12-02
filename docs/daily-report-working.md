@@ -32,8 +32,9 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
 | 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
 | 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan`. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
-| 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
-| 28 | (belum diisi) | | | |
+| 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `73b7a15` dan di-push. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
+| 28 | Pekerjaan 2-10 (Developer 2) bagian c: status penyedia email, kirim ulang per kandidat, ringkasan per template | Selesai dan lulus gerbang (Playwright 81, upgrade 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Migrasi `0038`; berikutnya `0039` | 2026-12-02 | Claude (Developer 2) |
+| 29 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1829,7 +1830,7 @@ Bagian a selesai dan lulus gerbang, di-commit `2d908bd` dan di-push ke `origin/f
 
 ### Status
 
-Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian a (`2d908bd`), **belum di-commit** (menunggu persetujuan pemilik). Migrasi `0037_koreksi_nik`; migrasi berikutnya `0038`. Menutup UAT-16 yang tertunda dari 2-2.
+Selesai dan lulus gerbang, di-commit `73b7a15` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas bagian a `2d908bd`). Migrasi `0037_koreksi_nik`; migrasi berikutnya `0038`. Menutup UAT-16 yang tertunda dari 2-2.
 
 ### Keputusan desain
 
@@ -1875,6 +1876,57 @@ Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas
 
 ---
 
-## Pengerjaan 28: (belum diisi)
+## Pengerjaan 28: Pekerjaan 2-10 bagian c, status penyedia email, kirim ulang, ringkasan per template (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian b (`73b7a15`), **belum di-commit** (menunggu persetujuan pemilik). Migrasi `0038_status_email`; migrasi berikutnya `0039`. Menutup BRD 2.5 (status delivery, retry per kandidat), K-02 (kirim ulang per kandidat), K-09 (laporan delivery/bounce/complaint), UAT-11 (status tampak, retry berfungsi, histori tercatat).
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| C1 | `status` (hasil kirim ATS) dipisah dari `provider_status` (laporan penyedia), kolom baru nullable | Expand-only; binary lama tetap membaca `status` yang sama dan logika dedup/ambigu worker tidak berubah |
+| C2 | `provider_status` hanya naik peringkat (deferred < delivered < bounced < complaint), rincian di `email_delivery_events` append-only dengan dedup `external_id` | Webhook datang tidak berurutan dan bisa dikirim ulang penyedia; histori UAT-11 lengkap |
+| C3 | Webhook memakai `integration_clients` + kolom `purpose` dan prefiks token `atse_` | Tanpa rahasia baru di `.env`; token HRIS (berisi akses PII) tidak bisa mengirim event email dan sebaliknya; binary lama (rollback) hanya menerima `atsh_` sehingga token email tidak pernah membuka API HRIS |
+| C4 | Format event umum; adaptor format asli penyedia dibuat saat penyedia dipilih | Penyedia belum diputuskan pelanggan; pemetaan awal SES/Mailgun/Brevo di `docs/operations/email-deliverability.md`, ditandai wajib dicek ulang |
+| C5 | Kode bounce hanya disimpan bila berpola tanpa spasi dan `@`; dari teks diagnostik hanya kode SMTP diperluas | Teks diagnostik penyedia memuat alamat email penerima; tabel event append-only tidak boleh menyimpan PII yang tidak bisa dianonimkan |
+| C6 | Catat status manual (Super Admin) | Instalasi SMTP biasa tidak punya webhook; bounce datang sebagai DSN ke kotak pengirim |
+| C7 | Kirim ulang = event outbox `notify.resend`, worker menjalankan ulang handler event asal dengan ID baru dan penanda konteks sehingga hanya template itu yang dikirim; inbox dan WhatsApp tidak digandakan; alamat = email akun saat ini; baris baru `resend_of`/`resent_by` | Tidak menyimpan isi email (bisa memuat tautan/data pribadi); satu jalur render; dedup `processed_events` tetap berlaku |
+| C8 | Ditolak: template tautan sekali pakai, `pending`, kirim ulang sudah diantre, `complaint`, akun anonim | Tautan lama sudah tidak berlaku; mengirim ke pelapor spam merusak reputasi domain |
+| C9 | `deliveries.resend` (HR Admin per unit) untuk email kandidat dari detail lamaran; Komunikasi (`settings.manage`) untuk semua | "Retry per kandidat" BRD 2.5 dikerjakan HR, bukan hanya Super Admin |
+| C10 | Ringkasan per template + kanal dengan periode 7/30/90 hari (`days` 1..365) | K-09 meminta laporan delivery/bounce/complaint terukur per batch |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0038_status_email.up.sql` |
+| SQL | `backend/db/queries/email_status.sql` (baru), `hris.sql` (daftar klien per tujuan) |
+| Backend | `internal/notify/status.go` (baru: event penyedia, kirim ulang, nama template), `notify/handlers.go` (topik `notify.resend`, penanda konteks), `recruitment/email_status.go` (baru: webhook, riwayat + kirim ulang per lamaran), `recruitment/hris_integration.go` (klien per tujuan, `EmailEventsAuth`), `settings/email_status.go` (baru: ringkasan, rincian, catat manual, kirim ulang), `auth/authz.go`, `app/seed.go`, `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: 9 operasi, skema `CandidateDelivery`, `DeliverySummaryItem`, `DeliveryEvent`, skema keamanan `emailEventsToken`/`emailEventsBasic` |
+| Frontend | `features/backoffice/deliveries.tsx` (baru), `admin.tsx` (Komunikasi), `applications.tsx`, `hris.tsx` (`ClientsSection` berparameter, dipakai ulang) |
+| Tes | `internal/app/email_status_test.go` (`TestEmailDeliveryStatusAndResend`), `tests/e2e/email-status.spec.ts` |
+| Dokumen | `docs/operations/email-deliverability.md` (baru), `docs/product/modules.md`, `assumptions.md`, `authorization.md`, `docs/architecture/erd.md`, `docs/handover/user-guide.md`, `admin-manual.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestEmailDeliveryStatusAndResend` (DB riil `ats_test`) | Lulus: HR membuat token 403; token HRIS ke webhook 401 dan token email ke API HRIS 401; tanpa token 401; satu event tidak sah = 422 tanpa baris tercatat; delivered diterima; Basic auth; deferred terlambat tidak menurunkan status; duplikat dan `messageId` asing dihitung; bounce dari teks diagnostik tersimpan `5.1.1` tanpa alamat; riwayat email tanpa alamat, `canResend` HR true/recruiter false; recruiter kirim ulang 403; template verifikasi 409; email kandidat lain lewat lamaran ini 404; kirim ulang 202, ganda 409, sesudah worker baris baru `sent` ke alamat saat ini tanpa inbox ganda; kirim ulang dari baris kirim ulang merender event asal; catat manual HR 403, kode berisi spasi/@ 422, complaint menghentikan kirim ulang (409); rincian 4 event; ringkasan per template; UPDATE event ditolak; audit ada. `TestHRIS*` tetap lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (sqlc diff dijalankan terpisah) |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 81 lulus (6,3 menit), termasuk `email-status.spec.ts` (token dibuat lewat UI, webhook bounce, status tampil di Komunikasi dan detail lamaran, HR kirim ulang) dan `hris.spec.ts` (komponen token dipakai ulang) |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Catatan
+
+- Adaptor format asli penyedia belum dibuat (penyedia belum dipilih). Sampai itu, webhook butuh relay kecil yang memetakan format penyedia ke format umum; pemetaan awal di dokumen operasional.
+- Fallback SMS/WhatsApp untuk pengingat H-1 (K-02) tetap opsional dan di luar bagian ini; WhatsApp yang ada tidak dikirim ulang dari tombol ini.
+- Belum: uji manual UAT-11 oleh pemilik dengan penyedia nyata; SPF/DKIM/DMARC dikerjakan TI pelanggan.
+
+---
+
+## Pengerjaan 29: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

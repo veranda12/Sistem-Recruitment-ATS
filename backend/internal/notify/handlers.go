@@ -133,6 +133,8 @@ type Handlers struct {
 // Handle memproses satu event outbox. Mengembalikan error untuk retry; efek bisnis dideduplikasi per consumer + event ID.
 func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 	switch ev.Topic {
+	case TopicResend:
+		return h.handleResend(ctx, ev)
 	case "auth.verify_email":
 		return h.tokenEmail(ctx, ev, "verify_email", 24*time.Hour, "/verifikasi-email?token=")
 	case "auth.password_reset":
@@ -284,6 +286,12 @@ func (h *Handlers) applicationEvent(ctx context.Context, ev sqlc.Outbox, tpl, st
 	_ = json.Unmarshal(ev.Payload, &extra)
 	vars["waktu"], vars["waktu_lama"] = extra.When, extra.OldWhen
 	_ = stageKey
+	if r, ok := resendFrom(ctx); ok {
+		if r.template != tpl {
+			return nil
+		}
+		return h.send(ctx, ev, u, tpl, vars)
+	}
 	// Inbox: idempoten melalui unique(event_id, user_id, template_key).
 	t, err := Resolve(ctx, h.Q, u.OrgID, tpl, "email")
 	if err != nil {
@@ -366,9 +374,20 @@ func (h *Handlers) send(ctx context.Context, ev sqlc.Outbox, u sqlc.User, tpl st
 	if err != nil {
 		return err
 	}
+	r, resend := resendFrom(ctx)
+	if resend && r.template != tpl {
+		return nil
+	}
 	var d sqlc.BeginDeliveryRow
 	err = platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		var err error
+		if resend {
+			var rd sqlc.BeginResendDeliveryRow
+			rd, err = h.Q.WithTx(tx).BeginResendDelivery(ctx, sqlc.BeginResendDeliveryParams{OrgID: u.OrgID, EventID: ev.ID, TemplateKey: tpl,
+				ToUserID: &u.ID, ToAddress: u.Email, ResendOf: &r.of, ResentBy: &r.by})
+			d = sqlc.BeginDeliveryRow(rd)
+			return err
+		}
 		d, err = h.Q.WithTx(tx).BeginDelivery(ctx, sqlc.BeginDeliveryParams{OrgID: u.OrgID, EventID: ev.ID, TemplateKey: tpl, ToUserID: &u.ID, ToAddress: u.Email})
 		return err
 	})

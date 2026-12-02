@@ -498,7 +498,7 @@ func (q *Queries) InsertHRISItem(ctx context.Context, arg InsertHRISItemParams) 
 const insertIntegrationClient = `-- name: InsertIntegrationClient :one
 INSERT INTO integration_clients (org_id, name, token_hash, token_hint, created_by)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, org_id, name, token_hash, token_hint, created_by, created_at, last_used_at, revoked_by, revoked_at
+RETURNING id, org_id, name, token_hash, token_hint, created_by, created_at, last_used_at, revoked_by, revoked_at, purpose
 `
 
 type InsertIntegrationClientParams struct {
@@ -529,12 +529,13 @@ func (q *Queries) InsertIntegrationClient(ctx context.Context, arg InsertIntegra
 		&i.LastUsedAt,
 		&i.RevokedBy,
 		&i.RevokedAt,
+		&i.Purpose,
 	)
 	return i, err
 }
 
 const integrationClientByHash = `-- name: IntegrationClientByHash :one
-SELECT id, org_id, name, token_hash, token_hint, created_by, created_at, last_used_at, revoked_by, revoked_at FROM integration_clients WHERE token_hash = $1 AND revoked_at IS NULL
+SELECT id, org_id, name, token_hash, token_hint, created_by, created_at, last_used_at, revoked_by, revoked_at, purpose FROM integration_clients WHERE token_hash = $1 AND revoked_at IS NULL
 `
 
 func (q *Queries) IntegrationClientByHash(ctx context.Context, tokenHash []byte) (IntegrationClient, error) {
@@ -551,6 +552,7 @@ func (q *Queries) IntegrationClientByHash(ctx context.Context, tokenHash []byte)
 		&i.LastUsedAt,
 		&i.RevokedBy,
 		&i.RevokedAt,
+		&i.Purpose,
 	)
 	return i, err
 }
@@ -803,9 +805,14 @@ const listIntegrationClients = `-- name: ListIntegrationClients :many
 SELECT ic.id, ic.name, ic.token_hint, ic.created_at, ic.last_used_at, ic.revoked_at,
        cu.display_name AS created_by_name, ru.display_name AS revoked_by_name
 FROM integration_clients ic JOIN users cu ON cu.id = ic.created_by LEFT JOIN users ru ON ru.id = ic.revoked_by
-WHERE ic.org_id = $1
+WHERE ic.org_id = $1 AND ic.purpose = $2
 ORDER BY ic.revoked_at IS NOT NULL, ic.created_at DESC
 `
+
+type ListIntegrationClientsParams struct {
+	OrgID   uuid.UUID `json:"orgId"`
+	Purpose string    `json:"purpose"`
+}
 
 type ListIntegrationClientsRow struct {
 	ID            uuid.UUID  `json:"id"`
@@ -818,8 +825,8 @@ type ListIntegrationClientsRow struct {
 	RevokedByName *string    `json:"revokedByName"`
 }
 
-func (q *Queries) ListIntegrationClients(ctx context.Context, orgID uuid.UUID) ([]ListIntegrationClientsRow, error) {
-	rows, err := q.db.Query(ctx, listIntegrationClients, orgID)
+func (q *Queries) ListIntegrationClients(ctx context.Context, arg ListIntegrationClientsParams) ([]ListIntegrationClientsRow, error) {
+	rows, err := q.db.Query(ctx, listIntegrationClients, arg.OrgID, arg.Purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -969,7 +976,7 @@ func (q *Queries) NextHRISBatchNumber(ctx context.Context, orgID uuid.UUID) (str
 const revokeIntegrationClient = `-- name: RevokeIntegrationClient :one
 UPDATE integration_clients SET revoked_at = now(), revoked_by = $1
 WHERE id = $2 AND org_id = $3 AND revoked_at IS NULL
-RETURNING id, org_id, name, token_hash, token_hint, created_by, created_at, last_used_at, revoked_by, revoked_at
+RETURNING id, org_id, name, token_hash, token_hint, created_by, created_at, last_used_at, revoked_by, revoked_at, purpose
 `
 
 type RevokeIntegrationClientParams struct {
@@ -992,6 +999,7 @@ func (q *Queries) RevokeIntegrationClient(ctx context.Context, arg RevokeIntegra
 		&i.LastUsedAt,
 		&i.RevokedBy,
 		&i.RevokedAt,
+		&i.Purpose,
 	)
 	return i, err
 }

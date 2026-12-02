@@ -196,7 +196,7 @@ RETURNING *;
 SELECT ic.id, ic.name, ic.token_hint, ic.created_at, ic.last_used_at, ic.revoked_at,
        cu.display_name AS created_by_name, ru.display_name AS revoked_by_name
 FROM integration_clients ic JOIN users cu ON cu.id = ic.created_by LEFT JOIN users ru ON ru.id = ic.revoked_by
-WHERE ic.org_id = $1
+WHERE ic.org_id = @org_id AND ic.purpose = @purpose
 ORDER BY ic.revoked_at IS NOT NULL, ic.created_at DESC;
 
 -- name: RevokeIntegrationClient :one

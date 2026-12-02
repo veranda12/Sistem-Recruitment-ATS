@@ -346,6 +346,18 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | API | `GET/POST /applications/{id}/nik-corrections`, `GET/POST /candidates/{id}/nik-corrections`, `POST /nik-corrections/{id}/approve|reject|cancel`; item antrean `kind: nik_correction` di `GET /approvals/queue` |
 | Tes | Integrasi `TestNikCorrectionFourEyes`; E2E `nik-correction.spec.ts` |
 
+### Status pengiriman email dan kirim ulang (pekerjaan 2-10 bagian c, BRD 2.5, K-02, K-09, UAT-11)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Detail lamaran staf: *Riwayat email* (template, hasil kirim, status penyedia + kode, *Kirim ulang*). `/staf/komunikasi`: *Ringkasan per template* (7/30/90 hari), kolom status penyedia, aksi *Kirim ulang*, *Catat status*, *Rincian*, dan *Token webhook status email* |
+| Data | `email_deliveries.provider_status` (deferred < delivered < bounced < complaint, hanya naik), `provider_status_at`, `bounce_code`, `resend_of`, `resent_by`; `email_delivery_events` append-only (sumber webhook/manual, dedup per `external_id`); `integration_clients.purpose` (`hris`/`email_events`) |
+| Aturan | Webhook semua-atau-tidak per kiriman (maks 100); `messageId` asing dihitung, bukan galat; kode tanpa spasi dan tanpa `@` (teks diagnostik diambil kode SMTP-nya saja). Kirim ulang = event `notify.resend`, dirender dari event asal ke alamat akun saat ini, tanpa menggandakan inbox/WhatsApp; ditolak untuk template tautan sekali pakai, `pending`, kirim ulang yang sudah diantre, `complaint`, akun anonim |
+| Akses | Riwayat email: `applications.read` dalam scope (tanpa isi dan alamat). Kirim ulang per kandidat: `deliveries.resend` (HR Admin per unit). Komunikasi, catat status, kirim ulang apa pun: `settings.manage`. Token webhook: `credentials.manage`. Webhook: token `atse_` (Bearer atau Basic), terpisah dari token HRIS `atsh_` |
+| API | `POST /integrations/email-events`, `GET /applications/{id}/deliveries`, `POST /applications/{id}/deliveries/{deliveryId}/resend`, `GET /admin/deliveries/summary`, `GET/POST /admin/deliveries/{id}/events`, `POST /admin/deliveries/{id}/resend`, `GET/POST /admin/email-event-clients`, `POST /admin/email-event-clients/{id}/revoke` |
+| Operasional | `docs/operations/email-deliverability.md` (SPF/DKIM/DMARC, format webhook, pemetaan penyedia, gejala) |
+| Tes | Integrasi `TestEmailDeliveryStatusAndResend`; E2E `email-status.spec.ts` |
+
 ## Akses, komunikasi, pengaturan
 
 | Aspek | Isi |
@@ -353,5 +365,5 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Layar | `/staf/pengguna` (pengguna, peran berscope, matriks), `/staf/pengaturan` (organisasi, brand, kebijakan berversi), `/staf/komunikasi` (riwayat email, dead-letter, replay), `/staf/audit` |
 | API | `/admin/users`, `/admin/users/{id}/assignments|status`, `/admin/assignments/{id}/revoke`, `/admin/roles`, `/admin/audit`, `/admin/settings[/{key}[/history]]`, `/admin/organization`, `/admin/units|locations/{id}/active`, `/admin/deliveries`, `/admin/outbox/{id}/replay` |
 | Aturan | Cegah penghapusan/penonaktifan Super Admin aktif terakhir (lock baris); staf baru tanpa sandi default (undangan atur sandi); pencabutan berlaku request berikutnya; pengaturan dengan `expectedVersion`, waktu efektif, alasan, riwayat; nilai yang berlaku = versi terbaru yang `effective_at`-nya sudah tiba (jam database; tanpa `effectiveAt` berlaku sekarang), dipakai cooldown histori dan retensi privasi; master data dinonaktifkan tanpa menghapus histori |
-| Komunikasi | Template berversi di kode dengan placeholder allowlist (teks polos), inbox kandidat, `email_deliveries` dengan status `pending/sent/failed/ambiguous`, dedup per event; email tidak pernah dikirim di dalam transaksi |
+| Komunikasi | Template berversi di kode dengan placeholder allowlist (teks polos), inbox kandidat, `email_deliveries` dengan status `pending/sent/failed/ambiguous` (+ status penyedia, 2-10c), dedup per event; email tidak pernah dikirim di dalam transaksi |
 | Tes | `TestAdminAccessSettingsAudit`; E2E admin |

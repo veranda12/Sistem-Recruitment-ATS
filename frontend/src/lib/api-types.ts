@@ -10147,6 +10147,480 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/email-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Webhook status penyedia email (2-10c). Format umum; adaptor format asli penyedia dipasang saat pelanggan memilih penyedia. messageId = header Message-ID email yang dikirim ATS. Semua event divalidasi dulu (satu salah = 422 tanpa efek); eventId yang sama dicatat sekali; messageId yang tidak dikenal dihitung unknown. Status hanya naik peringkat (deferred < delivered < bounced < complaint). code disimpan hanya bila berpola [A-Za-z0-9._:-]{1,40}, selain itu hanya kode status SMTP diperluas (mis. 5.1.1) yang diambil; teks diagnostik tidak disimpan. 600/menit per klien.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        events: {
+                            /** @description ID event dari penyedia */
+                            eventId: string;
+                            messageId: string;
+                            /** @enum {string} */
+                            type: "delivered" | "deferred" | "bounced" | "complaint";
+                            /** @description Kode bounce/complaint (boleh teks diagnostik; hanya kode yang disimpan) */
+                            code?: string;
+                            /**
+                             * Format: date-time
+                             * @description RFC 3339; kosong = waktu terima
+                             */
+                            occurredAt?: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            accepted: number;
+                            duplicate: number;
+                            unknown: number;
+                        };
+                    };
+                };
+                /** @description integration_unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat email dan WhatsApp ke kandidat lamaran ini (tanpa isi dan alamat). applications.read dalam scope */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["CandidateDelivery"][];
+                            /** @description Nama tampilan per kunci template */
+                            templateNames: {
+                                [key: string]: string;
+                            };
+                            canResend: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/deliveries/{deliveryId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kirim ulang email ke alamat email kandidat saat ini (deliveries.resend dalam scope); dirender ulang dari event asal, tanpa menggandakan inbox/WhatsApp */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Diantre */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            eventId: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description resend_not_allowed (WhatsApp, template tautan sekali pakai, tanpa akun), delivery_in_progress, complaint_recorded, resend_pending, already_anonymized */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/deliveries/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan pengiriman per template dan kanal (settings.manage) */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            days: number;
+                            /** Format: date-time */
+                            since: string;
+                            items: components["schemas"]["DeliverySummaryItem"][];
+                            templateNames: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/deliveries/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rincian event penyedia untuk satu pengiriman (settings.manage) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["DeliveryEvent"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Catat status penyedia secara manual (instalasi SMTP biasa, bounce datang sebagai email DSN); diaudit */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "delivered" | "deferred" | "bounced" | "complaint";
+                        code?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dicatat */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description not_email */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/deliveries/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kirim ulang email apa pun (kandidat atau staf) ke alamat akun saat ini (settings.manage) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Diantre */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            eventId: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description resend_not_allowed (WhatsApp, template tautan sekali pakai, tanpa akun), delivery_in_progress, complaint_recorded, resend_pending, already_anonymized */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/email-event-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token penerima status penyedia email (credentials.manage); hanya 4 karakter terakhir */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["IntegrationClient"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Buat token webhook status email (credentials.manage). Token hanya ada di respons ini; hanya hash yang disimpan */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            tokenHint: string;
+                            /** @description atse_ + 43 karakter base64url; tampil sekali */
+                            token: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/email-event-clients/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cabut token webhook status email (credentials.manage); berlaku seketika */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dicabut */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10515,6 +10989,65 @@ export interface components {
             /** @enum {string} */
             outcome: "migrated" | "failed" | "unchanged";
             version: number;
+        };
+        CandidateDelivery: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            templateKey: string;
+            /**
+             * @description Hasil kirim ATS
+             * @enum {string}
+             */
+            status: "pending" | "sent" | "failed" | "ambiguous";
+            /**
+             * @description Status dari penyedia bila dilaporkan
+             * @enum {string|null}
+             */
+            providerStatus: "delivered" | "deferred" | "bounced" | "complaint" | null;
+            /** Format: date-time */
+            providerStatusAt: string | null;
+            bounceCode: string | null;
+            attempts: number;
+            lastError: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: uuid */
+            resendOf: string | null;
+            resentByName: string | null;
+        };
+        DeliverySummaryItem: {
+            templateKey: string;
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            total: number;
+            sent: number;
+            failed: number;
+            ambiguous: number;
+            pending: number;
+            delivered: number;
+            deferred: number;
+            bounced: number;
+            complaint: number;
+            /** @description Baris hasil kirim ulang */
+            resent: number;
+        };
+        DeliveryEvent: {
+            id: number;
+            /** @enum {string} */
+            kind: "delivered" | "deferred" | "bounced" | "complaint";
+            code: string | null;
+            /** @enum {string} */
+            source: "webhook" | "manual";
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            recordedByName: string | null;
+            clientName: string | null;
         };
         IntegrationClient: {
             /** Format: uuid */

@@ -70,6 +70,8 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Keberatan kandidat | Tenggat 14 hari (`objection.sla_days`); buka kembali lamaran hanya untuk penolakan otomatis/lewat review histori, maksimal 30 hari, lowongan masih terbit | HR + Legal |
 | Koreksi NIK berapproval (UAT-16) | Diajukan HR Admin dengan bukti dokumen, diputus orang lain pemegang `identity.correct_approve` (bawaan Super Admin; pelanggan dapat memberikannya ke peran kustom HR Manager). Snapshot lamaran tetap NIK lama. NIK yang sudah dipakai akun lain tidak dikoreksi, melainkan diselesaikan lewat verifikasi identitas manual | HR + Legal |
 | Tenggat permintaan subjek data (BRD 7.5) | 72 jam kalender sejak diajukan (`privacy.dsar_due_hours`, 24..720); salinan data untuk permintaan akses dapat diunduh kandidat 7 hari | Legal |
+| Penyedia email dan status pengiriman (BRD 2.5, K-09) | Penyedia dipilih pelanggan; ATS menerima status lewat webhook format umum (adaptor format asli dibuat saat penyedia dipilih) atau dicatat manual oleh Super Admin untuk SMTP biasa. SPF/DKIM/DMARC dikerjakan TI pelanggan. Tidak ada janji email masuk Inbox | TI + HR |
+| Kirim ulang email (K-02) | HR Admin mengirim ulang per kandidat dalam unitnya; tidak untuk email bertautan sekali pakai dan tidak ke penerima yang menandai spam. Fallback SMS/WhatsApp untuk pengingat H-1 tetap opsional (biaya penyedia dibayar perusahaan) | HR |
 | Pembekuan akun (K-06) | Petugas `privacy.manage` membekukan akun yang disalahgunakan dengan alasan; sesi dicabut, data tetap; diaktifkan kembali dengan alasan | HR + Legal |
 
 ## Organisasi fiktif seed
