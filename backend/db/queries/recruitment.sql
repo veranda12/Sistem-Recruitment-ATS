@@ -141,6 +141,7 @@ WHERE a.org_id = @org_id
   AND (sqlc.narg(job_id)::uuid IS NULL OR a.job_id = sqlc.narg(job_id))
   AND (sqlc.narg(status)::text IS NULL OR a.status = sqlc.narg(status))
   AND (sqlc.narg(stage_key)::text IS NULL OR a.stage_key = sqlc.narg(stage_key))
+  AND (sqlc.narg(stage_type)::text IS NULL OR s.type = sqlc.narg(stage_type))
   AND (sqlc.narg(shortlisted)::bool IS NULL OR a.shortlisted = sqlc.narg(shortlisted))
   AND (sqlc.narg(recruiter_user_id)::uuid IS NULL OR a.recruiter_user_id = sqlc.narg(recruiter_user_id))
   AND (sqlc.narg(track)::text IS NULL OR j.track = sqlc.narg(track))

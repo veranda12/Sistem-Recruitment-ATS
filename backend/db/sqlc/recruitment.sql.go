@@ -830,13 +830,14 @@ WHERE a.org_id = $1
   AND ($5::uuid IS NULL OR a.job_id = $5)
   AND ($6::text IS NULL OR a.status = $6)
   AND ($7::text IS NULL OR a.stage_key = $7)
-  AND ($8::bool IS NULL OR a.shortlisted = $8)
-  AND ($9::uuid IS NULL OR a.recruiter_user_id = $9)
-  AND ($10::text IS NULL OR j.track = $10)
-  AND ($11::timestamptz IS NULL
-       OR (a.applied_at, a.id) < ($11::timestamptz, $12::uuid))
+  AND ($8::text IS NULL OR s.type = $8)
+  AND ($9::bool IS NULL OR a.shortlisted = $9)
+  AND ($10::uuid IS NULL OR a.recruiter_user_id = $10)
+  AND ($11::text IS NULL OR j.track = $11)
+  AND ($12::timestamptz IS NULL
+       OR (a.applied_at, a.id) < ($12::timestamptz, $13::uuid))
 ORDER BY a.applied_at DESC, a.id DESC
-LIMIT $13::int
+LIMIT $14::int
 `
 
 type ListStaffApplicationsParams struct {
@@ -847,6 +848,7 @@ type ListStaffApplicationsParams struct {
 	JobID           *uuid.UUID  `json:"jobId"`
 	Status          *string     `json:"status"`
 	StageKey        *string     `json:"stageKey"`
+	StageType       *string     `json:"stageType"`
 	Shortlisted     *bool       `json:"shortlisted"`
 	RecruiterUserID *uuid.UUID  `json:"recruiterUserId"`
 	Track           *string     `json:"track"`
@@ -883,6 +885,7 @@ func (q *Queries) ListStaffApplications(ctx context.Context, arg ListStaffApplic
 		arg.JobID,
 		arg.Status,
 		arg.StageKey,
+		arg.StageType,
 		arg.Shortlisted,
 		arg.RecruiterUserID,
 		arg.Track,

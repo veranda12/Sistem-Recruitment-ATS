@@ -21,7 +21,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 13 | Pembagian kerja 1: 1-4 (Assessment Battery, generator soal, nilai tinjauan) dan 1-5 (interpretasi AI lokal) | Selesai dan lulus gerbang di `feat/1-assessment`. Migrasi `0026`, `0027` | 2026-12-02 | Claude (Developer 1) |
 | 14 | Pembagian kerja 1: 1-6 (kartu peserta QR dan absensi sesi) dan 1-7 (laporan hasil tes dan ekspor metrik psikotes) | Selesai dan lulus gerbang. Migrasi `0028`, `0029`. Dependency frontend baru `qrcode-generator` | 2026-12-02 | Claude (Developer 1) |
 | 15 | UAT jalur Assessment dan merge `feat/1-assessment` ke `main` | UAT otomatis 59 kasus lulus; merge ke `main` sesuai persetujuan pemilik | 2026-12-02 | Claude (Developer 1) |
-| 16 | (belum diisi) | | | |
+| 16 | Formulir lowongan: PTK wajib dipilih; perbaikan dialog Undang peserta untuk workflow track | Selesai dan diuji di `fix/lowongan-ptk-wajib-form`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-02 | Claude (Developer 1) |
+| 17 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1051,6 +1052,55 @@ UAT otomatis selesai: 59 kasus (36 murni negatif, 16 positif, 7 campuran) di `ba
 
 ---
 
-## Pengerjaan 16: (belum diisi)
+## Pengerjaan 16: Formulir lowongan, PTK wajib dipilih, dan perbaikan dialog Undang peserta (2026-12-02, Claude, Developer 1)
+
+### Status
+
+Selesai dan diuji di `fix/lowongan-ptk-wajib-form` (dari `main` `54b133a`); belum di-commit menunggu persetujuan pemilik.
+
+### Latar
+
+Lowongan boleh dibuat sebagai draf tanpa PTK tetapi baru dapat terbit bila tertaut PTK yang disetujui (`409 requisition_required`). Satu-satunya edit lowongan hanya mengubah kuota, sehingga draf tanpa PTK tidak dapat ditautkan dan tidak dapat terbit (jalan buntu). Pemilik meminta PTK menjadi wajib.
+
+### Keputusan pemilik
+
+Wajib di formulir saja. API tetap menerima draf tanpa PTK (data lama dan test). Penegakan di API ditunda sampai cabang PTK Developer 2 (`feat/2-4-ptk-lanjutan`, juga mengubah `jobs.go` dan `jobs.tsx`) di-merge, agar tidak dikerjakan dua kali dan tidak menambah konflik. Draf lama tanpa PTK tetap buntu; tidak ada jalur menautkan PTK ke draf yang sudah ada.
+
+### Yang diubah
+
+| File | Isi |
+|---|---|
+| `frontend/src/features/backoffice/jobs.tsx` | Opsi "Tanpa permintaan" dihapus; PTK berlabel wajib; tombol Simpan draft nonaktif tanpa PTK; track otomatis dari PTK (terkunci, berlabel "(otomatis)"); peringatan dengan tautan ke Permintaan tenaga kerja bila unit belum punya PTK disetujui |
+| `tests/e2e/track.spec.ts` | Alur reset form memakai PTK disetujui lewat API; ganti unit: track tetap terkunci dan simpan nonaktif |
+| `docs/handover/uat-template.md` | Langkah UAT lowongan disesuaikan |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| typecheck, lint, Vitest (66) | lulus |
+| Playwright `track.spec.ts` | 6 lulus |
+| Tangkapan layar formulir (unit tanpa PTK disetujui) | peringatan dan tautan tampil benar |
+| Suite Go dan Playwright penuh | Tidak dijalankan ulang (hanya frontend dan satu spec yang berubah) |
+
+### Perbaikan kedua: dialog Undang peserta tidak memuat pelamar workflow track
+
+Ditemukan pemilik saat menguji di PC lain: pelamar yang sudah dipindah ke "Tes Kompetensi" tidak muncul di dialog Undang peserta. Penyebab: dialog memuat `/applications?stage=ujian` (kunci tahap workflow standar), sedangkan workflow track (`seed_track.go`) memakai kunci `tes_kompetensi` (tipe assessment); server undangan sendiri sudah memeriksa tipe tahap assessment. Perbaikan: parameter baru `stageType` pada `GET /applications` (nilai di luar `workflow.StageTypes` 422; query memakai `workflow_stages.type`) dan dialog memakai `stageType=assessment`.
+
+| File | Isi |
+|---|---|
+| `backend/db/queries/recruitment.sql`, `backend/internal/recruitment/applications.go`, `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Filter `stageType` |
+| `frontend/src/features/backoffice/exams.tsx` | Dialog memakai `stageType=assessment` |
+| `backend/internal/app/invite_stage_test.go` | `TestInviteListsAssessmentStageOfTrackWorkflow`: screening tidak muncul, Tes Kompetensi muncul, kunci `ujian` tidak mencakupnya, tipe lain tersaring, tipe tidak dikenal 422, undangan berhasil |
+| `tests/e2e/undang-peserta.spec.ts` | Lewat antarmuka: pelamar tahap Tes Kompetensi muncul di dialog dan dapat diundang |
+
+### Belum dikerjakan
+
+- Penegakan di API (422 bila `requisitionId` kosong) dan penulisan ulang sekitar 20 pemanggilan test backend serta alur E2E yang membuat lowongan tanpa PTK.
+- Jalur menautkan PTK ke draf lama yang sudah ada.
+
+---
+
+## Pengerjaan 17: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

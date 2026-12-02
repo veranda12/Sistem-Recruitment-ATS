@@ -413,7 +413,7 @@ export function ScheduleMonitor() {
   const { id = "" } = useParams();
   const q = useQuery<{ schedule: MonitorSchedule; participants: Participant[]; serverTime: string; testKind: "" | "kraepelin" | "ketelitian" | "sikap" }>(`/exam-schedules/${id}/monitor`);
   const testLabel = q.data?.testKind === "kraepelin" ? "Kraepelin" : q.data?.testKind === "ketelitian" ? "Ketelitian" : q.data?.testKind === "sikap" ? "Sikap Kerja" : "";
-  const apps = useQuery<{ items: Schemas["StaffApplication"][] }>("/applications?stage=ujian&status=active&limit=100");
+  const apps = useQuery<{ items: Schemas["StaffApplication"][] }>("/applications?stageType=assessment&status=active&limit=100");
   const { can } = useSession();
   const toast = useToast();
   const [inviteOpen, setInviteOpen] = useState(false);

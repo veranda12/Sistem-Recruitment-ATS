@@ -87,6 +87,15 @@ test("staf: permintaan MT dari HM, disetujui HR, lowongan dari permintaan itu, d
 
 test("form lowongan kosong lagi setelah lowongan dibuat", async ({ page }) => {
   const slug = `reset-form-${Date.now()}`;
+  const permintaan = `Permintaan reset form ${slug}`;
+  const hm = await Api.login("hm.ops@arunika.example");
+  const dibuat = await hm.call("POST", "/requisitions", {
+    unitCode: "OPS", locationCode: "KRW", title: permintaan, headcount: 2, employmentType: "contract", track: "STAFF", reasonCategory: "penambahan",
+  });
+  expect(dibuat.status).toBe(201);
+  expect((await hm.call("POST", `/requisitions/${dibuat.body.id}/submit`, { version: dibuat.body.version })).status).toBe(200);
+  const hrApi = await Api.login("hr.ops@arunika.example");
+  expect((await hrApi.call("POST", `/requisitions/${dibuat.body.id}/approve`, { version: dibuat.body.version + 1, note: "E2E reset form" })).status).toBe(200);
   await login(page, "hr.ops@arunika.example");
   await page.goto("/staf/lowongan");
   await page.getByRole("button", { name: "Buat lowongan" }).click();
@@ -95,7 +104,12 @@ test("form lowongan kosong lagi setelah lowongan dibuat", async ({ page }) => {
   await form.getByLabel("Slug URL").fill(slug);
   await form.getByLabel("Unit").selectOption({ label: "Operasional Pabrik" });
   await form.getByLabel("Lokasi").selectOption({ label: "Pabrik Karawang" });
-  await form.getByLabel("Track").selectOption("OPERATOR");
+  // PTK wajib: tanpa pilihan, tombol simpan nonaktif dan track mengikuti permintaan.
+  await expect(form.getByLabel("Permintaan tenaga kerja")).toHaveValue("");
+  await expect(form.getByRole("button", { name: "Simpan draft" })).toBeDisabled();
+  await expect(form.getByLabel("Track")).toBeDisabled();
+  await form.getByLabel("Permintaan tenaga kerja").selectOption(dibuat.body.id as string);
+  await expect(form.getByRole("button", { name: "Simpan draft" })).toBeEnabled();
   await form.getByLabel("Deskripsi").fill("Uji reset form.");
   await form.getByLabel("Kualifikasi").fill("Uji reset form.");
   await form.getByRole("button", { name: "Simpan draft" }).click();
@@ -106,6 +120,7 @@ test("form lowongan kosong lagi setelah lowongan dibuat", async ({ page }) => {
   await expect(baru.getByLabel("Slug URL")).toHaveValue("");
   await expect(baru.getByLabel("Unit")).toHaveValue("");
   await expect(baru.getByLabel("Lokasi")).toHaveValue("");
+  await expect(baru.getByLabel("Permintaan tenaga kerja")).toHaveValue("");
   await expect(baru.getByLabel("Deskripsi")).toHaveValue("");
   await expect(baru.getByLabel("Kuota")).toHaveValue("1");
 });
@@ -132,8 +147,9 @@ test("ganti unit membuang permintaan tenaga kerja yang tidak lagi cocok", async 
   await expect(form.getByLabel("Track")).toBeDisabled();
   await form.getByLabel("Unit").selectOption({ label: "Teknologi Informasi" });
   await expect(form.getByLabel("Permintaan tenaga kerja")).toHaveValue("");
-  await expect(form.getByLabel("Track")).toBeEnabled();
+  await expect(form.getByLabel("Track")).toBeDisabled();
   await expect(form.getByLabel("Track")).toHaveValue("");
+  await expect(form.getByRole("button", { name: "Simpan draft" })).toBeDisabled();
 });
 
 test("terbitkan lowongan: tanpa permintaan tenaga kerja ditolak dengan pesan, dari permintaan yang disetujui tampil di portal", async ({ page }) => {

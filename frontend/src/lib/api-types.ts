@@ -1616,7 +1616,10 @@ export interface paths {
             parameters: {
                 query?: {
                     status?: components["schemas"]["ApplicationStatus"];
+                    /** @description Kunci tahap (berbeda antar workflow) */
                     stage?: string;
+                    /** @description Jenis tahap; nilai lain 422. Dipakai undangan ujian (assessment) karena kunci tahap tiap workflow berbeda */
+                    stageType?: "screening" | "interview" | "assessment" | "approval" | "decision" | "terminal";
                     job?: string;
                     /** @description Track lowongan (nilai lain 422) */
                     track?: components["schemas"]["Track"];

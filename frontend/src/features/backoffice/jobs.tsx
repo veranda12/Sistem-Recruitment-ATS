@@ -66,10 +66,7 @@ export function JobsPage() {
     }
   };
 
-  const pilihTrack = (track: string) =>
-    setForm((f) => ({ ...f, track, workflowKey: workflowOf[track] ?? f.workflowKey, minEducation: syaratTrack(track, f.minEducation) }));
-
-  // Memilih permintaan mewarisi track-nya; mengosongkan pilihan melepas track warisan.
+  // Permintaan tenaga kerja wajib: track dan workflow selalu diwarisi dari permintaan yang dipilih.
   const pilihRequisition = (id: string) => {
     const r = reqs.data?.items.find((x) => x.id === id);
     setForm((f) => ({
@@ -82,7 +79,6 @@ export function JobsPage() {
   };
 
   // Permintaan hanya bisa dipilih setelah unit, jadi mengganti unit membuang permintaan yang dipilih beserta track warisannya.
-  // Track yang dipilih manual tidak ikut berubah.
   const gantiUnit = (unitCode: string) =>
     setForm((f) => {
       if (unitCode === f.unitCode) return f;
@@ -93,12 +89,12 @@ export function JobsPage() {
     setBusy(true);
     setErr(null);
     try {
-      // Track tidak dikirim saat lowongan memakai permintaan: server mewarisi track permintaan tersebut.
+      // Track tidak dikirim: server mewarisi track permintaan tenaga kerja.
       await post("/staff/jobs", {
         ...form,
         quota: Number(form.quota),
         requisitionId: form.requisitionId || null,
-        track: form.requisitionId ? undefined : form.track,
+        track: undefined,
         minEducation: form.minEducation || null,
         minGpa: form.minGpa.trim() ? Number(form.minGpa.trim().replace(",", ".")) : null,
       });
@@ -260,10 +256,23 @@ export function JobsPage() {
               </Select>
             )}
           </Field>
-          <Field label="Permintaan tenaga kerja" hint={form.unitCode ? "Opsional. Hanya permintaan yang sudah disetujui di unit yang dipilih." : "Pilih unit dulu."} error={fe.requisitionId}>
-            {({ id, invalid }) => (
-              <Select id={id} invalid={invalid} disabled={!form.unitCode} value={form.requisitionId} onChange={(e) => pilihRequisition(e.target.value)}>
-                <option value="">Tanpa permintaan</option>
+          <Field
+            label="Permintaan tenaga kerja"
+            required
+            error={fe.requisitionId}
+            hint={
+              !form.unitCode
+                ? "Pilih unit dulu."
+                : reqs.loading
+                  ? "Memuat permintaan..."
+                  : disetujui.length
+                    ? "Wajib. Hanya permintaan yang sudah disetujui di unit yang dipilih."
+                    : undefined
+            }
+          >
+            {({ id, invalid, describedBy }) => (
+              <Select id={id} aria-describedby={describedBy} invalid={invalid} disabled={!form.unitCode} value={form.requisitionId} onChange={(e) => pilihRequisition(e.target.value)}>
+                <option value="">Pilih permintaan tenaga kerja</option>
                 {disetujui.map((r) => (
                   <option key={r.id} value={r.id}>
                     {`${r.title} · ${r.headcount} orang · ${trackLabel[r.track]}`}
@@ -272,18 +281,33 @@ export function JobsPage() {
               </Select>
             )}
           </Field>
-          <Field label="Track" required={!form.requisitionId} error={fe.track} hint={form.requisitionId ? "Diwarisi dari permintaan tenaga kerja." : undefined}>
-            {({ id, invalid }) => (
-              <Select id={id} invalid={invalid} disabled={!!form.requisitionId} value={form.track} onChange={(e) => pilihTrack(e.target.value)}>
-                <option value="">Pilih track</option>
-                {Object.entries(trackLabel).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
+          {form.unitCode && !reqs.loading && !reqs.error && disetujui.length === 0 ? (
+            <Alert tone="warning" title="Belum ada permintaan yang disetujui di unit ini">
+              Lowongan hanya dapat dibuat dari permintaan tenaga kerja yang sudah disetujui. Buat permintaannya di{" "}
+              <Link to="/staf/permintaan" className="font-semibold underline">
+                Permintaan tenaga kerja
+              </Link>
+              , lalu minta orang lain yang berwenang menyetujuinya (pemohon tidak dapat menyetujui permintaannya sendiri).
+            </Alert>
+          ) : null}
+          {/* Track tidak diisi manual: selalu mengikuti permintaan tenaga kerja, jadi bukan "(opsional)" seperti Field umumnya. */}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="lowongan-track" className="text-sm font-semibold text-ink">
+              Track <span className="font-normal text-ink-2">(otomatis)</span>
+            </label>
+            <p id="lowongan-track-hint" className="text-[13px] text-ink-2">
+              Mengikuti permintaan tenaga kerja yang dipilih.
+            </p>
+            <Select id="lowongan-track" aria-describedby="lowongan-track-hint" invalid={!!fe.track} disabled value={form.track}>
+              <option value="">Ikut permintaan</option>
+              {Object.entries(trackLabel).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+            {fe.track ? <p className="text-[13px] font-medium text-danger">{fe.track}</p> : null}
+          </div>
           <Field label="Kuota" required error={fe.quota} hint="Jumlah posisi untuk lowongan ini.">
             {({ id, invalid }) => <Input id={id} invalid={invalid} inputMode="numeric" value={form.quota} onChange={(e) => setForm({ ...form, quota: e.target.value })} />}
           </Field>
@@ -331,7 +355,7 @@ export function JobsPage() {
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={() => setCreateOpen(false)}>Batal</Button>
-          <Button variant="primary" busy={busy} onClick={create}>
+          <Button variant="primary" busy={busy} disabled={!form.requisitionId} onClick={create}>
             Simpan draft
           </Button>
         </div>

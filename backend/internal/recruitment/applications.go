@@ -266,7 +266,7 @@ func (h *Handler) ListApplications(c *gin.Context) {
 		return
 	}
 	params := sqlc.ListStaffApplicationsParams{OrgID: h.OrgID, OrgWide: s.OrgWide, UnitIds: s.Units, JobIds: s.Jobs,
-		Status: optStr(c, "status"), StageKey: optStr(c, "stage"), PageSize: size + 1}
+		Status: optStr(c, "status"), StageKey: optStr(c, "stage"), StageType: optStr(c, "stageType"), PageSize: size + 1}
 	switch c.Query("shortlisted") {
 	case "":
 	case "true":
@@ -290,6 +290,12 @@ func (h *Handler) ListApplications(c *gin.Context) {
 	}
 	if st := params.Status; st != nil && !slices.Contains([]string{"active", "withdrawn", "rejected", "hired"}, *st) {
 		platform.Fail(c, platform.ErrValidation(map[string]string{"status": "Status tidak dikenal."}))
+		return
+	}
+	// stageType menyaring menurut jenis tahap (mis. assessment) karena kunci tahap berbeda antar workflow
+	// (standar: ujian; track: tes_kompetensi).
+	if st := params.StageType; st != nil && !slices.Contains(workflow.StageTypes, *st) {
+		platform.Fail(c, platform.ErrValidation(map[string]string{"stageType": "Jenis tahap tidak dikenal."}))
 		return
 	}
 	if t := optStr(c, "track"); t != nil {

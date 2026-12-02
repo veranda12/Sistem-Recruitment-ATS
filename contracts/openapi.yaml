@@ -512,7 +512,8 @@ paths:
       summary: Lamaran dalam scope (deny-by-default di query)
       parameters:
         - { name: status, in: query, schema: { $ref: "#/components/schemas/ApplicationStatus" } }
-        - { name: stage, in: query, schema: { type: string } }
+        - { name: stage, in: query, schema: { type: string }, description: Kunci tahap (berbeda antar workflow) }
+        - { name: stageType, in: query, schema: { type: string, enum: [screening, interview, assessment, approval, decision, terminal] }, description: Jenis tahap; nilai lain 422. Dipakai undangan ujian (assessment) karena kunci tahap tiap workflow berbeda }
         - { name: job, in: query, schema: { type: string, format: uuid } }
         - { name: track, in: query, description: Track lowongan (nilai lain 422), schema: { $ref: "#/components/schemas/Track" } }
         - { name: shortlisted, in: query, description: Hanya lamaran yang di-shortlist, schema: { type: string, enum: ["true"] } }
