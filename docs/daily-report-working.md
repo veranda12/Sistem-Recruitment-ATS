@@ -30,7 +30,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 22 | Pekerjaan 2-6 (Developer 2): Offering Letter + PKWT/PKWTT berversi, persetujuan empat mata, konfirmasi elektronik kandidat, data karyawan terenkripsi, checklist onboarding, gerbang tahap offering | Selesai dan diuji. Di-commit dan di-push di `feat/2-6-offering-onboarding` (di atas 2-5), belum di-merge ke `main`. Migrasi `0034` | 2026-12-02 | Claude (untuk Developer 2) |
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
 | 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
-| 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai dan diuji di lokal (check-all 10/10, Playwright 78, upgrade 29 ke 35). Belum di-push dan belum di-merge | 2026-12-02 | Claude (untuk Developer 2) |
+| 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
 | 26 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
@@ -1690,7 +1690,7 @@ Tanpa perubahan skema, jadi rollback = binary lama. Binary lama yang menjalankan
 
 ### Status
 
-Selesai dan lulus semua gerbang di lokal. Rantai tujuh commit kini berbasis `main` `54b133a` (merge `feat/1-assessment`). Branch lokal `feat/2-*` dipindahkan ke commit baru; **belum di-push** (perlu `--force-with-lease` karena riwayat branch tugas berubah) dan belum di-merge.
+Selesai dan lulus semua gerbang di lokal. Rantai tujuh commit kini berbasis `main` `54b133a` (merge `feat/1-assessment`). Branch `feat/2-*` dipindahkan ke commit baru dan di-push per branch ke `origin` dengan `--force-with-lease` (riwayat branch tugas berubah). **Belum di-merge:** keputusan pemilik (2026-12-02), merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai.
 
 ### Latar
 
@@ -1747,14 +1747,16 @@ Migrasi berikutnya `0036`. Hash lama masih ada di `origin/feat/2-*` sampai branc
 - Nomor migrasi 2-x sekarang `0030` sampai `0035`; berikutnya `0036`. Catatan di `CLAUDE.md` (`main`) bahwa cabang Developer 2 masih memakai `0023` sampai `0028` akan basi setelah merge.
 - Event battery memuat fakta kandidat (di atas). Validasi `rule_field_trigger`: field `assessment.*` hanya sah pada pemicu event.
 - PTK baru wajib JD, kualifikasi, dan lama kontrak (PKWT); kebutuhan >= 10 butuh level Manajemen. Test Assessment yang ada tetap lulus.
+- Riwayat `origin/feat/2-*` ditulis ulang. Salinan lokal lama branch itu disamakan dengan `git fetch origin` lalu `git switch feat/2-x && git reset --hard origin/feat/2-x` (jangan `git pull`: itu menggabungkan riwayat lama dan baru).
 
 ### Rollback
 
-Sebelum push: `git branch -f feat/2-x <hash lama>` (hash di tabel) atau ambil dari `origin/feat/2-*`. Sesudah merge: `git revert -m 1 <merge>` per pekerjaan, mulai dari yang terakhir; migrasi tidak di-rollback (binary lama kompatibel dengan skema baru).
+Branch tugas (sudah ditimpa di `origin`): ambil hash lama dari bundle cadangan (`git fetch <bundle> 'refs/heads/*:refs/remotes/lama/*'`), lalu `git push --force-with-lease origin <hash lama>:refs/heads/feat/2-x`. Sesudah merge: `git revert -m 1 <merge>` per pekerjaan, mulai dari yang terakhir; migrasi tidak di-rollback (binary lama kompatibel dengan skema baru).
 
 ### Belum dikerjakan
 
-- Push `--force-with-lease` ke `origin/feat/2-*` atau langsung merge berurutan ke `main` (menunggu keputusan pemilik), lalu hapus branch tugas.
+- Merge berurutan ke `main` (`--no-ff`, 2-3 sampai 2-8) **sesudah seluruh pekerjaan Developer 2 selesai** (keputusan pemilik 2026-12-02), lalu hapus branch tugas lokal dan remote.
+- Pekerjaan Developer 2 berikutnya bertumpuk di atas `feat/2-8-rule-engine`; migrasi berikutnya `0036`. Bila `main` bergerak lagi sebelum merge, rantai disusun ulang dengan cara yang sama.
 - Memberi tahu Developer 1 sebelum merge.
 
 ---
