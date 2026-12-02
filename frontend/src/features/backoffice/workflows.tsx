@@ -5,6 +5,7 @@ import { fmtDateTime } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, useToast } from "../../ui";
+import { describeCond, opLabel, valueLabel } from "./rules";
 
 type Def = Schemas["WorkflowDefinition"];
 type Stage = Schemas["WorkflowStage"];
@@ -38,7 +39,8 @@ export function WorkflowsPage() {
   );
 }
 
-// Rule editor: kondisi AND sederhana (field/op/value). Rule bersarang 'any' ditampilkan read-only.
+// Rule editor: kondisi AND sederhana (field/op/value). Rule bersarang 'any' ditampilkan read-only. Nilai disimpan
+// sebagai teks di formulir; operator "in" memakai daftar dipisah koma.
 type Cond = { field: string; op: string; value: string };
 function ruleToConds(r: Rule | undefined): Cond[] | null {
   if (!r) return [];
@@ -50,10 +52,68 @@ function condsToRule(cs: Cond[], fields: Detail["catalog"]["fields"]): Rule | un
   if (cs.length === 0) return undefined;
   const leaf = (c: Cond): Rule => {
     const t = fields[c.field]?.type;
-    const value = t === "number" ? Number(c.value) : t === "bool" ? c.value === "true" : c.op === "in" ? c.value.split(",").map((s) => s.trim()) : c.value;
+    const value =
+      c.op === "in" ? c.value.split(",").map((s) => s.trim()).filter(Boolean) : t === "number" ? Number(c.value) : t === "bool" ? c.value === "true" : c.value;
     return { field: c.field, op: c.op as Rule["op"], value };
   };
   return cs.length === 1 ? leaf(cs[0]!) : { all: cs.map(leaf) };
+}
+
+type FieldSpec = Detail["catalog"]["fields"][string];
+type SimStepResult = { stage: string; matched: string; ok: boolean; unmet?: Schemas["UnmetCond"][] };
+
+/** Nilai awal syarat saat field atau operator diganti. */
+const defaultValue = (spec: FieldSpec | undefined): string => (spec?.type === "bool" ? "true" : spec?.values?.[0] ?? "");
+
+/** Input nilai syarat sesuai tipe field: pilihan kode, Ya/Tidak, kotak centang untuk "salah satu dari", atau teks. */
+function CondValue({ spec, op, value, label, onChange }: { spec: FieldSpec | undefined; op: string; value: string; label: string; onChange: (v: string) => void }) {
+  const values = spec?.values ?? [];
+  if (spec?.type === "bool") {
+    return (
+      <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="true">Ya</option>
+        <option value="false">Tidak</option>
+      </Select>
+    );
+  }
+  if (values.length > 0 && op === "in") {
+    const picked = value.split(",").map((s) => s.trim()).filter(Boolean);
+    return (
+      <fieldset aria-label={label} className="flex flex-wrap gap-x-4">
+        {values.map((v) => (
+          <label key={v} className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="h-5 w-5"
+              checked={picked.includes(v)}
+              onChange={(e) => onChange(values.filter((x) => (x === v ? e.target.checked : picked.includes(x))).join(","))}
+            />
+            {valueLabel(v)}
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
+  if (values.length > 0) {
+    return (
+      <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {values.map((v) => (
+          <option key={v} value={v}>
+            {valueLabel(v)}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+  return (
+    <Input
+      aria-label={label}
+      inputMode={spec?.type === "number" ? "decimal" : undefined}
+      placeholder={op === "in" ? "Pisahkan dengan koma" : undefined}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
 }
 
 const stageTypeLabel: Record<string, string> = { screening: "Screening", interview: "Interview", assessment: "Ujian", approval: "Persetujuan", decision: "Keputusan", terminal: "Tahap akhir", mcu: "MCU (gerbang hasil)", offering: "Offering (gerbang kontrak dan onboarding)" };
@@ -71,7 +131,8 @@ export function WorkflowEditor() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
-  const [sim, setSim] = useState<{ score: string; manual: boolean; result: string | null }>({ score: "80", manual: false, result: null });
+  const [sim, setSim] = useState<{ score: string; manual: boolean; result: string | null; unmet: string[] }>({ score: "80", manual: false, result: null, unmet: [] });
+  const [cand, setCand] = useState<Record<string, string>>({});
   const [publishOpen, setPublishOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [rollback, setRollback] = useState<{ id: string; no: number } | null>(null);
@@ -124,16 +185,29 @@ export function WorkflowEditor() {
     });
   const simulate = () =>
     wrap(async () => {
-      const facts: Record<string, unknown> = { "assessment.status": "released" };
+      // Fakta kandidat contoh: kosong = data tidak ada (syarat yang memakainya tidak terpenuhi).
+      const candFacts: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(cand)) {
+        const spec = fields[k];
+        if (v === "" || !spec) continue;
+        candFacts[k] = spec.type === "number" ? Number(v) : spec.type === "bool" ? v === "true" : v;
+      }
+      const facts: Record<string, unknown> = { ...candFacts, "assessment.status": "released" };
       if (sim.manual) facts["assessment.pending_manual"] = true;
       else if (sim.score !== "") facts["assessment.score"] = Number(sim.score);
       const examStage = def!.stages.find((s) => s.type === "assessment");
       const path = examStage ? def!.edges.find((e) => e.to === examStage.key && e.trigger === "manual") : undefined;
-      const steps = [...(path ? [{ kind: "manual", to: path.to }] : []), { kind: "event", event: "assessment.released", facts }];
-      const r = await post<{ steps: { stage: string; matched: string; ok: boolean }[] }>(`/workflows/${id}/simulate`, { definition: def, steps });
+      const steps = [...(path ? [{ kind: "manual", to: path.to, facts: candFacts }] : []), { kind: "event", event: "assessment.released", facts }];
+      const r = await post<{ steps: SimStepResult[] }>(`/workflows/${id}/simulate`, { definition: def, steps });
+      const nameOf = (k: string) => def!.stages.find((s) => s.key === k)?.name ?? k;
+      const failed = r.steps.find((x) => !x.ok);
       const last = r.steps[r.steps.length - 1]!;
-      const st = def!.stages.find((s) => s.key === last.stage);
-      setSim((s) => ({ ...s, result: `${r.steps.map((x) => def!.stages.find((s2) => s2.key === x.stage)?.name ?? x.stage).join(" > ")}. Berakhir di ${st?.name ?? last.stage} (${last.matched}).` }));
+      const trail = r.steps.map((x) => nameOf(x.stage)).join(" > ");
+      setSim((s) => ({
+        ...s,
+        result: failed ? `${trail}. Berhenti di ${nameOf(failed.stage)}: ${failed.matched}.` : `${trail}. Berakhir di ${nameOf(last.stage)} (${last.matched}).`,
+        unmet: (failed?.unmet ?? []).map(describeCond),
+      }));
     });
   const publish = () =>
     wrap(async () => {
@@ -154,6 +228,11 @@ export function WorkflowEditor() {
 
   const fields = q.data?.catalog.fields ?? {};
   const opsFor = (f: string) => q.data?.catalog.ops[fields[f]?.type ?? "string"] ?? [];
+  // Field yang tersedia untuk pemicu transisi: fakta ujian hanya pada event hasil ujian, hasil persetujuan hanya pada pemicu
+  // persetujuan. Field yang sudah dipakai tetap ditampilkan agar temuan validasinya bisa diperbaiki.
+  const fieldsFor = (trigger: string, current?: string) =>
+    Object.keys(fields).filter((f) => f === current || !fields[f]?.triggers?.length || fields[f]!.triggers!.includes(trigger));
+  const candidateFields = Object.keys(fields).filter((f) => !fields[f]?.triggers?.length);
 
   return (
     <PageState loading={q.loading} error={q.error} onRetry={q.reload}>
@@ -344,23 +423,49 @@ export function WorkflowEditor() {
                             <>
                               {conds.map((c, k) => (
                                 <div key={k} className="mt-2 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
-                                  <Select aria-label={`Field syarat ${k + 1}`} value={c.field} onChange={(ev) => setEdge(i, { when: condsToRule(conds.map((x, m) => (m === k ? { ...x, field: ev.target.value, op: opsFor(ev.target.value)[0] ?? "eq" } : x)), fields) })}>
-                                    {Object.keys(fields).map((f) => (
-                                      <option key={f} value={f}>{f}</option>
+                                  <Select
+                                    aria-label={`Field syarat ${k + 1}`}
+                                    value={c.field}
+                                    onChange={(ev) =>
+                                      setEdge(i, { when: condsToRule(conds.map((x, m) => (m === k ? { field: ev.target.value, op: opsFor(ev.target.value)[0] ?? "eq", value: defaultValue(fields[ev.target.value]) } : x)), fields) })
+                                    }
+                                  >
+                                    {fieldsFor(e.trigger, c.field).map((f) => (
+                                      <option key={f} value={f}>{fields[f]?.label ?? f}</option>
                                     ))}
                                   </Select>
-                                  <Select aria-label={`Operator syarat ${k + 1}`} value={c.op} onChange={(ev) => setEdge(i, { when: condsToRule(conds.map((x, m) => (m === k ? { ...x, op: ev.target.value } : x)), fields) })}>
+                                  <Select
+                                    aria-label={`Operator syarat ${k + 1}`}
+                                    value={c.op}
+                                    onChange={(ev) =>
+                                      setEdge(i, { when: condsToRule(conds.map((x, m) => (m === k ? { ...x, op: ev.target.value, value: (ev.target.value === "in") === (x.op === "in") ? x.value : defaultValue(fields[x.field]) } : x)), fields) })
+                                    }
+                                  >
                                     {opsFor(c.field).map((o) => (
-                                      <option key={o} value={o}>{o}</option>
+                                      <option key={o} value={o}>{opLabel[o] ?? o}</option>
                                     ))}
                                   </Select>
-                                  <Input aria-label={`Nilai syarat ${k + 1}`} value={c.value} onChange={(ev) => setEdge(i, { when: condsToRule(conds.map((x, m) => (m === k ? { ...x, value: ev.target.value } : x)), fields) })} />
+                                  <CondValue
+                                    spec={fields[c.field]}
+                                    op={c.op}
+                                    value={c.value}
+                                    label={`Nilai syarat ${k + 1}`}
+                                    onChange={(v) => setEdge(i, { when: condsToRule(conds.map((x, m) => (m === k ? { ...x, value: v } : x)), fields) })}
+                                  />
                                   <Button type="button" variant="ghost" onClick={() => setEdge(i, { when: condsToRule(conds.filter((_, m) => m !== k), fields) })}>
                                     Hapus syarat
                                   </Button>
                                 </div>
                               ))}
-                              <Button type="button" size="sm" className="mt-2" onClick={() => setEdge(i, { when: condsToRule([...conds, { field: "assessment.score", op: "gte", value: "75" }], fields) })}>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="mt-2"
+                                onClick={() => {
+                                  const f = fieldsFor(e.trigger)[0] ?? "assessment.score";
+                                  setEdge(i, { when: condsToRule([...conds, { field: f, op: opsFor(f)[0] ?? "eq", value: defaultValue(fields[f]) }], fields) });
+                                }}
+                              >
                                 Tambah syarat
                               </Button>
                             </>
@@ -385,8 +490,46 @@ export function WorkflowEditor() {
           </fieldset>
 
           <section className="mt-8 rounded-md border border-line bg-surface p-4">
-            <h2 className="mb-2 text-[20px]">Simulasi hasil ujian</h2>
-            <p className="mb-3 text-sm text-ink-2">Memakai evaluator yang sama dengan sistem, tanpa mengubah data.</p>
+            <h2 className="mb-2 text-[20px]">Simulasi lamaran</h2>
+            <p className="mb-3 text-sm text-ink-2">
+              Lamaran contoh dipindahkan dari tahap awal ke tahap ujian, lalu hasil ujian dirilis. Memakai evaluator yang sama dengan sistem, tanpa
+              mengubah data. Data kandidat yang dikosongkan dianggap tidak ada, sehingga syarat yang memakainya tidak terpenuhi.
+            </p>
+            <fieldset className="mb-4">
+              <legend className="mb-2 text-sm font-semibold">Data kandidat contoh</legend>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {candidateFields.map((f) => {
+                  const spec = fields[f]!;
+                  const v = cand[f] ?? "";
+                  const set = (x: string) => setCand((c) => ({ ...c, [f]: x }));
+                  return (
+                    <Field key={f} label={spec.label}>
+                      {({ id: fid }) =>
+                        spec.type === "bool" || spec.values?.length ? (
+                          <Select id={fid} value={v} onChange={(e) => set(e.target.value)}>
+                            <option value="">Tidak ada data</option>
+                            {spec.type === "bool" ? (
+                              <>
+                                <option value="true">Ya</option>
+                                <option value="false">Tidak</option>
+                              </>
+                            ) : (
+                              spec.values!.map((x) => (
+                                <option key={x} value={x}>
+                                  {valueLabel(x)}
+                                </option>
+                              ))
+                            )}
+                          </Select>
+                        ) : (
+                          <Input id={fid} inputMode={spec.type === "number" ? "decimal" : undefined} value={v} onChange={(e) => set(e.target.value)} />
+                        )
+                      }
+                    </Field>
+                  );
+                })}
+              </div>
+            </fieldset>
             <div className="flex flex-wrap items-end gap-3">
               <Field label="Nilai">{({ id: fid }) => <Input id={fid} inputMode="decimal" className="w-28" value={sim.score} disabled={sim.manual} onChange={(e) => setSim({ ...sim, score: e.target.value })} />}</Field>
               <label className="flex min-h-11 items-center gap-2">
@@ -397,9 +540,19 @@ export function WorkflowEditor() {
                 Jalankan simulasi
               </Button>
             </div>
-            <p aria-live="polite" className="mt-3 text-[15px]">
+            <div aria-live="polite" className="mt-3 text-[15px]">
               {sim.result}
-            </p>
+              {sim.unmet.length > 0 ? (
+                <>
+                  <p className="mt-1">Syarat belum terpenuhi:</p>
+                  <ul className="list-disc pl-5">
+                    {sim.unmet.map((u, k) => (
+                      <li key={k}>{u}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
           </section>
 
           <section className="mt-8">

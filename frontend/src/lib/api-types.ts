@@ -2037,7 +2037,7 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Error"];
-                /** @description stale_version | transition_not_allowed | guard_failed | application_inactive */
+                /** @description stale_version | transition_not_allowed | guard_failed | application_inactive | history_review_pending | mcu_required | offer_required. guard_failed memuat error.details.unmet (array UnmetCond): syarat transisi yang belum terpenuhi, tanpa nilai data kandidat */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2405,6 +2405,8 @@ export interface paths {
                                 edgeId?: string;
                                 matched: string;
                                 ok: boolean;
+                                /** @description Syarat transisi manual yang tidak terpenuhi oleh fakta simulasi */
+                                unmet?: components["schemas"]["UnmetCond"][];
                             }[];
                         };
                     };
@@ -11260,6 +11262,14 @@ export interface components {
             op?: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in";
             value?: unknown;
         };
+        /** @description Satu syarat rule yang belum terpenuhi (pekerjaan 2-8). Value adalah nilai syarat, bukan nilai milik kandidat */
+        UnmetCond: {
+            field: string;
+            label: string;
+            /** @enum {string} */
+            op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in";
+            value: unknown;
+        };
         WorkflowStage: {
             key: string;
             name: string;
@@ -11306,6 +11316,7 @@ export interface components {
             kind: "manual" | "event" | "approval" | "reject";
             to?: string;
             event?: string;
+            /** @description Fakta simulasi per kunci field katalog, mis. candidate.age (angka), education.level (kode jenjang), candidate.city (teks) */
             facts?: {
                 [key: string]: unknown;
             };
@@ -11344,10 +11355,15 @@ export interface components {
                 stageTypes: string[];
                 triggers: string[];
                 events: string[];
+                /** @description Allowlist field fakta rule. type: number | string (kode tetap) | bool | ordinal (kode berurutan rendah ke tinggi) | text (teks bebas, tanpa membedakan huruf besar/kecil). personal = data pribadi kandidat (nilai tidak disimpan di bukti transisi). triggers = pemicu yang membawa fakta; kosong = semua */
                 fields: {
                     [key: string]: {
-                        type: string;
+                        /** @enum {string} */
+                        type: "number" | "string" | "bool" | "ordinal" | "text";
+                        label: string;
                         values?: string[];
+                        personal?: boolean;
+                        triggers?: string[];
                     };
                 };
                 ops: {

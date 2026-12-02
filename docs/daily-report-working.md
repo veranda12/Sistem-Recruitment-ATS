@@ -29,7 +29,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 21 | Pekerjaan 2-5 (Developer 2): tahap MCU nyata, klinik, rujukan + surat kandidat, hasil tanpa diagnosis, gerbang tahap, akses terbatas + audit | Selesai dan diuji. Di-commit dan di-push di `feat/2-5-mcu` (di atas 2-4), belum di-merge ke `main`. Migrasi `0033` | 2026-12-01 | Claude (untuk Developer 2) |
 | 22 | Pekerjaan 2-6 (Developer 2): Offering Letter + PKWT/PKWTT berversi, persetujuan empat mata, konfirmasi elektronik kandidat, data karyawan terenkripsi, checklist onboarding, gerbang tahap offering | Selesai dan diuji. Di-commit dan di-push di `feat/2-6-offering-onboarding` (di atas 2-5), belum di-merge ke `main`. Migrasi `0034` | 2026-12-02 | Claude (untuk Developer 2) |
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
-| 24 | (belum diisi) | | | |
+| 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
+| 25 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1599,6 +1600,91 @@ Binary lama di skema 28 tetap jalan: tabel baru tidak dibaca, izin baru diabaika
 
 ---
 
-## Pengerjaan 24: (belum diisi)
+## Pengerjaan 24: Pekerjaan 2-8, rule engine diperluas dengan data kandidat, lowongan, histori, dan MCU (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-8-rule-engine`, **bertumpuk di atas `feat/2-7-migrasi-hris`** (rantai 2-3, 2-2, 2-4, 2-5, 2-6, 2-7), **tanpa migrasi**: migrasi terakhir tetap `0035`, berikutnya `0036`. Urutan merge: 2-3, 2-2, 2-4, 2-5, 2-6, 2-7, 2-8. Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-8; BRD K-01, 8.4. Belum di-commit (menunggu perintah pemilik).
+
+### Kondisi sebelum pekerjaan ini
+
+| Temuan | Bukti | Dampak |
+|---|---|---|
+| Allowlist rule hanya 5 field ujian/persetujuan | `internal/workflow/rules.go` | Syarat pendidikan, usia, domisili, histori, track tidak bisa dibuat tanpa coding (K-01) |
+| Transisi manual tidak membawa fakta | `Transition` mengirim `Command` tanpa `Facts` | Syarat apa pun pada transisi manual selalu `guard_failed` |
+| Event ujian hanya membawa fakta ujian | `app/worker.go` | Cabang otomatis tidak bisa memakai data kandidat |
+| `input_summary` menyimpan semua fakta allowlist | `engine.go summarize` | Bila fakta pribadi ditambah tanpa pembeda, nilainya masuk tabel bukti yang tidak dapat dianonimkan |
+
+### Keputusan (disetujui pemilik, R1 sampai R10)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| R1 | Sumber data kandidat | Snapshot profil saat melamar (`application_snapshots`), bukan profil terkini. Lowongan dan histori dihitung saat perintah dijalankan |
+| R2 | Field baru | `job.track`, `education.level`, `education.gpa`, `education.major`, `education.meets_job_minimum`, `candidate.age`, `candidate.city`, `candidate.experience_months`, `history.category`, `history.former_employee`, `history.no_show_count`. Tambahan di luar daftar rencana: `mcu.fit_status`, karena `modules.md` (2-5) sudah menjanjikannya untuk 2-8 |
+| R3 | Tipe `ordinal` | Jenjang SMA_SMK < D3 < S1_D4 < S2 < S3 dengan operator urutan; D4 setara S1, "Lainnya" tidak diakui (sama dengan `profileLevelRank`) |
+| R4 | Tipe `text` | Domisili dan jurusan: eq/neq/in tanpa membedakan huruf besar/kecil dan spasi; tanpa "mengandung" atau regex; maks 100 karakter per nilai, maks 50 nilai |
+| R5 | Data kosong | Tetap tidak memenuhi syarat apa pun (termasuk `neq`) |
+| R6 | Pemuat fakta | `recruitment.RuleFacts` dipasang sebagai `Command.LoadFacts`; engine memanggilnya sesudah lamaran dikunci untuk manual/event/approval. Fakta dari caller (hasil ujian) tidak ditimpa. Paket `workflow` tetap tidak mengimpor `recruitment` |
+| R7 | Privasi bukti | Field bertanda `personal`; `input_summary` hanya menyimpan nilai field nonpribadi, field pribadi yang dipakai rule dicatat namanya (`personalFieldsEvaluated`) |
+| R8 | Penjelasan gagal | 409 `guard_failed` dengan `details.unmet` (field, label, operator, nilai syarat), tanpa nilai kandidat; dialog pindah tahap menampilkannya |
+| R9 | Simulasi | Editor menerima *Data kandidat contoh*; hasil simulasi menyebutkan syarat yang gagal |
+| R10 | Tanpa migrasi | Semua fakta dihitung dari data yang sudah ada |
+
+### Keputusan desain tambahan
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Field per pemicu | Fakta ujian hanya ada pada event hasil ujian dan `approval.outcome` hanya pada pemicu approval. Rule lain yang memakainya tidak pernah terpenuhi, jadi validasi menolaknya (`rule_field_trigger`) dan editor hanya menawarkan field yang tersedia. Workflow tersimpan yang sudah memakai kombinasi itu (tidak ada di seed) akan tampil dengan temuan validasi saat dibuka |
+| D2 | `mcu.fit_status` | Hasil terbaik yang masih berlaku (fit, lalu fit_restricted, lalu unfit), sama dengan gerbang tahap MCU (`McuGateSatisfied` = EXISTS hasil fit yang berlaku). Konsekuensi: hasil unfit yang lebih baru tidak membatalkan hasil fit lama yang masih berlaku; perilaku ini milik gerbang 2-5 dan dicatat untuk ditinjau HR/HSE |
+| D3 | Kategori histori | Dihitung ulang saat transisi dengan evaluator 2-2 (`evaluateHistory`), bukan kategori saat melamar; no-show = jumlah alasan R-H3 dalam masa cooldown |
+| D4 | Perhitungan | Usia = tahun penuh pada tanggal zona waktu organisasi. Pengalaman = bulan penuh dari periode yang digabung bila tumpang tindih; pengalaman tanpa tanggal selesai dan bukan saat ini tidak dihitung; tanpa pengalaman = fakta kosong. Jenjang/IPK/jurusan diambil dari riwayat jenjang tertinggi dengan IPK terbaik, lalu tahun lulus terbaru |
+| D5 | Simulasi `manual` | Pesan dipisah: "transisi manual tidak tersedia" vs "syarat transisi manual belum terpenuhi" + `unmet` |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/internal/workflow/rules.go` | Diubah | Katalog berlabel (`label`, `personal`, `triggers`), tipe `ordinal`/`text`, `NormalizeText`, `Unmet`, `RuleFields` |
+| `backend/internal/workflow/{engine,service,definition}.go` | Diubah | `Command.LoadFacts`, `FactLoader`, `UnmetCond`/`DescribeUnmet`, `guard_failed` + `details.unmet`, ringkasan tanpa nilai pribadi, `unmet` di simulasi, validasi `rule_field_trigger` |
+| `backend/internal/workflow/rules_test.go` | Baru | Unit: ordinal, teks, unmet, ringkasan, validasi pemicu, simulasi |
+| `backend/internal/recruitment/rulefacts.go` (+ `rulefacts_test.go`) | Baru | `RuleFacts`, `profileFacts`, `ageOn`, `experienceMonths` |
+| `backend/db/queries/recruitment.sql`, `backend/db/sqlc/*` | Diubah / generate | `GetApplicationRuleSource`, `LatestValidMcuFitStatus` |
+| `backend/internal/recruitment/applications.go`, `backend/internal/app/worker.go` | Diubah | `LoadFacts = RuleFacts` untuk transisi staf dan event hasil ujian |
+| `backend/internal/app/rule_engine_test.go` (baru), `mcu_test.go` | Test | `TestRuleEngineCandidateFacts`, asersi `mcu.fit_status` |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Katalog field (tipe, label, personal, triggers), `UnmetCond`, `unmet` di simulasi, keterangan `guard_failed` |
+| `frontend/src/features/backoffice/rules.tsx` | Baru | Label operator/nilai, `UnmetList`, `unmetOf` |
+| `frontend/src/features/backoffice/{workflows,applications}.tsx` | Diubah | Editor syarat berlabel per pemicu dengan input nilai sesuai tipe; *Simulasi lamaran* + data kandidat contoh; dialog pindah tahap menampilkan syarat yang belum terpenuhi |
+| `tests/e2e/rules.spec.ts` (baru), `tests/e2e/screens.spec.ts` | Test | 2 E2E; judul simulasi menjadi *Simulasi lamaran* |
+| `docs/product/{modules,assumptions,privacy,plan}.md`, `docs/architecture/erd.md`, `docs/handover/{admin-manual,user-guide,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Termasuk UAT 45-46 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `internal/workflow` (`TestOrdinalEducation`, `TestTextCaseInsensitive`, `TestUnmetAndRuleFields`, `TestSummarizeOmitsPersonalValues`, `TestRuleFieldTriggerValidation`, `TestSimulateReportsUnmet`) dan `internal/recruitment` (`TestAgeOn`, `TestExperienceMonthsMergesOverlap`, `TestProfileFacts`) | lulus |
+| Integrasi DB riil `TestRuleEngineCandidateFacts`: katalog (ordinal, label, personal, triggers, operator text), simulasi menolak nilai ujian di transisi manual (`rule_field_trigger`), simulasi melaporkan hanya syarat usia, publish workflow bersyarat, lolos dengan domisili beda huruf/spasi, `input_summary` tanpa nilai pribadi, gagal usia dengan `details.unmet` tanpa nilai kandidat, snapshot tidak berubah walau profil diubah, dua syarat gagal (jenjang "Lainnya" + domisili), fakta lengkap (jenjang, jurusan, usia, histori HIJAU, eks-karyawan, no-show, pengalaman kosong), cabang event menurut pendidikan (SMK ke review, D3 ke interview), tanpa pemuat fakta jatuh aman ke cabang berikutnya. `TestMcuReferralResultAndGate`: `mcu.fit_status` unfit, tetap unfit saat hasil ulang kedaluwarsa, fit_restricted saat berlaku | lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (gofmt, vet, go test DB riil, build backend, kontrak + typecheck, lint, Vitest 52, build frontend). `sqlc diff` dijalankan manual dengan `tools/sqlc/sqlc.exe`: exit 0. Total 170 fungsi test Go |
+| Playwright penuh tanpa `cv.spec.ts` (DB `ats_e2e`) | 71 lulus (69 sebelumnya + 2 `rules.spec.ts`) |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 ke 28, dirty=false, data utuh (9,8,2,4); DB uji dihapus sesudahnya |
+
+### Rollback
+
+Tanpa perubahan skema, jadi rollback = binary lama. Binary lama yang menjalankan workflow ber-field baru menilai syarat itu tidak terpenuhi (field tak dikenal), sehingga transisi tertahan, bukan lolos; cabang default tetap jalan. Workflow yang diterbitkan dengan field baru sebaiknya diaktifkan kembali ke versi lama (`rollback`) bila binary diturunkan. Ringkasan bukti yang sudah tertulis tetap sah dibaca binary lama.
+
+### Catatan untuk Developer 1 (wilayah ujian)
+
+- Worker event `exam.TopicReleased` kini memasang `LoadFacts: recruitment.RuleFacts`. `exam.ReleasedFacts` tidak diubah; fakta ujian tetap menang atas fakta lain. Rule pada cabang hasil ujian sekarang boleh memakai data kandidat.
+- Validasi baru `rule_field_trigger`: field `assessment.*` hanya sah pada pemicu event. Workflow ujian yang memakai nilai ujian di transisi manual (tidak ada di seed) akan menampilkan temuan validasi.
+- Rule perangkat dan sesi ujian (BRD 8.4) tetap di wilayah ujian dan tidak dibuat di sini.
+
+### Belum dikerjakan
+
+- Commit + push (menunggu perintah pemilik), lalu merge berurutan sampai 2-8 (tanpa PR dulu); sesudah masuk `main` semua branch tugas dihapus.
+- Editor grup syarat bertingkat ("salah satu dari kelompok syarat"); struktur `any` tetap tersimpan tetapi hanya dapat dibaca di formulir.
+- Master kota/jurusan, persetujuan sebelum publish workflow, publish terjadwal, tahap paralel.
+
+---
+
+## Pengerjaan 25: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

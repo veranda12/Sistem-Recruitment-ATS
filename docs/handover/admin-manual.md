@@ -35,6 +35,14 @@ Fitur mati secara bawaan. Untuk mengaktifkan: (1) pasang Ollama di server lokal 
 - **Token integrasi** (`credentials.manage`): *Buat token* untuk setiap sistem HRIS (beri nama yang jelas, mis. lingkungannya). Token tampil sekali; serahkan ke tim HRIS lewat saluran aman. HRIS memanggil `GET /api/v1/integrations/hris/items` dan `POST /api/v1/integrations/hris/items/{ref}/result` dengan header `Authorization: Bearer <token>` (kontrak lengkap di `contracts/openapi.yaml`, tag `integrasi`). *Cabut* berlaku seketika; buat token baru untuk rotasi, lalu cabut yang lama setelah HRIS beralih.
 - Berkas dan API migrasi memuat data pribadi lengkap dan menolak (503) bila Redis tidak tersedia selama `STRICT_SENSITIVE_LIMITS=true`. Pakai Redis di instalasi yang memakai fitur ini.
 
+## Syarat transisi workflow (`/staf/workflow/:id`)
+
+- Setiap transisi dapat diberi syarat (semua harus terpenuhi). Field yang ditawarkan menyesuaikan pemicu: nilai ujian hanya pada *Event hasil ujian*, hasil persetujuan hanya pada *Hasil persetujuan*, data kandidat (jenjang, IPK, jurusan, usia, domisili, lama pengalaman, kategori histori, eks-karyawan, no-show, hasil MCU) dan track lowongan pada semua pemicu.
+- Data kandidat dibaca dari **profil saat melamar** (snapshot), bukan profil terkini. Kandidat yang memperbarui pendidikan sesudah melamar tetap dinilai dengan data lama; bila perlu, staf memutus secara manual.
+- Domisili dan jurusan adalah teks bebas dari profil: dibandingkan tanpa membedakan huruf besar/kecil, tetapi salah ketik di profil membuat syarat tidak terpenuhi. Tulis variasi nama yang umum di daftar *salah satu dari* (mis. `Karawang, Kabupaten Karawang`).
+- Data kosong selalu dianggap tidak memenuhi syarat. Uji dulu di *Simulasi lamaran* dengan *Data kandidat contoh* sebelum menerbitkan; simulasi menyebutkan syarat mana yang belum terpenuhi.
+- Saat staf memindahkan lamaran dan syarat gagal, dialog menampilkan daftar syarat yang belum terpenuhi (tanpa nilai milik kandidat).
+
 ## Komunikasi dan antrean (`/staf/komunikasi`)
 
 Riwayat email, event gagal permanen (dead-letter) dengan *Coba lagi* (teraudit). Status *Perlu rekonsiliasi* = pengiriman ambigu; cek log SMTP sebelum mengirim ulang manual.

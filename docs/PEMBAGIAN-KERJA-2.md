@@ -17,7 +17,7 @@ Status per 2026-11-30: `main` = `462f12a` (Paket 1–6 selesai: track/PTK/kuota,
 | 2-5 | Tahap MCU nyata (jadwal, hasil, dokumen, keputusan). **Selesai** di `feat/2-5-mcu` (bertumpuk di atas 2-4), migrasi 0033 (daily report Pengerjaan 21). R-H4 tetap menunggu pengesahan HR/Legal/HSE | Bab 4 tahap 4 | 1 minggu | Bebas |
 | 2-6 | Offering/PKWT dengan template berversi + checklist onboarding. **Selesai** di `feat/2-6-offering-onboarding` (bertumpuk di atas 2-5), migrasi 0034 (daily report Pengerjaan 22). Konfirmasi elektronik, bukan TTE | Tahap 5–6 | 1,5 minggu | Setelah 2-5 |
 | 2-7 | Migrasi ke HRIS: ekspor CSV/API idempoten untuk kandidat diterima. **Selesai** di `feat/2-7-migrasi-hris` (bertumpuk di atas 2-6), migrasi 0035 (daily report Pengerjaan 23). Berkas CSV + API tarik bertoken; konektor dorong belum | K-10, UAT-14 | 1–1,5 minggu | Setelah 2-6 |
-| 2-8 | Rule engine diperluas (field pendidikan, histori, track, usia, domisili, dll.) | K-01 | 1 minggu | Bebas |
+| 2-8 | Rule engine diperluas (field pendidikan, histori, track, usia, domisili, dll.). **Selesai** di `feat/2-8-rule-engine` (bertumpuk di atas 2-7), tanpa migrasi (daily report Pengerjaan 24). Fakta dari snapshot profil saat melamar; rule perangkat/sesi ujian tetap wilayah Developer 1 | K-01 | 1 minggu | Bebas |
 | 2-9 | Track sebagai master data yang dapat ditambah admin (saat ini CHECK tetap tiga nilai) | Bab 3 | 3–5 hari | Terakhir (menyentuh banyak tempat) |
 | 2-10 | Privasi dan kepatuhan: consent/DSAR, bounce/complaint email, SBOM, dokumen VAPT; talent pool dapat dipakai staf; pengumuman lewat email/WhatsApp | Bab 7, 2.1 | 1,5–2 minggu | Bebas |
 

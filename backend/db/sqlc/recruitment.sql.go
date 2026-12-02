@@ -255,6 +255,44 @@ func (q *Queries) GetApplicationByJobCandidate(ctx context.Context, arg GetAppli
 	return i, err
 }
 
+const getApplicationRuleSource = `-- name: GetApplicationRuleSource :one
+SELECT a.id, a.org_id, a.candidate_user_id, j.track AS job_track, j.min_education, j.min_gpa, o.timezone,
+       s.profile AS snapshot
+FROM job_applications a
+JOIN job_openings j ON j.id = a.job_id
+JOIN organizations o ON o.id = a.org_id
+LEFT JOIN application_snapshots s ON s.application_id = a.id
+WHERE a.id = $1
+`
+
+type GetApplicationRuleSourceRow struct {
+	ID              uuid.UUID       `json:"id"`
+	OrgID           uuid.UUID       `json:"orgId"`
+	CandidateUserID uuid.UUID       `json:"candidateUserId"`
+	JobTrack        string          `json:"jobTrack"`
+	MinEducation    *string         `json:"minEducation"`
+	MinGpa          *float64        `json:"minGpa"`
+	Timezone        string          `json:"timezone"`
+	Snapshot        json.RawMessage `json:"snapshot"`
+}
+
+// Bahan fakta rule workflow (pekerjaan 2-8): lowongan, zona waktu organisasi, dan snapshot profil saat melamar.
+func (q *Queries) GetApplicationRuleSource(ctx context.Context, id uuid.UUID) (GetApplicationRuleSourceRow, error) {
+	row := q.db.QueryRow(ctx, getApplicationRuleSource, id)
+	var i GetApplicationRuleSourceRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.CandidateUserID,
+		&i.JobTrack,
+		&i.MinEducation,
+		&i.MinGpa,
+		&i.Timezone,
+		&i.Snapshot,
+	)
+	return i, err
+}
+
 const getApplicationSnapshot = `-- name: GetApplicationSnapshot :one
 SELECT application_id, profile, captured_at FROM application_snapshots WHERE application_id = $1
 `
@@ -588,6 +626,22 @@ func (q *Queries) InsertTransition(ctx context.Context, arg InsertTransitionPara
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const latestValidMcuFitStatus = `-- name: LatestValidMcuFitStatus :one
+SELECT fit_status::text FROM mcu_referrals
+WHERE application_id = $1 AND status = 'completed' AND (result_valid_until IS NULL OR result_valid_until >= current_date)
+ORDER BY CASE fit_status WHEN 'fit' THEN 1 WHEN 'fit_restricted' THEN 2 ELSE 3 END, examined_on DESC
+LIMIT 1
+`
+
+// Fakta rule mcu.fit_status (pekerjaan 2-8): hasil terbaik yang masih berlaku (tanggal database). Sama dengan gerbang tahap
+// mcu (McuGateSatisfied): gerbang terbuka tepat ketika fakta ini fit atau fit_restricted.
+func (q *Queries) LatestValidMcuFitStatus(ctx context.Context, applicationID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, latestValidMcuFitStatus, applicationID)
+	var fit_status string
+	err := row.Scan(&fit_status)
+	return fit_status, err
 }
 
 const listAssignableRecruiters = `-- name: ListAssignableRecruiters :many

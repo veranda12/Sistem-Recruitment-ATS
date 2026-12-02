@@ -30,7 +30,7 @@ test("screenshot tinjauan", async ({ page }) => {
   }
   await page.goto("/staf/workflow");
   await page.getByRole("link", { name: "Rekrutmen Standar" }).click();
-  await page.getByText("Simulasi hasil ujian").waitFor();
+  await page.getByText("Simulasi lamaran").waitFor();
   await page.screenshot({ path: shot("workflow"), fullPage: true });
 });
 
@@ -54,7 +54,7 @@ test("screenshot halaman baru", async ({ page }) => {
     }
     await page.goto("/staf/workflow");
     await page.getByRole("link", { name: "Rekrutmen Standar" }).click();
-    await page.getByText("Simulasi hasil ujian").waitFor();
+    await page.getByText("Simulasi lamaran").waitFor();
     await page.screenshot({ path: shot(`workflow-${width}`), fullPage: true });
   }
 });

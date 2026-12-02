@@ -6,7 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"ats/db/sqlc"
+	"ats/internal/platform"
+	"ats/internal/recruitment"
+
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Pekerjaan 2-5 (BRD tahap 4, 7, 8.5, UAT-22): klinik MCU, rujukan + surat untuk kandidat, hasil tanpa diagnosis,
@@ -110,6 +115,7 @@ func TestMcuReferralResultAndGate(t *testing.T) {
 		t.Fatalf("unfit tidak menolak otomatis: %v", v)
 	}
 	expectErrCode(t, e.moveTo(t, hr, app, "offering"), 409, "mcu_required", "unfit tidak membuka gerbang")
+	e.expectMcuFact(t, app, "unfit")
 	if n := e.count(`SELECT count(*) FROM audit_logs WHERE action = 'mcu.result_record' AND detail::text LIKE '%unfit%'`); n != 0 {
 		t.Fatal("audit tidak memuat status kelayakan")
 	}
@@ -122,13 +128,31 @@ func TestMcuReferralResultAndGate(t *testing.T) {
 	expect(t, hr.do("POST", "/mcu/"+ref2+"/result", map[string]any{"fitStatus": "fit_restricted", "restrictionSummary": "Tidak bekerja di ketinggian",
 		"examinedOn": time.Now().AddDate(0, 0, -10).Format("2006-01-02"), "resultValidUntil": kemarin, "authorizedRef": "KSA/MCU/2026/002", "version": 1}), 200, "hasil kedaluwarsa")
 	expectErrCode(t, e.moveTo(t, hr, app, "offering"), 409, "mcu_required", "hasil kedaluwarsa")
+	e.expectMcuFact(t, app, "unfit")
 	if _, err := e.pool.Exec(t.Context(), `UPDATE mcu_referrals SET result_valid_until = current_date + 30 WHERE id = $1`, ref2); err != nil {
 		t.Fatal(err)
 	}
 	if sum := rec.do("GET", "/applications/"+app.String(), nil).Body["mcu"].(map[string]any); sum["gateOk"] != true {
 		t.Fatalf("gerbang terpenuhi: %v", sum)
 	}
+	// Fakta rule mcu.fit_status (pekerjaan 2-8) mengikuti gerbang: hasil terbaik yang berlaku.
+	e.expectMcuFact(t, app, "fit_restricted")
 	expect(t, e.moveTo(t, hr, app, "offering"), 200, "lanjut ke offering")
+}
+
+func (e *env) expectMcuFact(t *testing.T, app uuid.UUID, want string) {
+	t.Helper()
+	var got any
+	if err := platform.WithTx(t.Context(), e.pool, func(tx pgx.Tx) error {
+		f, err := recruitment.RuleFacts(t.Context(), sqlc.New(tx), app)
+		got = f["mcu.fit_status"]
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("fakta mcu.fit_status = %v, mau %s", got, want)
+	}
 }
 
 func TestMcuAccessAuditCancelAndPrivacy(t *testing.T) {

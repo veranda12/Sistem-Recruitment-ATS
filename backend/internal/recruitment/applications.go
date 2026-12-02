@@ -655,6 +655,7 @@ func (h *Handler) execute(c *gin.Context, p *auth.Principal, app sqlc.GetApplica
 	cmd.ApplicationID = app.ID
 	cmd.Actor.UserID, cmd.Actor.Kind = &p.UserID, "staff"
 	cmd.RequestID = platform.RequestID(c)
+	cmd.LoadFacts = RuleFacts
 	var res workflow.Result
 	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)

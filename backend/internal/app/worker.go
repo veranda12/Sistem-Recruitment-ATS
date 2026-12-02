@@ -46,7 +46,7 @@ func WorkerHandler(pool *pgxpool.Pool, n *notify.Handlers, objectDir string, sca
 			}
 			return platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
 				res, err := workflow.Execute(ctx, sqlc.New(tx), workflow.Command{ExecutionID: ev.ID, ApplicationID: appID, Kind: "event",
-					Event: "assessment.released", AssessmentKey: key, Facts: facts, Actor: workflow.Actor{Kind: "system"}})
+					Event: "assessment.released", AssessmentKey: key, Facts: facts, LoadFacts: recruitment.RuleFacts, Actor: workflow.Actor{Kind: "system"}})
 				if err == nil && res.Note != "" {
 					slog.Info("event hasil battery tanpa transisi", "event_id", ev.ID.String(), "note", res.Note)
 				}
@@ -65,7 +65,7 @@ func WorkerHandler(pool *pgxpool.Pool, n *notify.Handlers, objectDir string, sca
 			}
 			err = platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
 				res, err := workflow.Execute(ctx, sqlc.New(tx), workflow.Command{ExecutionID: ev.ID, ApplicationID: appID, Kind: "event",
-					Event: "assessment.released", AssessmentKey: key, Facts: facts, Actor: workflow.Actor{Kind: "system"}})
+					Event: "assessment.released", AssessmentKey: key, Facts: facts, LoadFacts: recruitment.RuleFacts, Actor: workflow.Actor{Kind: "system"}})
 				if err == nil && res.Note != "" {
 					slog.Info("event hasil ujian tanpa transisi", "event_id", ev.ID.String(), "note", res.Note)
 				}
