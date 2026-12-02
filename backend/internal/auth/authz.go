@@ -37,6 +37,7 @@ const (
 	PermCVReplay            = "cv_parses.replay"
 	PermPrivacyManage       = "privacy.manage"
 	PermAnnouncementsManage = "announcements.manage"
+	PermAIInterpretation    = "ai.interpretation"
 )
 
 var PermissionCatalog = map[string]string{
@@ -55,6 +56,7 @@ var PermissionCatalog = map[string]string{
 	PermReportsExport: "Mengekspor laporan", PermCVReplay: "Menjalankan ulang pembacaan CV yang gagal permanen",
 	PermPrivacyManage:       "Mengekspor dan menganonimkan data kandidat, legal hold, retensi",
 	PermAnnouncementsManage: "Mengelola pengumuman resmi",
+	PermAIInterpretation:    "Meminta dan meninjau interpretasi AI hasil psikotes",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.

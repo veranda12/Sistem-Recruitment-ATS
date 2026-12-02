@@ -5,14 +5,21 @@ INSERT INTO question_banks (org_id, name, category, created_by) VALUES ($1, $2, 
 INSERT INTO questions (org_id, bank_id) VALUES ($1, $2) RETURNING *;
 
 -- name: InsertQuestionVersion :one
-INSERT INTO question_versions (question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+-- config kosong untuk soal biasa; soal sikap menyimpan poin per opsi, dimensi, dan kode pasangan.
+INSERT INTO question_versions (question_id, version_no, kind, stem, options, answer_key, weight, rubric, created_by, config)
+VALUES (@question_id, @version_no, @kind, @stem, @options, @answer_key, @weight, @rubric, @created_by, coalesce(sqlc.narg(config)::jsonb, '{}'::jsonb))
 RETURNING *;
 
 -- name: InsertKraepelinVersion :one
 -- Soal Kraepelin: tanpa opsi dan kunci; deret angka dibangkitkan per attempt dari seed, bukan disimpan.
 INSERT INTO question_versions (question_id, version_no, kind, stem, config, created_by)
 VALUES ($1, $2, 'kraepelin', $3, $4, $5)
+RETURNING *;
+
+-- name: InsertGeneratedVersion :one
+-- Soal terbangkit lain (mis. ketelitian): konfigurasi saja, butir dibangkitkan dari seed attempt.
+INSERT INTO question_versions (question_id, version_no, kind, stem, config, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: CreateExamPackage :one
@@ -22,8 +29,9 @@ INSERT INTO exam_packages (org_id, key, name) VALUES ($1, $2, $3) RETURNING *;
 SELECT * FROM exam_packages WHERE org_id = $1 AND key = $2;
 
 -- name: InsertPackageVersion :one
-INSERT INTO exam_package_versions (org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+-- draw_rules NULL = semua soal; selain itu soal diambil per kelompok per peserta (generator 1-4).
+INSERT INTO exam_package_versions (org_id, package_id, version_no, question_version_ids, duration_minutes, pass_score, shuffle_items, shuffle_options, published_by, draw_rules)
+VALUES (@org_id, @package_id, @version_no, @question_version_ids, @duration_minutes, @pass_score, @shuffle_items, @shuffle_options, @published_by, sqlc.narg(draw_rules))
 RETURNING *;
 
 -- name: LatestPackageVersion :one
@@ -37,8 +45,8 @@ FROM exam_package_versions v JOIN exam_packages p ON p.id = v.package_id WHERE v
 SELECT * FROM question_versions WHERE id = ANY(@ids::uuid[]);
 
 -- name: CreateSchedule :one
-INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, device_policy, pin_required)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO exam_schedules (org_id, package_version_id, name, opens_at, closes_at, max_attempts, created_by, device_policy, pin_required, attendance_required)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: GetSchedule :one
@@ -49,7 +57,7 @@ JOIN exam_packages p ON p.id = v.package_id
 WHERE s.id = $1;
 
 -- name: ListSchedules :many
-SELECT s.id, s.name, s.opens_at, s.closes_at, s.device_policy, s.pin_required, p.key AS package_key, p.name AS package_name,
+SELECT s.id, s.name, s.opens_at, s.closes_at, s.device_policy, s.pin_required, s.attendance_required, p.key AS package_key, p.name AS package_name,
        (SELECT count(*) FROM exam_participants ep WHERE ep.schedule_id = s.id)::bigint AS participant_count
 FROM exam_schedules s
 JOIN exam_package_versions v ON v.id = s.package_version_id
@@ -89,7 +97,7 @@ UPDATE exam_participants SET status = $2 WHERE id = $1;
 
 -- name: ListCandidateInvitations :many
 SELECT ep.id, ep.status, ep.extra_minutes, ep.invited_at, s.name AS schedule_name, s.opens_at, s.closes_at,
-       s.device_policy, s.pin_required, v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
+       s.device_policy, s.pin_required, s.attendance_required, v.duration_minutes, p.name AS package_name, j.title AS job_title, la.id AS attempt_id, la.status AS attempt_status
 FROM exam_participants ep
 LEFT JOIN exam_attempts la ON la.participant_id = ep.id
      AND la.attempt_no = (SELECT max(x.attempt_no) FROM exam_attempts x WHERE x.participant_id = ep.id)
@@ -206,9 +214,11 @@ SELECT ep.id AS participant_id, ep.status AS participant_status, ep.extra_minute
        a.id AS attempt_id, a.status AS attempt_status, a.started_at, a.deadline_at, a.last_seen_at, a.revision,
        (SELECT count(*) FROM exam_answers ea WHERE ea.attempt_id = a.id AND ea.value IS NOT NULL)::bigint AS answered,
        (SELECT count(*) FROM attempt_items ai WHERE ai.attempt_id = a.id)::bigint AS total_items,
-       r.score, r.essay_pending, r.status AS result_status, r.passed, r.review_required
+       r.score, r.essay_pending, r.status AS result_status, r.passed, r.review_required,
+       att.checked_in_at AS attended_at, att.method AS attendance_method
 FROM exam_participants ep
 JOIN users c ON c.id = ep.candidate_user_id
+LEFT JOIN exam_attendance att ON att.participant_id = ep.id
 LEFT JOIN exam_attempts a ON a.participant_id = ep.id
      AND a.attempt_no = (SELECT max(x.attempt_no) FROM exam_attempts x WHERE x.participant_id = ep.id)
 LEFT JOIN exam_results r ON r.attempt_id = a.id

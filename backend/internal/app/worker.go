@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ats/db/sqlc"
+	"ats/internal/ai"
 	"ats/internal/documents"
 	"ats/internal/exam"
 	"ats/internal/notify"
@@ -19,13 +20,36 @@ import (
 
 // WorkerHandler merangkai consumer outbox: rilis nilai memicu event workflow (execution ID = event ID,
 // sehingga replay tidak menggandakan transisi), lalu notifikasi kandidat. Topik lain ke notify.
-func WorkerHandler(pool *pgxpool.Pool, n *notify.Handlers, objectDir string, scanner documents.Scanner) func(context.Context, sqlc.Outbox) error {
+func WorkerHandler(pool *pgxpool.Pool, n *notify.Handlers, objectDir string, scanner documents.Scanner, gen ...ai.Generator) func(context.Context, sqlc.Outbox) error {
 	return func(ctx context.Context, ev sqlc.Outbox) error {
 		if ev.Topic == documents.TopicScan {
 			return documents.Scan(ctx, pool, objectDir, scanner, ev.Payload)
 		}
+		if ev.Topic == exam.TopicAIRequested {
+			// Tanpa generator (AI_OLLAMA_URL kosong) interpretasi ditandai gagal, bukan dibiarkan pending.
+			var g ai.Generator
+			if len(gen) > 0 {
+				g = gen[0]
+			}
+			return exam.RunInterpretation(ctx, pool, g, ev.Payload)
+		}
 		if ev.Topic == reporting.TopicExport {
 			return reporting.Generate(ctx, pool, objectDir, ev.Payload)
+		}
+		if ev.Topic == exam.TopicBattery {
+			// Hasil battery: menjalankan workflow dengan kunci battery. Kandidat sudah diberi tahu per subtes, jadi tanpa notifikasi.
+			appID, key, facts, err := exam.ReleasedFacts(ev.Payload)
+			if err != nil {
+				return err
+			}
+			return platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
+				res, err := workflow.Execute(ctx, sqlc.New(tx), workflow.Command{ExecutionID: ev.ID, ApplicationID: appID, Kind: "event",
+					Event: "assessment.released", AssessmentKey: key, Facts: facts, Actor: workflow.Actor{Kind: "system"}})
+				if err == nil && res.Note != "" {
+					slog.Info("event hasil battery tanpa transisi", "event_id", ev.ID.String(), "note", res.Note)
+				}
+				return err
+			})
 		}
 		if ev.Topic == exam.TopicReleased {
 			appID, key, facts, err := exam.ReleasedFacts(ev.Payload)

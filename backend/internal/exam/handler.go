@@ -26,6 +26,11 @@ type Handler struct {
 	PinKey         []byte
 	Limiter        *platform.Limiter
 	RateLimitScale int
+	// ObjectDir: penyimpanan berkas privat (gambar soal di subfolder exam-images).
+	ObjectDir string
+	// AIConfigured: server Ollama lokal dikonfigurasi (AI_OLLAMA_URL); AIModel hanya untuk ditampilkan.
+	AIConfigured bool
+	AIModel      string
 }
 
 func paramID(c *gin.Context) (uuid.UUID, bool) {
@@ -263,6 +268,8 @@ type scheduleReq struct {
 	// DevicePolicy kosong = "any" (perilaku lama).
 	DevicePolicy string `json:"devicePolicy"`
 	PinRequired  bool   `json:"pinRequired"`
+	// AttendanceRequired: peserta harus di-check-in pengawas (kartu/QR) sebelum dapat memulai.
+	AttendanceRequired bool `json:"attendanceRequired"`
 }
 
 // POST /exam-schedules: memakai versi paket terbaru; perubahan bank soal setelahnya tidak memengaruhi jadwal.
@@ -313,13 +320,13 @@ func (h *Handler) CreateSchedule(c *gin.Context) {
 		}
 		s, err = q.CreateSchedule(ctx, sqlc.CreateScheduleParams{OrgID: h.OrgID, PackageVersionID: v.ID, Name: strings.TrimSpace(req.Name),
 			OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, MaxAttempts: req.MaxAttempts, CreatedBy: &p.UserID,
-			DevicePolicy: req.DevicePolicy, PinRequired: req.PinRequired})
+			DevicePolicy: req.DevicePolicy, PinRequired: req.PinRequired, AttendanceRequired: req.AttendanceRequired})
 		if err != nil {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "exam.schedule_create",
 			TargetType: "exam_schedule", TargetID: s.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"package_version": v.VersionNo,
-				"device_policy": req.DevicePolicy, "pin_required": req.PinRequired}})
+				"device_policy": req.DevicePolicy, "pin_required": req.PinRequired, "attendance_required": req.AttendanceRequired}})
 	})
 	if err != nil {
 		platform.Fail(c, err)
@@ -455,7 +462,19 @@ func (h *Handler) Monitor(c *gin.Context) {
 		}
 		out = append(out, participant{r, act})
 	}
-	c.JSON(http.StatusOK, gin.H{"schedule": s, "participants": out, "serverTime": time.Now().UTC()})
+	// testKind: jenis psikotes paket (kraepelin, ketelitian, atau sikap bila memuat butir sikap) agar layar monitor
+	// menautkan halaman hasilnya; kosong untuk paket biasa.
+	testKind := ""
+	if pv, err := h.Q.GetPackageVersion(ctx, s.PackageVersionID); err == nil {
+		if qvs, err := h.Q.ListQuestionVersions(ctx, pv.QuestionVersionIds); err == nil {
+			for _, v := range qvs {
+				if generatedKinds[v.Kind] != "" || (v.Kind == "sikap" && testKind == "") {
+					testKind = v.Kind
+				}
+			}
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"schedule": s, "participants": out, "serverTime": time.Now().UTC(), "testKind": testKind})
 }
 
 // GET /exam-attempts/:id/review: tampilan penilai tanpa identitas kandidat (penilaian buta).
@@ -560,6 +579,63 @@ func (h *Handler) KraepelinResult(c *gin.Context) {
 	noStore(c)
 	c.JSON(http.StatusOK, gin.H{"attemptId": id, "participantCode": "P-" + strings.ToUpper(id.String()[:8]), "packageName": pv.PackageName,
 		"status": a.Status, "resultStatus": res.Status, "startedAt": a.StartedAt, "finalizedAt": a.FinalizedAt, "metrics": json.RawMessage(res.Metrics)})
+}
+
+// GET /exam-attempts/:id/psikotes: hasil tes terbangkit (kraepelin, ketelitian) tanpa identitas kandidat
+// (exams.manage/exams.grade). kind menentukan bentuk metrics.
+func (h *Handler) PsikotesResult(c *gin.Context) {
+	if p := auth.Current(c); !p.CanAny(auth.PermExamsManage) && !p.CanAny(auth.PermExamsGrade) {
+		platform.Fail(c, platform.ErrForbidden())
+		return
+	}
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	a, err := h.Q.GetAttempt(ctx, id)
+	if platform.IsNoRows(err) || (err == nil && a.OrgID != h.OrgID) {
+		platform.Fail(c, platform.ErrNotFound("Ujian tidak ditemukan."))
+		return
+	}
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	items, err := h.Q.ListAttemptItems(ctx, id)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	kind := ""
+	for _, it := range items {
+		if generatedKinds[it.Kind] != "" || (it.Kind == "sikap" && kind == "") {
+			kind = it.Kind
+		}
+	}
+	if kind == "" {
+		platform.Fail(c, platform.ErrNotFound("Ujian ini bukan psikotes."))
+		return
+	}
+	res, err := h.Q.GetResult(ctx, id)
+	if platform.IsNoRows(err) {
+		platform.Fail(c, platform.ErrConflict("not_finalized", "Ujian belum selesai. Hasil tersedia setelah peserta mengirim atau waktu habis."))
+		return
+	}
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	pv, err := h.Q.GetPackageVersion(ctx, a.PackageVersionID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	noStore(c)
+	c.JSON(http.StatusOK, gin.H{"attemptId": id, "kind": kind, "participantCode": "P-" + strings.ToUpper(id.String()[:8]), "packageName": pv.PackageName,
+		"passScore": pv.PassScore, "status": a.Status, "resultStatus": res.Status, "score": res.Score, "passed": res.Passed, "reviewRequired": res.ReviewRequired,
+		"manualScore": res.ManualScore, "manualCategory": res.ManualCategory,
+		"startedAt": a.StartedAt, "finalizedAt": a.FinalizedAt, "metrics": json.RawMessage(res.Metrics)})
 }
 
 type gradeReq struct {

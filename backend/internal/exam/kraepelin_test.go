@@ -231,16 +231,16 @@ func TestKraepelinFlags(t *testing.T) {
 func TestCheckKraepelinPackage(t *testing.T) {
 	kv := sqlc.QuestionVersion{Kind: "kraepelin", Config: []byte(`{"columns":40,"rows":30,"secondsPerColumn":15}`)}
 	mc := sqlc.QuestionVersion{Kind: "single"}
-	if f := checkKraepelinPackage([]sqlc.QuestionVersion{kv, mc}, 60); f["questionVersionIds"] == "" {
+	if f := checkGeneratedPackage([]sqlc.QuestionVersion{kv, mc}, 60); f["questionVersionIds"] == "" {
 		t.Fatalf("paket campuran harus ditolak: %v", f)
 	}
-	if f := checkKraepelinPackage([]sqlc.QuestionVersion{kv}, 12); f["durationMinutes"] == "" {
+	if f := checkGeneratedPackage([]sqlc.QuestionVersion{kv}, 12); f["durationMinutes"] == "" {
 		t.Fatalf("durasi kurang harus ditolak: %v", f)
 	}
-	if f := checkKraepelinPackage([]sqlc.QuestionVersion{kv}, 13); f != nil {
+	if f := checkGeneratedPackage([]sqlc.QuestionVersion{kv}, 13); f != nil {
 		t.Fatalf("durasi pas ditolak: %v", f)
 	}
-	if f := checkKraepelinPackage([]sqlc.QuestionVersion{mc, {Kind: "essay"}}, 1); f != nil {
+	if f := checkGeneratedPackage([]sqlc.QuestionVersion{mc, {Kind: "essay"}}, 1); f != nil {
 		t.Fatalf("paket biasa terpengaruh: %v", f)
 	}
 }

@@ -7,7 +7,7 @@
 // - Batch yang gagal karena jaringan dikirim ulang dengan opId dan payload yang SAMA (server mengembalikan receipt lama).
 // - "Tersimpan" hanya setelah ACK commit server. Konflik revisi ditampilkan, tidak ditimpa diam-diam.
 
-export type Value = { selected?: string[]; text?: string; digits?: string } | null;
+export type Value = { selected?: string[]; text?: string; digits?: string; marks?: string } | null;
 
 export type AnswerInput = { itemId: string; value: Value; baseRevision: number };
 export type Batch = { opId: string; answers: AnswerInput[] };
@@ -52,6 +52,7 @@ export function sameValue(a: Value, b: Value): boolean {
     if (!v) return "";
     if (v.text !== undefined) return "t:" + v.text;
     if (v.digits !== undefined) return v.digits ? "d:" + v.digits : "";
+    if (v.marks !== undefined) return /[SB]/.test(v.marks) ? "m:" + v.marks.replace(/-+$/, "") : "";
     return "s:" + [...(v.selected ?? [])].sort().join(",");
   };
   return norm(a) === norm(b);

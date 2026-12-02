@@ -118,6 +118,84 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Tes | Unit `TestKraepelin*` (12: deret deterministik/berbeda/rata, kunci, validasi, metrik, regresi, tanda, aturan paket, fakta rilis); integrasi `TestKraepelinBankAndPackageRules`, `TestKraepelinAttemptScoringAndReview`, `TestKraepelinReleaseDoesNotMoveApplication`, `TestKraepelinExpiryComputesMetrics`; Vitest `kraepelin.test.ts`, `kraepelinChart.test.ts`; E2E `kraepelin.spec.ts` (ponsel 390 px) |
 | Di luar paket | Ketelitian & Kecepatan, CFIT, SJT, generator soal per batch, norma psikolog, interpretasi AI |
 
+### Tes Ketelitian & Kecepatan (pekerjaan 1-3a, BRD 5.2, UAT-38)
+
+| Aspek | Isi |
+|---|---|
+| Soal | Jenis soal `ketelitian`: instruksi + `pairs` (20-200) dan `seconds` (60-1800) di `question_versions.config`. Dibuat lewat `POST /exam-banks/{id}/ketelitian`. Paket hanya berisi soal itu (aturan sama dengan Kraepelin, `checkGeneratedPackage`); durasi paket minimal waktu tes + 3 menit |
+| Pasangan | Dibangkitkan dari seed attempt (`KetelitianAlgo = 1`): nomor panjang, kode barang (tanpa I/O/Q), atau nomor telepon berformat; sekitar separuh berbeda tepat satu karakter dengan pengganti yang mirip bentuknya (3/8, 1/7, B/8, ...). Berbeda per peserta, halaman, dan soal. Kunci SAMA/BEDA tidak dikirim; server membangkitkan ulang saat menilai |
+| Protokol | Satu butir attempt per halaman 10 pasangan; jawaban `{"marks": "SB-S..."}` (S sama, B beda, - belum) lewat autosave yang sama |
+| Timer | Total waktu tes di perangkat sejak "Mulai tes" (keputusan H1). Tanpa draft lokal tetapi sudah ada jawaban (perangkat lain), waktu dihitung sejak percobaan dimulai di server, sehingga pindah perangkat tidak menambah waktu |
+| Skor | `score` = maks(benar - salah, 0) / pasangan x 100 (koreksi tebakan), dibandingkan ambang paket (`passed`). Metrik: dijawab, benar, salah, ketelitian (% benar dari dijawab), kecepatan (pasangan per menit), tabel per halaman |
+| Tanda | `speed_implausible` (> 1,5 pasangan per detik), `duration_exceeded` (rentang simpan > waktu tes + 30 detik). Ada tanda -> `review_required = true`: rilis memberi tahu kandidat tetapi tidak menjalankan workflow. Tanpa tanda, rilis memindahkan lamaran sesuai workflow seperti ujian biasa |
+| Layar | Peserta: instruksi, latihan 5 pasangan (diperiksa, tidak dikirim), halaman pasangan dengan tombol SAMA/BEDA (pilih lagi = batal), pintasan keyboard S/B, Sebelumnya/Berikutnya/Selesai, kirim otomatis saat waktu habis. Staf: formulir di bank soal; monitor menampilkan skor dan tautan "Hasil Ketelitian" |
+| Hasil staf | `GET /exam-attempts/{id}/psikotes` (generik untuk tes terbangkit; `kind` menentukan bentuk `metrics`), halaman `/staf/hasil-tes/:id` tanpa identitas. `GET /exam-schedules/{id}/monitor` kini memuat `testKind` |
+| Tes | Unit `TestKetelitian*`, `TestValidKetelitianMarks`, `TestBuildKetelitianScoreAndFlags`, `TestCheckGeneratedPackageKetelitian`, `TestValueEmptyMarks`; integrasi `TestKetelitianBankAndPackageRules`, `TestKetelitianAttemptScoringAndWorkflow`, `TestKetelitianFlagsRequireReview`; Vitest `ketelitian.test.ts`; E2E `ketelitian.spec.ts` (ponsel 390 px) |
+
+### Sikap Kerja / SJT (pekerjaan 1-3b, BRD 5.2-5.4, UAT-38)
+
+| Aspek | Isi |
+|---|---|
+| Soal | Jenis soal `sikap` lewat impor CSV (alias `sjt`, `likert`): `sikap;pernyataan;opsi|...;poin|...;bobot;rubrik;dimensi;pasangan`. Kolom kunci berisi poin per opsi (0-10, minimal satu > 0); dimensi wajib; kode pasangan opsional. Likert terbalik cukup ditulis poinnya terbalik. Konfigurasi di `question_versions.config` (`InsertQuestionVersion` kini menerima `config`, bawaan `{}`) |
+| Paket | Boleh dicampur dengan soal lain. Opsi sikap tidak diacak walau `shuffleOptions` (urutan skala bermakna); urutan butir tetap boleh diacak |
+| Skor | Butir = poin opsi terpilih / poin maksimal x bobot, masuk skor paket biasa dan dibandingkan ambang paket (`passed`). Satu pilihan saja (lebih dari satu 422) |
+| Profil | `exam_results.metrics` (`kind: "sikap"`): skor per dimensi (rata-rata persen butir terjawab), indeks konsistensi = 100 - rata-rata selisih persen antarbutir berkode pasangan sama (hanya pasangan yang semua butirnya terjawab; null bila tidak ada) |
+| Tanda | `inconsistent` (konsistensi < 60 dengan minimal 2 pasangan), `uniform_pattern` (>= 90% dari minimal 10 jawaban di posisi opsi yang sama). Ada tanda -> `review_required`: rilis tanpa workflow |
+| Layar | Peserta: soal pilihan biasa dengan petunjuk "Tidak ada jawaban benar atau salah". Staf: template dan keterangan CSV di bank soal, kolom poin/dimensi/pasangan di daftar soal, monitor "Hasil Sikap Kerja", halaman hasil dengan skor paket, konsistensi, dan profil batang per dimensi. `GET /exam-attempts/{id}/psikotes` dan `testKind` monitor mengenali paket yang memuat butir sikap |
+| Tes | Unit `TestValidateSikap`, `TestParseImportSikap`, `TestBuildSikapDimensionsAndConsistency`, `TestBuildSikapFlags`, `TestSikapOfMapsOpaqueOption`; integrasi `TestSikapImportScoringAndProfile`, `TestSikapUniformPatternRequiresReview`; E2E `sikap.spec.ts` |
+| Logika | Tes Logika memakai soal pilihan tunggal/jamak yang sudah ada (impor CSV); tidak ada kode baru |
+
+### Gambar soal / CFIT figural (pekerjaan 1-3c, BRD 5.2, UAT-38)
+
+| Aspek | Isi |
+|---|---|
+| Unggah | `POST /exam-banks/{id}/images` (multipart, `exams.manage`): PNG/JPEG/WebP, maksimal 2 MB dan sisi 2000 px (dimensi diperiksa dari header sebelum dekode penuh). Server mendekode lalu menyimpan ulang sebagai PNG di `OBJECT_DIR/exam-images` dengan nama acak, sehingga metadata dan muatan tersembunyi terbuang. SVG/GIF ditolak. Diaudit `exam.image_upload` |
+| Data | `exam_images` (0025): bank, nama, ukuran, sha256, object key; immutable (trigger `forbid_mutation`), tanpa hapus. Respons API tidak memuat object key atau sha256 |
+| Rujukan | Token `[gambar:<id>]` di teks pertanyaan atau opsi (impor CSV dan versi soal baru). Pratinjau, impor, dan versi baru menolak token ke gambar di luar bank yang sama |
+| Akses | Peserta: `GET /exam-attempts/{id}/images/{imageId}` hanya untuk percobaannya sendiri dan hanya gambar yang dirujuk butir percobaan itu (lainnya 404). Staf: `GET /exam-images/{id}` (`exams.manage`/`exams.grade`). `image/png`, `nosniff`, CSP `default-src 'none'`, cache privat 5 menit |
+| Layar | Bank soal: bagian *Gambar soal* (unggah, pratinjau, token + tombol Salin), gambar tampil di daftar soal. Ruang ujian dan penilaian esai menampilkan gambar di pertanyaan/opsi (teks tetap teks biasa, tanpa HTML) dengan alt "Soal n, gambar k" / "Pilihan X, gambar k" |
+| Soal | Soal CFIT berlisensi disediakan klien. Contoh orisinal 3 soal pola (titik, rotasi panah, ukuran persegi) di `docs/contoh-soal-gambar` |
+| Tes | Unit `TestImageRefs`, `TestReencodePNG` (JPEG, polyglot terbuang, SVG/GIF/teks ditolak, 2001 px), `TestSafeImageName`; integrasi `TestExamImagesUploadReferencesAndAccess`; Vitest `imageTokens.test.ts`; E2E `gambar.spec.ts` |
+
+### Assessment Battery dan generator soal (pekerjaan 1-4, BRD K-08, UAT-39/40)
+
+| Aspek | Isi |
+|---|---|
+| Generator | Soal bank diberi kelompok lewat kolom CSV ke-9 (`config.group`). `POST /exam-packages/{key}/versions` menerima `drawRules` (`[{group, count}]`): tiap peserta mendapat sampel acak per kelompok dari seed attempt (deterministik, tidak bergantung urutan basis data) dengan komposisi sama. Validasi: kelompok unik, cukup soal, total <= 200, tanpa soal terbangkit. `exam_package_versions.draw_rules` (0026) |
+| Battery | `assessment_batteries` (kunci, nama, track) + `battery_versions` immutable (`components` = `[{packageKey, weight, cutoff}]`, `pass_score`). `POST /batteries/{key}/versions` (`exams.manage`): subtes harus paket terbit, kunci battery tidak boleh sama dengan kunci paket. Pasang kunci battery pada tahap Ujian workflow (label editor "Kunci paket ujian atau battery") |
+| Nilai subtes | Skor hasil rilis terbaru per paket untuk lamaran itu; hasil `review_required` (semua Kraepelin, hasil bertanda) memakai nilai tinjauan |
+| Nilai tinjauan | `POST /exam-attempts/{id}/review-score` (`exams.manage`/`exams.grade`): kategori Kurang 40, Cukup 60, Baik 80, Baik Sekali 100 (`exam_results.manual_*`). Hanya untuk hasil wajib ditinjau (409 bila tidak). Audit `exam.review_score` dengan nilai lama. Layar: bagian *Nilai tinjauan* di `/staf/hasil-tes/:id` |
+| Penilaian | Dievaluasi saat rilis nilai, nilai tinjauan, dan penilaian esai setelah rilis. Bila semua subtes lengkap: skor = jumlah(nilai x bobot) / jumlah bobot (2 desimal); lulus bila skor >= ambang DAN setiap subtes >= cut-off. `battery_results` immutable, satu per (lamaran, versi battery); event `exam.battery_completed` ditulis sekali dan worker menjalankan workflow dengan kunci battery (tanpa notifikasi tambahan; kandidat sudah diberi tahu per subtes). Perubahan nilai tinjauan setelahnya tidak mengubah hasil battery |
+| Layar | `/staf/battery` (menu Battery, `exams.manage`): daftar battery dan subtesnya, formulir versi (battery baru: kunci, nama, track; subtes: paket, bobot, cut-off; ambang), tabel hasil (`GET /batteries/{key}/results`, disaring scope `applications.read`). Bank soal: kolom kelompok, label kelompok, bagian *Generator soal* saat menerbitkan paket |
+| Tes | Unit `TestValidateDraw`, `TestDrawQuestionsPerParticipant`, `TestParseImportGroup`, `TestValidateComponents`, `TestScoreBattery`; integrasi `TestBatteryEndToEnd` (generator 2+1 dari 5, battery menunggu nilai tinjauan, 95 lulus, interview sekali, hasil immutable, scope HR TI), `TestDrawDiffersBetweenParticipants`; E2E `battery.spec.ts` |
+| Belum | Norma lengkap (tabel konversi mentah ke standar per track) menunggu data psikolog; cut-off per subtes dipakai sebagai gantinya |
+
+### Interpretasi AI hasil psikotes (pekerjaan 1-5, BRD K-16, UAT-40/41/42)
+
+| Aspek | Isi |
+|---|---|
+| Prinsip | LLM lokal (Ollama) saja; alamat non-lokal ditolak saat konfigurasi dan saat klien dibuat. Narasi adalah bahan peninjau: tidak pernah mengubah skor, status lulus, atau tahap lamaran. Bawaan mati |
+| Aktivasi | Dua syarat: server memiliki `AI_OLLAMA_URL` + `AI_OLLAMA_MODEL` (opsional `AI_TIMEOUT`, bawaan 3m; API dan worker), dan saklar `ai.enabled.psikotes.<OPERATOR|STAFF|MT_S1_D4>` dinyalakan di `/staf/pengaturan` |
+| Akses | Izin `ai.interpretation` (HR Admin) dalam scope lamaran: tanpa izin 403, di luar scope atau bukan psikotes 404. Kandidat tidak punya akses |
+| Alur | `POST /exam-attempts/{id}/interpretation` membuat baris `pending` + event `exam.ai_requested` (202); worker memanggil model di luar transaksi lalu menandai `done` atau `failed`. 409: `ai_unavailable`, `ai_disabled`, `not_finalized`, `already_pending` |
+| Data | Yang dikirim ke model hanya `input` (skor, metrik, nilai tinjauan, hasil battery) tanpa nama, email, atau NIK; disimpan di `ai_interpretations.input`. Narasi immutable (trigger), permintaan ulang membuat baris baru |
+| Peninjau | `GET /exam-attempts/{id}/interpretation`; `POST /ai-interpretations/{id}/review` (setuju/tidak setuju + catatan, append-only). Audit: `exam.ai_request`, `exam.ai_done`, `exam.ai_failed`, `exam.ai_review` |
+| Layar | Bagian "Interpretasi AI" di halaman hasil psikotes (tampil hanya bila berizin dan saklar menyala), berlabel dibuat model lokal bukan keputusan, memuat panduan probing wawancara |
+| Tes | Unit `internal/ai` (`TestLocalAIHost`, `TestNewOllamaRejectsRemote`, `TestOllamaGenerate`, `TestClean`, `TestBuildPrompt`); integrasi `TestAIInterpretation`, `TestAIUnavailableWithoutServer` (Ollama palsu) |
+| Belum | Uji dengan Ollama asli menunggu pemilik mengaktifkannya; E2E |
+
+### Kartu peserta dan absensi sesi (pekerjaan 1-6, BRD 5.1, UAT-09/10/26)
+
+| Aspek | Isi |
+|---|---|
+| Kartu | `GET /exam-invitations/{id}/card` (kandidat pemilik undangan): kode 12 karakter (`ABCD-EFGH-IJKL`) = HMAC-SHA256 berkunci server atas id peserta, diturunkan ulang saat dicek (tidak disimpan). QR dibuat di perangkat dengan `qrcode-generator` (dependency frontend baru). Kode hanya bukti kehadiran fisik; tidak membuka akun dan tidak menggantikan PIN sesi |
+| Jadwal | Opsi `attendanceRequired` ("wajib hadir") saat membuat jadwal. Peserta yang belum dicatat hadir ditolak 409 `attendance_required` saat membuat percobaan baru; percobaan yang sudah berjalan tidak terpengaruh. Berlaku bersama PIN sesi (keduanya wajib bila keduanya aktif) |
+| Check-in | `POST /exam-schedules/{id}/attendance` (`exams.proctor`): `{code}` dari pindai atau ketikan (huruf kecil, spasi, tanda hubung dinormalkan), atau `{participantId, note}` untuk peserta tanpa kartu (alasan 5 sampai 500 karakter). Check-in ulang = 200 `alreadyCheckedIn` tanpa baris baru. Kode dari jadwal lain atau tidak dikenal 404. Dibatasi 120 percobaan per pengawas per 10 menit (429) |
+| Data | `exam_attendance` append-only, unik per peserta; audit `exam.attendance` (metode, alasan). Monitor jadwal memuat `attendedAt` dan `attendanceMethod` per peserta |
+| Layar | Kandidat: tombol "Tampilkan kartu peserta" di `/akun/ujian` (QR + kode). Staf: panel "Kehadiran" di monitor jadwal (ketik/pindai lalu Enter; pemindai USB bekerja sebagai papan ketik), kolom Kehadiran, check-in manual beralasan |
+| Tes | Unit `TestCardCode`; integrasi `TestAttendanceCardAndCheckIn`; Vitest `ExamCard.test.ts`; E2E `attendance.spec.ts` |
+| Belum | Pindai lewat kamera peramban (bawaan: pemindai USB atau ketik kode); pembatalan check-in (koreksi lewat audit, bukan ubah baris) |
+
 ## Dashboard dan pelaporan
 
 | Aspek | Isi |
@@ -127,6 +205,17 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Akses | Scope `reports.read`; ekspor funnel `reports.export`; ekspor data pribadi `pii.export` + limiter global (503 bila Redis tidak ada dan mode ketat). Scope diperiksa saat request, generate (hak akses terbaru pemohon), dan download |
 | Validasi | Rentang <= 2 tahun; sel CSV dinetralkan dari formula injection; tautan 60 detik terikat pengguna; berkas dihapus setelah 24 jam |
 | Tes | `TestReportsMatchFixtureAndExport` (fixture: kandidat dua lamaran + satu withdrawal), `TestSafeCell`; E2E unduh ekspor |
+
+### Laporan hasil tes dan ekspor metrik psikotes (pekerjaan 1-7, BRD Bab 6)
+
+| Aspek | Isi |
+|---|---|
+| Rekap | `GET /reports/tests?from&to&track` (`reports.read`, scope unit/lowongan): satu baris per jadwal (batch) dan track dengan peserta, lulus, tidak lulus, tanpa keputusan (Kraepelin dan hasil wajib ditinjau), % lulus, rata-rata skor, wajib ditinjau, belum ditinjau, dan distribusi nilai tinjauan (Kurang, Cukup, Baik, Baik Sekali), ditambah baris total. Kohort = hasil yang selesai (`exam_attempts.finalized_at`) pada rentang di zona organisasi, maks 2 tahun. Definisi tiap angka ada di respons |
+| Pareto | `failedPackages`: paket dengan hasil tidak lulus terhadap ambang paket. `failedBattery`: subtes di bawah cut-off (satu per subtes per hasil), atau "skor total di bawah ambang" bila semua subtes lolos cut-off. Urut dari terbanyak, dengan porsi dan kumulatif (2 desimal, setengah ke atas) |
+| Ekspor | `POST /reports/exports` kind `tests` (rekap, angka sama dengan dashboard) dan `psikotes` (metrik per peserta: kecepatan, ketelitian, keajegan, ketahanan, tertinggi, terendah, dijawab, salah, per menit, konsistensi, dan deret jawaban per kolom Kraepelin). `reports.export`; filter `track` opsional. Peserta hanya dikenal lewat kode `P-XXXXXXXX` (tanpa nama, email, NIK); sel berawalan `=+-@` dinetralkan (`SafeCell`); pemisah titik koma, BOM UTF-8, desimal koma. Migrasi 0029 memperluas CHECK jenis ekspor |
+| Layar | Bagian "Hasil tes" di `/staf/laporan` (rekap, dua tabel pareto, definisi, dua tombol ekspor); filter track ikut bagian MPP |
+| Tes | Unit `TestPareto`, `TestBatteryReasons`, `TestFinishRow`, `TestPsikotesMetrics`, `TestTestsCSVSafeCell`; integrasi `TestTestResultsReport` (rekap, filter, izin, CSV tanpa identitas); E2E `tests-report.spec.ts` |
+| Belum | Pareto battery tidak diuji end-to-end di E2E (dicakup unit `TestBatteryReasons`); rekap per batch memakai jadwal ujian sebagai batch |
 
 ### MPP Fulfillment per PTK (Paket 5 BRD, Bab 6 laporan no. 1)
 

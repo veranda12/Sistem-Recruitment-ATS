@@ -10,7 +10,8 @@ import { PrivacyPage } from "./privacy";
 import { AuditPage, CommsPage, SettingsPage, UsersPage } from "./admin";
 import { BanksPage } from "./banks";
 import { EssayGrading, ScheduleMonitor, SchedulesPage } from "./exams";
-import { KraepelinResultPage } from "./kraepelinResult";
+import { PsikotesResultPage } from "./psikotesResult";
+import { BatteryPage } from "./battery";
 import { ReportsPage } from "./reports";
 import { SecurityPage } from "./security";
 import { RequisitionsPage } from "./interviews";
@@ -30,6 +31,7 @@ const items: NavItem[] = [
   { to: "/staf/workflow", label: "Workflow", perm: "workflows.read" },
   { to: "/staf/ujian", label: "Ujian", perm: "exams.manage" },
   { to: "/staf/bank-soal", label: "Bank soal", perm: "exams.manage" },
+  { to: "/staf/battery", label: "Battery", perm: "exams.manage" },
   { to: "/staf/laporan", label: "Laporan", perm: "reports.read" },
   { to: "/staf/pengguna", label: "Pengguna", perm: "users.manage" },
   { to: "/staf/pengaturan", label: "Pengaturan", perm: "settings.manage" },
@@ -118,9 +120,11 @@ export default function BackofficeRoutes() {
             <Route path="workflow/:id" element={<WorkflowEditor />} />
             <Route path="ujian" element={<SchedulesPage />} />
             <Route path="bank-soal" element={<BanksPage />} />
+            <Route path="battery" element={<BatteryPage />} />
             <Route path="ujian/:id" element={<ScheduleMonitor />} />
             <Route path="penilaian/:id" element={<EssayGrading />} />
-            <Route path="kraepelin/:id" element={<KraepelinResultPage />} />
+            <Route path="kraepelin/:id" element={<PsikotesResultPage />} />
+            <Route path="hasil-tes/:id" element={<PsikotesResultPage />} />
             <Route path="laporan" element={<ReportsPage />} />
             <Route path="pengguna" element={<UsersPage />} />
             <Route path="pengaturan" element={<SettingsPage />} />

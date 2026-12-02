@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 import { devicePolicyLabel } from "../exam/device";
+import { RichText } from "../exam/RichText";
 
 type Schedule = {
   id: string;
@@ -14,6 +15,7 @@ type Schedule = {
   closesAt: string;
   devicePolicy: Schemas["DevicePolicy"];
   pinRequired: boolean;
+  attendanceRequired: boolean;
   packageKey: string;
   packageName: string;
   participantCount: number;
@@ -42,6 +44,8 @@ type Participant = {
   resultStatus: string | null;
   passed: boolean | null;
   reviewRequired: boolean | null;
+  attendedAt: string | null;
+  attendanceMethod: "qr" | "manual" | null;
   activity: Record<string, { count: number; totalMs: number }>;
 };
 
@@ -98,8 +102,8 @@ function ActivityDialog({ attemptId, name, onClose }: { attemptId: string; name:
 const pStatus: Record<string, string> = { invited: "Belum mulai", started: "Mengerjakan", submitted: "Sudah kirim", expired: "Waktu habis", cancelled: "Dibatalkan" };
 const rStatus: Record<string, string> = { pending: "Menunggu penilaian esai", graded: "Siap dirilis", released: "Dirilis" };
 
-function scheduleRules(s: { devicePolicy: string; pinRequired: boolean }): string {
-  return [devicePolicyLabel[s.devicePolicy] ?? s.devicePolicy, s.pinRequired ? "memerlukan PIN sesi" : ""].filter(Boolean).join(" · ");
+function scheduleRules(s: { devicePolicy: string; pinRequired: boolean; attendanceRequired: boolean }): string {
+  return [devicePolicyLabel[s.devicePolicy] ?? s.devicePolicy, s.pinRequired ? "memerlukan PIN sesi" : "", s.attendanceRequired ? "wajib hadir (kartu peserta)" : ""].filter(Boolean).join(" · ");
 }
 
 export function SchedulesPage() {
@@ -137,7 +141,7 @@ type PackageRow = { key: string; name: string; latestVersionNo: number | null; d
 function CreateScheduleDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const pk = useQuery<{ packages: PackageRow[] }>("/exam-banks");
   const toast = useToast();
-  const [f, setF] = useState({ packageKey: "", name: "", opensAt: "", closesAt: "", maxAttempts: "1", devicePolicy: "any", pinRequired: false });
+  const [f, setF] = useState({ packageKey: "", name: "", opensAt: "", closesAt: "", maxAttempts: "1", devicePolicy: "any", pinRequired: false, attendanceRequired: false });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const published = (pk.data?.packages ?? []).filter((p) => p.latestVersionNo);
@@ -155,6 +159,7 @@ function CreateScheduleDialog({ onClose, onCreated }: { onClose: () => void; onC
         maxAttempts: Number(f.maxAttempts) || 1,
         devicePolicy: f.devicePolicy,
         pinRequired: f.pinRequired,
+        attendanceRequired: f.attendanceRequired,
       });
       toast("success", "Jadwal ujian dibuat.");
       onCreated();
@@ -208,6 +213,10 @@ function CreateScheduleDialog({ onClose, onCreated }: { onClose: () => void; onC
           <input type="checkbox" className="h-5 w-5" checked={f.pinRequired} onChange={(e) => set("pinRequired", e.target.checked)} />
           Peserta wajib memasukkan PIN sesi dari pengawas untuk mulai
         </label>
+        <label className="mt-1 flex min-h-11 items-center gap-3">
+          <input type="checkbox" className="h-5 w-5" checked={f.attendanceRequired} onChange={(e) => set("attendanceRequired", e.target.checked)} />
+          Peserta wajib dicatat hadir oleh pengawas (kartu peserta) sebelum mulai
+        </label>
       </PageState>
       <div className="mt-4 flex justify-end gap-2">
         <Button onClick={onClose}>Batal</Button>
@@ -220,6 +229,95 @@ function CreateScheduleDialog({ onClose, onCreated }: { onClose: () => void; onC
 }
 
 type ShownPin = { pin: string; expiresAt: string };
+
+/** Absensi sesi (exams.proctor): ketik atau pindai kode kartu (pemindai USB mengetik lalu Enter). Peserta tanpa kartu dicatat manual beralasan. */
+function AttendancePanel({ scheduleId, participants, onChanged }: { scheduleId: string; participants: Participant[]; onChanged: () => void }) {
+  const toast = useToast();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [manualId, setManualId] = useState("");
+  const [note, setNote] = useState("");
+  const here = participants.filter((p) => p.attendedAt).length;
+  const absent = participants.filter((p) => !p.attendedAt);
+  const send = async (body: Record<string, string>, ok: (name: string, again: boolean) => string) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await post<{ candidateName: string; alreadyCheckedIn: boolean }>(`/exam-schedules/${scheduleId}/attendance`, body);
+      toast(r.alreadyCheckedIn ? "warning" : "success", ok(r.candidateName, r.alreadyCheckedIn));
+      setCode("");
+      setNote("");
+      setManualId("");
+      onChanged();
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const msg = (name: string, again: boolean) => (again ? `${name} sudah tercatat hadir.` : `${name} dicatat hadir.`);
+  return (
+    <section className="mb-4 rounded-md border border-line p-4" aria-labelledby="judul-hadir">
+      <h2 id="judul-hadir" className="text-[18px]">
+        Kehadiran
+      </h2>
+      <p className="mt-1 text-sm text-ink-2">
+        {here} dari {participants.length} peserta hadir. Pindai QR kartu peserta atau ketik kodenya, lalu Enter.
+      </p>
+      {err ? (
+        <div className="mt-2">
+          <Alert tone="danger">{err.fieldErrors.code ?? err.fieldErrors.note ?? err.message}</Alert>
+        </div>
+      ) : null}
+      <form
+        className="mt-3 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (code.trim()) void send({ code }, msg);
+        }}
+      >
+        <div className="w-64">
+          <Field label="Kode kartu">
+            {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} className="font-mono uppercase" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCD-EFGH-IJKL" />}
+          </Field>
+        </div>
+        <Button type="submit" variant="primary" busy={busy} disabled={!code.trim()}>
+          Catat hadir
+        </Button>
+      </form>
+      {absent.length ? (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-primary">Peserta tanpa kartu (check-in manual)</summary>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <div className="w-64">
+              <Field label="Peserta">
+                {({ id, describedBy }) => (
+                  <Select id={id} aria-describedby={describedBy} value={manualId} onChange={(e) => setManualId(e.target.value)}>
+                    <option value="">Pilih peserta</option>
+                    {absent.map((p) => (
+                      <option key={p.participantId} value={p.participantId}>
+                        {p.candidateName}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+            <div className="w-72">
+              <Field label="Alasan" hint="Minimal 5 karakter, tercatat di audit.">
+                {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} value={note} onChange={(e) => setNote(e.target.value)} />}
+              </Field>
+            </div>
+            <Button busy={busy} disabled={!manualId || note.trim().length < 5} onClick={() => send({ participantId: manualId, note }, msg)}>
+              Catat hadir manual
+            </Button>
+          </div>
+        </details>
+      ) : null}
+    </section>
+  );
+}
 
 /** PIN sesi: diterbitkan pengawas (exams.proctor), tampil sekali, berlaku terbatas. Hanya gerbang untuk mulai.
  *  PIN yang baru terbit disimpan di komponen induk: muat ulang monitor memasang ulang panel ini. */
@@ -313,7 +411,8 @@ function PinPanel({ schedule, serverNow, onChanged, shown, setShown }: {
 
 export function ScheduleMonitor() {
   const { id = "" } = useParams();
-  const q = useQuery<{ schedule: MonitorSchedule; participants: Participant[]; serverTime: string }>(`/exam-schedules/${id}/monitor`);
+  const q = useQuery<{ schedule: MonitorSchedule; participants: Participant[]; serverTime: string; testKind: "" | "kraepelin" | "ketelitian" | "sikap" }>(`/exam-schedules/${id}/monitor`);
+  const testLabel = q.data?.testKind === "kraepelin" ? "Kraepelin" : q.data?.testKind === "ketelitian" ? "Ketelitian" : q.data?.testKind === "sikap" ? "Sikap Kerja" : "";
   const apps = useQuery<{ items: Schemas["StaffApplication"][] }>("/applications?stage=ujian&status=active&limit=100");
   const { can } = useSession();
   const toast = useToast();
@@ -388,6 +487,7 @@ export function ScheduleMonitor() {
               </>
             }
           />
+          {can("exams.proctor") ? <AttendancePanel scheduleId={id} participants={q.data.participants} onChanged={q.reload} /> : null}
           {q.data.schedule.pinRequired && can("exams.proctor") ? <PinPanel schedule={q.data.schedule} serverNow={serverNow} onChanged={q.reload} shown={shownPin} setShown={setShownPin} /> : null}
           <p className="mb-3 text-sm text-ink-2">
             "Terakhir aktif" berasal dari sinyal perangkat (perkiraan). "Jawaban diterima" hanya menghitung jawaban yang sudah tersimpan di server.
@@ -402,6 +502,7 @@ export function ScheduleMonitor() {
                   <tr className="border-b border-line text-sm text-ink-2">
                     <th scope="col" className="py-2 pr-4 font-semibold">Peserta</th>
                     <th scope="col" className="py-2 pr-4 font-semibold">Status</th>
+                    <th scope="col" className="py-2 pr-4 font-semibold">Kehadiran</th>
                     <th scope="col" className="py-2 pr-4 font-semibold">Jawaban diterima</th>
                     <th scope="col" className="py-2 pr-4 font-semibold">Terakhir aktif</th>
                     <th scope="col" className="py-2 pr-4 font-semibold">Catatan perilaku</th>
@@ -417,6 +518,7 @@ export function ScheduleMonitor() {
                         {p.extraMinutes ? <span className="block text-[13px] text-ink-2">+{p.extraMinutes} menit akomodasi</span> : null}
                       </td>
                       <td className="py-3 pr-4">{pStatus[p.participantStatus] ?? p.participantStatus}</td>
+                      <td className="py-3 pr-4">{p.attendedAt ? `${fmtDateTime(p.attendedAt)}${p.attendanceMethod === "manual" ? " (manual)" : ""}` : "Belum hadir"}</td>
                       <td className="py-3 pr-4">{p.attemptId ? `${p.answered} / ${p.totalItems}` : "-"}</td>
                       <td className="py-3 pr-4">
                         {p.lastSeenAt ? fmtDateTime(p.lastSeenAt) : "-"}
@@ -437,13 +539,15 @@ export function ScheduleMonitor() {
                         )}
                       </td>
                       <td className="py-3 pr-4">
-                        {p.reviewRequired ? "Perlu ditinjau" : p.score ?? (p.essayPending ? `${p.essayPending} esai belum dinilai` : "-")}
+                        {p.reviewRequired
+                          ? p.score !== null ? `${p.score} · perlu ditinjau` : "Perlu ditinjau"
+                          : p.score ?? (p.essayPending ? `${p.essayPending} esai belum dinilai` : "-")}
                       </td>
                       <td className="py-3">
                         {p.resultStatus ? rStatus[p.resultStatus] : "-"}
-                        {p.attemptId && p.reviewRequired && (can("exams.manage") || can("exams.grade")) ? (
-                          <Link className="block text-sm text-primary underline" to={`/staf/kraepelin/${p.attemptId}`}>
-                            Hasil Kraepelin
+                        {p.attemptId && p.resultStatus && testLabel && (can("exams.manage") || can("exams.grade")) ? (
+                          <Link className="block text-sm text-primary underline" to={`/staf/hasil-tes/${p.attemptId}`}>
+                            Hasil {testLabel}
                           </Link>
                         ) : p.attemptId && p.resultStatus && can("exams.grade") ? (
                           <Link className="block text-sm text-primary underline" to={`/staf/penilaian/${p.attemptId}`}>
@@ -573,7 +677,7 @@ export function EssayGrading() {
             return (
               <section key={it.itemId} className="mb-8 border-b border-line pb-6">
                 <h2 className="text-[18px]">Soal {it.number}</h2>
-                <p className="mt-1 whitespace-pre-line">{it.stem}</p>
+                <p className="mt-1 whitespace-pre-line"><RichText text={it.stem} label={`Soal ${it.number}`} /></p>
                 <p className="mt-2 text-sm text-ink-2">Rubrik: {it.rubric || "-"} · Bobot maksimal {it.weight}</p>
                 <div className="mt-3 rounded-md bg-surface p-3 whitespace-pre-line">{it.answer?.text || "Tidak dijawab."}</div>
                 {hist.length ? (

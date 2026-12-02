@@ -5,6 +5,7 @@ import { fmtDateTime, getOrgTimeZone, trackLabel } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Button, Field, Input, PageHeader, PageState, Select, useToast } from "../../ui";
+import { TestsSection } from "./testsReport";
 
 type JobRow = { jobId: string; jobTitle: string; applications: number; candidates: number; active: number; withdrawn: number; rejected: number; hired: number; reached: Record<string, number> };
 type Report = {
@@ -18,6 +19,7 @@ type Export = { id: string; kind: string; status: string; rowCount: number | nul
 
 const stageOrder = ["screening", "ujian", "review", "interview", "persetujuan", "diterima", "ditolak"];
 const stageName: Record<string, string> = { screening: "Screening", ujian: "Ujian", review: "Review", interview: "Interview", persetujuan: "Persetujuan", diterima: "Diterima", ditolak: "Ditolak" };
+const exportKindLabel: Record<string, string> = { funnel: "Funnel", mpp: "MPP per PTK", tests: "Rekap hasil tes", psikotes: "Metrik psikotes" };
 const exportStatus: Record<string, string> = { queued: "Dalam antrean", running: "Diproses", ready: "Siap diunduh", failed: "Gagal", expired: "Kedaluwarsa" };
 
 function today(offsetDays = 0) {
@@ -38,10 +40,10 @@ export function ReportsPage() {
 
   const track = params.get("track") ?? "";
   const unit = params.get("unit") ?? "";
-  const requestExport = async (kind: "funnel" | "applications" | "mpp") => {
+  const requestExport = async (kind: "funnel" | "applications" | "mpp" | "tests" | "psikotes") => {
     setErr(null);
     try {
-      await post("/reports/exports", kind === "mpp" ? { kind, from, to, track: track || undefined, unit: unit || undefined } : { kind, from, to });
+      await post("/reports/exports", kind === "mpp" ? { kind, from, to, track: track || undefined, unit: unit || undefined } : kind === "tests" || kind === "psikotes" ? { kind, from, to, track: track || undefined } : { kind, from, to });
       toast("success", "Ekspor masuk antrean. Muat ulang daftar ekspor beberapa saat lagi.");
       exports.reload();
     } catch (e) {
@@ -177,6 +179,8 @@ export function ReportsPage() {
         onExport={can("reports.export") ? () => requestExport("mpp") : undefined}
       />
 
+      <TestsSection from={from} to={to} track={track} onExport={can("reports.export") ? (kind) => requestExport(kind) : undefined} />
+
       {can("reports.export") || can("pii.export") ? (
         <section className="mt-10">
           <h2 className="mb-3 text-[20px]">Ekspor</h2>
@@ -192,7 +196,7 @@ export function ReportsPage() {
               {exports.data?.items.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <span>
-                    {x.kind === "funnel" ? "Funnel" : x.kind === "mpp" ? "MPP per PTK" : "Data pelamar"} · {fmtDateTime(x.createdAt)} · {exportStatus[x.status] ?? x.status}
+                    {exportKindLabel[x.kind] ?? "Data pelamar"} · {fmtDateTime(x.createdAt)} · {exportStatus[x.status] ?? x.status}
                     {x.rowCount !== null ? ` · ${x.rowCount} baris` : ""}
                     {x.error ? ` · ${x.error}` : ""}
                   </span>

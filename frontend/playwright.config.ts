@@ -47,6 +47,9 @@ export const e2eEnv: Record<string, string> = {
   WORKER_POLL_INTERVAL: "300ms",
   SEED_PASSWORD: "Uji-Sandi-2026",
   LOG_LEVEL: "warn",
+  // Ollama palsu dari ai.spec.ts (hanya untuk E2E).
+  AI_OLLAMA_URL: "http://127.0.0.1:18090",
+  AI_OLLAMA_MODEL: "model-e2e",
   // Seluruh suite login dari satu IP; kuota dikalikan agar limiter tidak memblokir uji. Bukan untuk produksi.
   RATE_LIMIT_SCALE: "20",
   OBJECT_DIR: resolve(root, ".data/e2e-objects"),

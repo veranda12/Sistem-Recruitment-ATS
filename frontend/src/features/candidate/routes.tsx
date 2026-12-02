@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime, statusLabel } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { DocumentsSection } from "./documents";
+import { ExamCardPanel } from "./ExamCard";
 import { CvImport } from "./cv/CvImport";
 import { deviceHeaders, devicePolicyLabel } from "../exam/device";
 import { AnnouncementList } from "../career/announcements";
@@ -640,6 +641,7 @@ type Invitation = {
   closesAt: string;
   devicePolicy: Schemas["DevicePolicy"];
   pinRequired: boolean;
+  attendanceRequired: boolean;
   durationMinutes: number;
   packageName: string;
   jobTitle: string;
@@ -655,6 +657,7 @@ function ExamInvitations() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<{ id: string; e: ApiError } | null>(null);
   const [pins, setPins] = useState<Record<string, string>>({});
+  const [cardFor, setCardFor] = useState<string | null>(null);
   const start = async (inv: Invitation) => {
     setBusy(inv.id);
     setErr(null);
@@ -686,10 +689,19 @@ function ExamInvitations() {
                   <p className="text-sm text-ink-2">
                     Dibuka {fmtDateTime(inv.opensAt)} sampai {fmtDateTime(inv.closesAt)} · {invStatus[inv.status] ?? inv.status}
                   </p>
-                  {inv.devicePolicy !== "any" || inv.pinRequired ? (
+                  {inv.devicePolicy !== "any" || inv.pinRequired || inv.attendanceRequired ? (
                     <div className="mt-1 flex flex-wrap gap-2">
                       {inv.devicePolicy !== "any" ? <Badge status="active">{devicePolicyLabel[inv.devicePolicy] ?? inv.devicePolicy}</Badge> : null}
                       {inv.pinRequired ? <Badge status="active">Memerlukan PIN sesi dari pengawas</Badge> : null}
+                      {inv.attendanceRequired ? <Badge status="active">Wajib dicatat hadir oleh pengawas</Badge> : null}
+                    </div>
+                  ) : null}
+                  {inv.attendanceRequired && (inv.status === "invited" || inv.status === "started") ? (
+                    <div className="mt-2">
+                      <Button size="sm" aria-expanded={cardFor === inv.id} onClick={() => setCardFor(cardFor === inv.id ? null : inv.id)}>
+                        {cardFor === inv.id ? "Sembunyikan kartu peserta" : "Tampilkan kartu peserta"}
+                      </Button>
+                      {cardFor === inv.id ? <ExamCardPanel invitationId={inv.id} /> : null}
                     </div>
                   ) : null}
                   {inv.status === "invited" && inv.pinRequired && open ? (

@@ -38,10 +38,11 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | Tambahan: pembacaan CV | Selesai: parser semua format, antrean + worker khusus, API review/apply, UI, fixture + evaluasi, benchmark | d64360d, 1a21dff, a218118; `docs/cv-parsing.md` |
 | Putaran 2026-11-22/23 (semua kecuali SSO) | Selesai: hasil CV untuk staf, shortlist + penugasan recruiter, peran per lowongan, papan kanban + kalender interview, editor template email/WhatsApp, kanal WhatsApp (penyedia dev), log perilaku ujian, peran kustom, migrasi lamaran antarversi workflow, privasi (ekspor, anonimisasi, legal hold, retensi otomatis bawaan mati), koreksi perspektif foto CV, SMTP dengan login/TLS | ca1cb09 sampai af3d35d |
 | Paket BRD ringan 1 sampai 5 (2026-11-27 sampai 2026-11-30) | Selesai: track/PTK/kuota/workflow sesuai track, pendidikan minimum + kategori histori, perangkat ujian + layar penuh + PIN sesi, pengumuman bertarget + talent pool, laporan MPP per PTK. Di `release/all-paket-ready`, belum di `main` | merge c0a1b18, a648a6f, d972a19, 2dd5f7a, 1c22ac0; rincian `docs/daily-report-working.md` Pengerjaan 1 sampai 8 |
+| Paket 6 BRD: psikotes Kraepelin/Pauli digital (2026-11-30) | Selesai: soal Kraepelin di bank soal, deret per peserta dari seed attempt, timer kolom di perangkat + tanda tinjauan server, metrik kurva kerja tanpa lulus otomatis, rilis tanpa transisi workflow, UI ponsel dan halaman hasil staf. Di `main` (Paket 1–6 di-merge ke `main` 2026-11-30) | cbc5bbb; rincian `docs/daily-report-working.md` Pengerjaan 10 |
 
 ## Migrasi terakhir
 
-`0021_ekspor_mpp` (versi skema 21). Database `ats_dev` dan `ats_demo_dev` masih di versi 9 (stack dev/demo yang sedang berjalan memakai binary lama); jalankan `backend\bin\migrate.exe up` lalu restart.
+`0022_kraepelin` (versi skema 22). Per 2026-11-30 `ats_demo_dev` sudah di versi 22; `ats_dev` di versi 21 (jalankan `backend\bin\migrate.exe up` lalu restart stack dev).
 
 ## Hasil uji aktual
 
@@ -149,6 +150,14 @@ DATABASE_URL_TEST="postgres://pos:pos@localhost:5432/ats_test?sslmode=disable" g
 | Playwright `mpp.spec.ts` (PTK MT dari API, filter track MT, angka baris sesuai, ekspor terunduh) + `admin.spec.ts` | **4 lulus** | 2026-11-30 |
 | Playwright penuh tanpa `cv.spec.ts` | **43 lulus (desktop 40, mobile 3)** | 2026-11-30 |
 | `test-upgrade.ps1 -FromRef main` | Skema 15 → 21, data utuh; CHECK `exports.kind` memuat `mpp` | 2026-11-30 |
+| **2026-11-30** (Paket 6: psikotes Kraepelin/Pauli digital) | | |
+| `check-all.ps1 -SkipE2E` | **10/10 lulus** (termasuk `sqlc diff` dan seluruh `go test` DB riil) | 2026-11-30 |
+| Unit `internal/exam`: `TestKraepelin*` (deret deterministik, berbeda per peserta/kolom/soal, sebaran 1-9 rata, kunci, validasi jawaban, batas konfigurasi dan durasi, metrik + regresi, kurva menurun dan tanpa jawaban, jawaban terlalu panjang, tanda kecepatan/kolom diulang/durasi, batch offline tidak ditandai), `TestCheckKraepelinPackage`, `TestReleasedFactsReviewOnly` | **12 lulus** | 2026-11-30 |
+| `TestKraepelinBankAndPackageRules`, `TestKraepelinAttemptScoringAndReview` (DTO tanpa seed/kunci, deret sama setelah resume dan berbeda antarpeserta, validasi 422, metrik 24/22/2 dan kemiringan -2,6, akses examiner/HR/recruiter, 404 non-Kraepelin, monitor `reviewRequired`), `TestKraepelinReleaseDoesNotMoveApplication` (kunci paket `tes-dasar`: lamaran tetap di Ujian, notifikasi terkirim), `TestKraepelinExpiryComputesMetrics` | **4 lulus** | 2026-11-30 |
+| Vitest | **52 lulus** (16 baru: jam kolom, waktu mulai cadangan, input digit, latihan, `sameValue` digit, geometri kurva) | 2026-11-30 |
+| Playwright `kraepelin.spec.ts` (staf buat soal + paket baru dengan validasi durasi; ponsel 390 px: latihan, 5 kolom pindah otomatis, kirim otomatis, tanpa scroll horizontal; hasil tanpa identitas, kurva, metrik) | **2 lulus** | 2026-11-30 |
+| Playwright penuh tanpa `cv.spec.ts` | **45 lulus** | 2026-11-30 |
+| `test-upgrade.ps1 -FromRef c7eddc8` (rilis sebelum Paket 6 + seed, lalu migrasi `main`) | Skema 21 → 22, data utuh (users 9, jobs 8, identities 2, workflow_versions 4) | 2026-11-30 |
 
 ## Blocker / keterbatasan saat ini
 

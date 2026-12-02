@@ -1,6 +1,6 @@
 # ERD dan Kamus Data
 
-Sumber kebenaran skema: `backend/db/migrations/*.up.sql` (versi 22 di branch ini). Diagram ini merangkum relasi utama sampai migrasi 0006; kolom audit (`created_at`, `updated_at`, `version`) tidak semuanya ditampilkan. Tabel dan kolom dari migrasi 0007 sampai 0022 dirangkum di bagian [Tambahan setelah migrasi 0006](#tambahan-setelah-migrasi-0006).
+Sumber kebenaran skema: `backend/db/migrations/*.up.sql` (versi 29 di branch ini). Diagram ini merangkum relasi utama sampai migrasi 0006; kolom audit (`created_at`, `updated_at`, `version`) tidak semuanya ditampilkan. Tabel dan kolom dari migrasi 0007 sampai 0029 dirangkum di bagian [Tambahan setelah migrasi 0006](#tambahan-setelah-migrasi-0006).
 
 ```mermaid
 erDiagram
@@ -104,6 +104,13 @@ erDiagram
 | 0015_super_admin_all | trigger `permissions_grant_super_admin` | Super Admin memegang semua izin, termasuk izin baru dari migrasi berikutnya |
 | 0016_track_ptk | `requisitions.track`, `line`, `target_join_date`, `reason_category`; `job_openings.track`, `job_openings.quota` | Track `OPERATOR`/`STAFF`/`MT_S1_D4`. FK komposit `(org_id, requisition_id, track)` memaksa track lowongan sama dengan requisition. `quota >= 1`; total kuota lowongan draft/published per requisition tidak melebihi headcount (diperiksa aplikasi setelah requisition di-lock) |
 | 0017_workflow_track | `workflows.track` | NULL = workflow umum (OPERATOR/STAFF). Workflow ber-track hanya untuk lowongan track yang sama; lowongan `MT_S1_D4` wajib workflow track MT. Diperiksa aplikasi saat lowongan dibuat dan diterbitkan |
+| 0026_battery | `exam_package_versions.draw_rules`; `exam_results.manual_score/manual_category/manual_by/manual_at`; `assessment_batteries`; `battery_versions` (immutable); `battery_results` (immutable, unik per lamaran + versi) | Generator per kelompok, nilai tinjauan, Assessment Battery |
+| 0027_ai_interpretation | izin `ai.interpretation`; `ai_interpretations` (pending ke done/failed sekali, lalu immutable; `input` tanpa identitas); `ai_interpretation_reviews` (append-only) | Interpretasi AI psikotes (LLM lokal, bawaan mati) |
+| 0028_attendance | `exam_schedules.attendance_required`; `exam_attendance` (append-only, unik per peserta; metode `qr`/`manual`, alasan wajib untuk manual) | Kartu peserta (kode QR diturunkan dari HMAC, tidak disimpan) dan absensi sesi |
+| 0029_ekspor_hasil_tes | `exports.kind` menerima `tests` dan `psikotes` | Ekspor rekap hasil tes dan metrik psikotes |
+| 0025_exam_images | `exam_images` (FK komposit `(org_id, bank_id)` ke `question_banks`; trigger `exam_images_immutable`) | Gambar soal disimpan ulang sebagai PNG di `OBJECT_DIR/exam-images`; dirujuk token `[gambar:<id>]` di teks soal/opsi |
+| 0024_sikap | CHECK `question_versions.kind` + `sikap` | Sikap Kerja/SJT: poin per opsi, dimensi, kode pasangan di `config`; profil di `exam_results.metrics` |
+| 0023_ketelitian | CHECK `question_versions.kind` + `ketelitian` | Tes Ketelitian & Kecepatan; konfigurasi di `config`, pasangan dibangkitkan dari seed attempt; tanpa tabel atau kolom baru |
 | 0022_kraepelin | `question_versions.config` (jsonb, bawaan `{}`), CHECK `kind` + `kraepelin`; `exam_results.review_required` (bawaan false), `exam_results.metrics` (jsonb) | Psikotes Kraepelin: konfigurasi soal immutable, deret dibangkitkan dari `exam_attempts.seed` (tidak disimpan), metrik kurva kerja untuk ditinjau manusia (`score`/`passed` NULL) |
 | 0021_ekspor_mpp | CHECK `exports.kind` + `mpp` | Ekspor laporan MPP Fulfillment per PTK; tanpa tabel atau kolom baru |
 | 0020_pengumuman_talent_pool | `announcements`; `talent_pool_consents` (trigger `talent_pool_consents_immutable`); izin `announcements.manage` | Pengumuman: CHECK sasaran konsisten (`all` tanpa track/job, `track` dengan track, `job` dengan FK komposit `(org_id, target_job_id)`), CHECK periode, `published_at`/`withdrawn_at` wajib sesuai status, tidak pernah dihapus. Talent pool: append-only, status = baris terbaru per `user_id` (indeks `(user_id, id DESC)`) |

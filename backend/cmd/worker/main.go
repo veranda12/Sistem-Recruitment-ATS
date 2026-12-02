@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ats/db/sqlc"
+	"ats/internal/ai"
 	"ats/internal/app"
 	"ats/internal/documents"
 	"ats/internal/notify"
@@ -79,8 +80,20 @@ func main() {
 		slog.Warn("retensi tidak dijalankan: organisasi belum ada", "org", cfg.OrgSlug)
 	}
 	go platform.ServeMetrics(ctx, os.Getenv("WORKER_METRICS_ADDR"), "worker", pool)
-	w := &platform.OutboxWorker{Pool: pool, Consumer: "worker", Handle: app.WorkerHandler(pool, h, cfg.ObjectDir, documents.CommandScanner(cfg.ScanCommand)), Interval: cfg.WorkerPollInterval,
-		Concurrency: cfg.WorkerConcurrency, Lease: 60 * time.Second}
+	// Interpretasi AI: aktif hanya bila AI_OLLAMA_URL terisi; lease dipanjangkan agar panggilan model tidak diambil worker lain.
+	lease := 60 * time.Second
+	var gens []ai.Generator
+	if cfg.AIOllamaURL != "" {
+		o, err := ai.NewOllama(cfg.AIOllamaURL, cfg.AIOllamaModel, cfg.AITimeout)
+		if err != nil {
+			slog.Error("konfigurasi Ollama tidak valid", "err", err.Error())
+			os.Exit(1)
+		}
+		gens = append(gens, o)
+		lease = max(lease, cfg.AITimeout+30*time.Second)
+	}
+	w := &platform.OutboxWorker{Pool: pool, Consumer: "worker", Handle: app.WorkerHandler(pool, h, cfg.ObjectDir, documents.CommandScanner(cfg.ScanCommand), gens...), Interval: cfg.WorkerPollInterval,
+		Concurrency: cfg.WorkerConcurrency, Lease: lease}
 	slog.Info("worker mulai", "version", version, "config", cfg.Redacted(), "mailer", fmt.Sprintf("%T", mailer))
 	w.Run(ctx)
 	slog.Info("worker selesai")

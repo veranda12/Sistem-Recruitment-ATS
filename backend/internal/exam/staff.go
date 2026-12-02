@@ -81,6 +81,12 @@ func GradeEssay(ctx context.Context, q *sqlc.Queries, attemptID, itemID, assesso
 	if err := q.UpdateResultScore(ctx, sqlc.UpdateResultScoreParams{AttemptID: attemptID, Earned: sc.Earned, Score: sc.Score, EssayPending: sc.Pending, Passed: passed}); err != nil {
 		return res, err
 	}
+	// Esai yang dinilai setelah rilis dapat melengkapi battery yang menunggu skor subtes ini.
+	if res.Status == "released" {
+		if _, err := EvaluateBatteries(ctx, q, a.OrgID, res.ApplicationID); err != nil {
+			return res, err
+		}
+	}
 	action := "exam.essay_grade"
 	if regrade {
 		action = "exam.essay_regrade"
@@ -132,6 +138,10 @@ func ReleaseSchedule(ctx context.Context, q *sqlc.Queries, scheduleID, actor uui
 		if err := platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: r.OrgID, ActorID: &actor, ActorKind: "staff", Action: "exam.result_release",
 			TargetType: "exam_attempt", TargetID: r.AttemptID.String(), ScopeUnit: &app.UnitID, RequestID: requestID,
 			Detail: map[string]any{"score": r.Score, "essay_pending": r.EssayPending}}); err != nil {
+			return n, err
+		}
+		// Battery: subtes ini mungkin melengkapi battery lamaran (hasil dihitung sekali, event workflow sekali).
+		if _, err := EvaluateBatteries(ctx, q, r.OrgID, r.ApplicationID); err != nil {
 			return n, err
 		}
 		n++

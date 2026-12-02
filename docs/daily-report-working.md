@@ -16,7 +16,12 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 8 | Penutupan paket BRD ringan: semua paket selesai, branch paket 2 sampai 5 dihapus | Selesai (dokumen dan branch). Di-merge ke `release/all-paket-ready` dan di-push, belum di-merge ke `main` | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 9 | Merge `release/all-paket-ready` ke `main` dan lapisan demo manufaktur otomotif | Merge fast-forward di lokal (`c7eddc8`), diuji; push `main` menunggu pemilik (GitHub `main` masih `58731f3`). Lapisan demo di-commit `53ce9ae` di `feat/paket-6-kraepelin` dan di-push | 2026-11-30 | Claude (sesi 2026-11-30) |
 | 10 | Paket 6 BRD: psikotes Kraepelin/Pauli digital | Selesai dan diuji. Commit `cbc5bbb` di `feat/paket-6-kraepelin`, di-push; belum di-merge. Migrasi `0022` | 2026-11-30 | Claude (sesi 2026-11-30) |
-| 11 | (belum diisi) | | | |
+| 11 | Pembagian kerja 1: 1-1 (uji upgrade 0022, STATUS/handover), 1-2 (angka harga), 1-3a (tes Ketelitian & Kecepatan) | Selesai dan diuji; branch diganti nama menjadi `feat/1-3-psikotes` (bersama 1-3b dan 1-3c); belum di-commit atas permintaan pemilik. Migrasi `0023` | 2026-11-30 | Claude (sesi 2026-11-30, Developer 1) |
+| 12 | Pembagian kerja 1: 1-3b (Sikap Kerja/SJT) dan 1-3c (gambar soal/CFIT figural) | Selesai dan lulus gerbang di `feat/1-3-psikotes`; belum di-commit atas permintaan pemilik. Migrasi `0024`, `0025` | 2026-12-01 | Claude (Developer 1) |
+| 13 | Pembagian kerja 1: 1-4 (Assessment Battery, generator soal, nilai tinjauan) dan 1-5 (interpretasi AI lokal) | Selesai dan lulus gerbang di `feat/1-assessment`. Migrasi `0026`, `0027` | 2026-12-02 | Claude (Developer 1) |
+| 14 | Pembagian kerja 1: 1-6 (kartu peserta QR dan absensi sesi) dan 1-7 (laporan hasil tes dan ekspor metrik psikotes) | Selesai dan lulus gerbang. Migrasi `0028`, `0029`. Dependency frontend baru `qrcode-generator` | 2026-12-02 | Claude (Developer 1) |
+| 15 | UAT jalur Assessment dan merge `feat/1-assessment` ke `main` | UAT otomatis 59 kasus lulus; merge ke `main` sesuai persetujuan pemilik | 2026-12-02 | Claude (Developer 1) |
+| 16 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -24,7 +29,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-11-30 migrasi terakhir adalah `0022` (branch `feat/paket-6-kraepelin`); migrasi berikutnya `0023`.
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`; migrasi berikutnya `0030`. Cabang Developer 2 (`feat/2-*`) yang memakai `0023` sampai `0028` harus memberi nomor ulang saat merge. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -826,6 +831,226 @@ Selesai dan diuji di branch `feat/paket-6-kraepelin` (dari `main` lokal `c7eddc8
 
 ---
 
-## Pengerjaan 11: (belum diisi)
+## Pengerjaan 11: Pembagian kerja 1, pekerjaan 1-1, 1-2, dan 1-3a Ketelitian & Kecepatan (2026-11-30, Claude, Developer 1)
+
+### Status
+
+Selesai dan lulus gerbang di branch `feat/1-3a-ketelitian` (dari `main` `99ba892`); belum di-commit, menunggu persetujuan pemilik. Migrasi `0023`. Urutan pekerjaan 1-3 disetujui: Ketelitian (1-3a) -> Sikap Kerja/SJT (1-3b) -> CFIT/Gambar (1-3c); Logika memakai soal pilihan ganda yang sudah ada (tanpa kode baru).
+
+### Keputusan (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| J1 | Format Ketelitian | Pasangan sama/beda dibangkitkan otomatis dari seed per peserta |
+| J2 | CFIT/Gambar | Mesin gambar (unggah gambar soal/opsi) + soal contoh orisinal; soal CFIT berlisensi disediakan klien (CFIT asli berhak cipta) |
+| J3 | Sikap Kerja/SJT | Skor angka + skor per dimensi + indeks konsistensi; total ikut ambang paket |
+| J4 | Urutan 1-3 | Ketelitian -> Sikap Kerja -> Gambar |
+
+Keputusan teknis yang diambil sendiri (dicatat): skor Ketelitian = maks(benar - salah, 0) / pasangan x 100 dan ikut ambang paket; tanda tidak wajar membuat `review_required` (rilis tanpa workflow); timer total di perangkat seperti H1; tanpa draft tetapi sudah ada jawaban, waktu dihitung dari `started_at` server; endpoint hasil generik `/psikotes`; monitor memuat `testKind`.
+
+### 1-1 dan 1-2
+
+| Pekerjaan | Hasil |
+|---|---|
+| 1-1 | `test-upgrade.ps1 -FromRef c7eddc8`: skema 21 -> 22, data utuh. `docs/STATUS.md` (baris Paket 6, migrasi terakhir, hasil uji), `docs/handover/handover.md` (baris Paket 6) |
+| 1-2 | `docs/proposal/Analisis-BRD-Kesiapan-Demo-dan-Harga.md` (milik pemilik, tidak di-commit): subtotal baris 1-8 = 850-1.430 (sebelumnya tertulis 950-1.530); baris cadangan risiko 15% (130-215), total 980-1.645 (tetap Rp 1,0-1,6 M); support pascagaransi 70-140 (15-20% baris 1, sebelumnya 120-200); asumsi orang-bulan diperjelas; "500 VU" bukan "500 perangkat"; catatan bahwa Paket 1-6 sudah dibangun |
+
+### 1-3a: yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0023_ketelitian.up.sql` | Baru | CHECK `kind` + `ketelitian` |
+| `backend/db/queries/exam.sql`, `backend/db/sqlc/*` | Diubah / generate | `InsertGeneratedVersion` |
+| `backend/internal/exam/ketelitian.go` (+ test) | Baru | Konfigurasi, `byteStream`, generator pasangan (karakter mirip bentuk), `BuildKetelitian`, tanda |
+| `backend/internal/exam/service.go` | Diubah | `Value.Marks`; start per halaman; DTO halaman tanpa kunci; validasi; finalisasi skor + `review_required`; validasi Kraepelin kini juga menolak `marks` |
+| `backend/internal/exam/bank.go`, `handler.go` | Diubah | `POST /exam-banks/{id}/ketelitian`; `checkGeneratedPackage` (menggantikan `checkKraepelinPackage`); `GET /exam-attempts/{id}/psikotes`; `testKind` di monitor |
+| `backend/internal/app/router.go`, `ketelitian_test.go` | Diubah / baru | Route; 3 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | `marks`, butir `ketelitian`, dua endpoint, `PsikotesResult`, `KetelitianMetrics` |
+| `frontend/src/features/exam/ketelitian.ts` (+ test), `KetelitianBoard.tsx` | Baru | Timer, tanda, pintasan, latihan; ruang tes |
+| `frontend/src/features/exam/ExamRoom.tsx`, `autosave.ts`, `draftStore.ts` | Diubah | Cabang tes terbangkit umum; `sameValue` untuk `marks` |
+| `frontend/src/features/backoffice/psikotesResult.tsx` (dari `kraepelinResult.tsx`), `banks.tsx`, `exams.tsx`, `routes.tsx` | Diubah | Halaman hasil generik (`/staf/hasil-tes/:id`, `/staf/kraepelin/:id` tetap), formulir Ketelitian, tautan "Hasil <jenis>" di monitor |
+| `tests/e2e/ketelitian.spec.ts` | Baru | 1 E2E ponsel 390 px |
+| `docs/product/modules.md`, `docs/handover/user-guide.md`, `docs/architecture/erd.md`, `docs/STATUS.md`, `docs/handover/handover.md`, file ini | Diubah | |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit Go `TestKetelitian*`, `TestValidKetelitianMarks`, `TestBuildKetelitianScoreAndFlags`, `TestCheckGeneratedPackageKetelitian`, `TestValueEmptyMarks` (+ test Kraepelin tetap lulus) | lulus |
+| `TestKetelitianBankAndPackageRules`, `TestKetelitianAttemptScoringAndWorkflow` (skor 96, lulus, rilis memindahkan ke interview, `testKind`), `TestKetelitianFlagsRequireReview` (durasi -> tinjauan, rilis tidak memindahkan; endpoint generik untuk Kraepelin) | 3 lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus |
+| Vitest | 59 lulus (7 baru) |
+| Playwright penuh tanpa `cv.spec.ts` | 46 lulus (1 baru) |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 -> 23, data utuh |
+
+### Belum dikerjakan
+
+- 1-3b Sikap Kerja/SJT, 1-3c CFIT/Gambar, lalu 1-4 sampai 1-7 (`docs/PEMBAGIAN-KERJA-1.md`).
+- Commit/merge `feat/1-3a-ketelitian` menunggu persetujuan.
+
+---
+
+## Pengerjaan 12: Pembagian kerja 1, pekerjaan 1-3b Sikap Kerja/SJT dan 1-3c gambar soal (2026-12-01, Claude, Developer 1)
+
+### Status
+
+Selesai dan lulus gerbang di `feat/1-3-psikotes` (nama baru dari `feat/1-3a-ketelitian`; 1-3a, 1-3b, 1-3c menyentuh file yang sama dan belum di-commit, sehingga dikerjakan di satu working tree). Pemilik meminta commit/merge ditunda. Migrasi `0024_sikap`, `0025_exam_images`. Dengan ini pekerjaan 1-3 selesai (Logika memakai soal pilihan yang ada).
+
+### Keputusan teknis (diambil sendiri, dicatat)
+
+| # | Keputusan |
+|---|---|
+| T1 | Sikap lewat impor CSV (`sikap`/`sjt`/`likert`), kolom kunci = poin per opsi, kolom 7-8 = dimensi dan kode pasangan; butir terbalik cukup ditulis poinnya terbalik |
+| T2 | Skor butir sikap = poin terpilih / poin maks x bobot, masuk skor paket biasa (boleh dicampur dengan soal lain); opsi sikap tidak diacak |
+| T3 | Konsistensi = 100 - rata-rata selisih persen antarbutir sepasang (hanya pasangan lengkap); tanda `inconsistent` (< 60, minimal 2 pasangan) dan `uniform_pattern` (>= 90% dari minimal 10 jawaban) -> `review_required` |
+| T4 | `InsertQuestionVersion` kini menerima `config` (bawaan `{}` lewat `coalesce`), pemanggil lama tidak berubah |
+| T5 | Gambar disimpan ulang sebagai PNG (dekode PNG/JPEG/WebP; SVG/GIF ditolak), maks 2 MB dan 2000 px, immutable tanpa hapus; dirujuk token `[gambar:<id>]` yang divalidasi per bank |
+| T6 | Peserta hanya mengambil gambar yang dirujuk butir percobaannya sendiri (lainnya 404); staf lewat endpoint pratinjau terpisah |
+| T7 | Modul murni frontend dinamai `imageTokens.ts` (bukan `richText.ts`) karena bentrok huruf besar-kecil dengan `RichText.tsx` di Windows |
+
+### Yang dibuat dan diubah
+
+| File | Isi |
+|---|---|
+| `backend/db/migrations/0024_sikap.up.sql`, `0025_exam_images.up.sql` | CHECK `kind` + `sikap`; tabel `exam_images` immutable |
+| `backend/db/queries/exam.sql`, `exam_images.sql`, `backend/db/sqlc/*` | `InsertQuestionVersion` dengan `config`; query gambar |
+| `backend/internal/exam/sikap.go`, `images.go` (+ test) | Validasi/metrik sikap; unggah, encode ulang, daftar, layanan gambar, rujukan token |
+| `backend/internal/exam/bank.go`, `service.go`, `handler.go` | Format impor sikap, `optionPayload` dengan config, validasi rujukan gambar di pratinjau/impor/versi baru; skor dan metrik sikap, opsi sikap tidak diacak; `/psikotes` dan `testKind` mengenali sikap; `ObjectDir` di handler |
+| `backend/internal/app/router.go`, `sikap_test.go`, `exam_images_test.go` | Empat route baru; test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | `sikap`, `SikapMetrics`, endpoint dan schema gambar |
+| `frontend/src/features/exam/imageTokens.ts` (+ test), `RichText.tsx`, `ExamRoom.tsx` | Token gambar di pertanyaan/opsi; sikap sebagai pilihan tunggal dengan petunjuk "Tidak ada jawaban benar atau salah" |
+| `frontend/src/features/backoffice/banks.tsx`, `exams.tsx`, `psikotesResult.tsx` | Template CSV sikap, kolom poin/dimensi, bagian *Gambar soal*; gambar di penilaian esai; "Hasil Sikap Kerja" dengan profil dimensi |
+| `tests/e2e/sikap.spec.ts`, `gambar.spec.ts` | E2E ponsel 390 px |
+| `docs/contoh-soal-gambar/*` | 15 gambar soal pola orisinal + README dengan kunci dan template CSV |
+| `docs/product/modules.md`, `docs/handover/user-guide.md`, `docs/architecture/erd.md`, file ini | |
+
+### Ditemukan dan diperbaiki selama pengerjaan
+
+| Temuan | Perbaikan |
+|---|---|
+| Ekspektasi konsistensi di unit test salah (poin minimal Likert 1/5 = 20%, bukan 0) | Test dihitung ulang: selisih 80, konsistensi 20 |
+| `sed` mengubah `\n` di template CSV frontend menjadi baris baru di dalam string | Template ditulis ulang sebagai array `join("\n")` |
+| E2E sikap gagal sekali saat seluruh suite berjalan (ruang ujian dimuat > 5 detik, memori laptop rendah) | Batas tunggu soal pertama 15 detik; lulus di gerbang ulang |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit Go sikap (`TestValidateSikap`, `TestParseImportSikap`, `TestBuildSikap*`, `TestSikapOfMapsOpaqueOption`) dan gambar (`TestImageRefs`, `TestReencodePNG`, `TestSafeImageName`) | lulus |
+| `TestSikapImportScoringAndProfile` (opsi tidak diacak, poin tidak bocor, dua pilihan 422, skor 82, Disiplin 80/K3 75, konsistensi 100, `testKind`, ujian biasa 404), `TestSikapUniformPatternRequiresReview`, `TestExamImagesUploadReferencesAndAccess` (encode ulang, SVG 422, 3 MB 413, recruiter 403, rujukan asing ditolak, akses peserta 200/404) | 3 lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus |
+| Vitest | 64 lulus |
+| Playwright penuh tanpa `cv.spec.ts` | 48 lulus |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 -> 25, data utuh |
+
+### Belum dikerjakan
+
+- 1-4 Assessment Battery (keputusan sudah disetujui: subtes dijadwalkan terpisah lalu digabung; skor berbobot + cut-off per subtes; Kraepelin dinilai kategori oleh HR setelah ditinjau; generator = sampel acak per peserta dari kelompok soal), lalu 1-5, 1-6, 1-7.
+- Commit/merge `feat/1-3-psikotes` menunggu persetujuan pemilik.
+
+---
+
+## Pengerjaan 13: Pembagian kerja 1, pekerjaan 1-4 Assessment Battery dan 1-5 interpretasi AI (2026-12-02, Claude, Developer 1)
+
+### Status
+
+Selesai dan lulus gerbang di `feat/1-assessment` (nama akhir untuk seluruh pekerjaan 1-x; sebelumnya `feat/1-3-psikotes`). Rincian lengkap dan keputusan pemilik: `docs/tasks/pekerjaan-1-assessment.md`.
+
+### Keputusan teknis
+
+| # | Keputusan |
+|---|---|
+| T1 | 1-4: subtes dijadwalkan terpisah lalu digabung; lulus = skor berbobot >= ambang DAN tiap subtes >= cut-off; hasil battery immutable (`battery_results`); event `exam.battery_completed` menjalankan workflow dengan kunci battery |
+| T2 | 1-4: Kraepelin dan hasil bertanda dinilai kategori oleh HR (Kurang 40, Cukup 60, Baik 80, Baik Sekali 100); generator soal = sampel acak per peserta dari kelompok soal (`draw_rules`) |
+| T3 | 1-5: LLM lokal Ollama saja (alamat non-lokal ditolak, pengalihan tidak diikuti); bawaan mati; saklar `ai.enabled.psikotes.<TRACK>`; izin `ai.interpretation` (HR Admin) dengan scope lamaran |
+| T4 | 1-5: model dipanggil worker lewat outbox (bukan request HTTP); narasi immutable (pending ke done/failed sekali) dengan catatan peninjau append-only; narasi tidak pernah mengubah skor, lulus, atau tahap; input ke model tanpa identitas |
+
+### Yang dibuat dan diubah
+
+| File | Isi |
+|---|---|
+| `backend/db/migrations/0026_battery.up.sql`, `0027_ai_interpretation.up.sql` | Battery, versi, hasil, nilai tinjauan, `draw_rules`; tabel interpretasi AI dan catatan peninjau, izin `ai.interpretation` |
+| `backend/internal/exam/battery.go`, `draw.go`, `ai.go`, `backend/internal/ai/{ollama,prompt}.go` | Penilaian battery, generator, endpoint dan worker AI, klien Ollama dan penyusun prompt |
+| `backend/internal/app/worker.go`, `router.go`, `backend/cmd/worker/main.go`, `backend/internal/settings/handler.go`, `backend/internal/platform/config.go` | Cabang topik battery dan AI, route, `AI_OLLAMA_URL/MODEL`, `AI_TIMEOUT`, saklar AI di Specs |
+| `frontend/src/features/backoffice/battery.tsx`, `psikotesResult.tsx`, `admin.tsx` | Layar battery, nilai tinjauan, bagian Interpretasi AI, saklar boolean per kunci |
+| `tests/e2e/battery.spec.ts`, `ai.spec.ts`, `backend/internal/app/battery_test.go`, `ai_test.go`, `backend/internal/ai/ai_test.go` | Test integrasi dan E2E (Ollama palsu) |
+
+### Ditemukan dan diperbaiki
+
+| Temuan | Perbaikan |
+|---|---|
+| Cabang topik `exam.ai_requested` tidak terpasang di `WorkerHandler`; E2E menangkapnya (test integrasi lolos karena membungkus handler sendiri) | Cabang dipasang; test integrasi memakai `WorkerHandler` asli |
+| Gerbang 1-4 percobaan pertama gagal (`gofmt`, tipe TS di E2E battery) | Diperbaiki, percobaan kedua lulus |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Gerbang 1-4: `check-all.ps1 -SkipE2E`, Playwright penuh (49), `test-upgrade.ps1` 22 ke 26 | lulus |
+| Gerbang 1-5: check-all 10/10, Playwright 50 (49 + satu test CV yang tersaring, dijalankan terpisah), upgrade 22 ke 27 | lulus |
+| Uji dengan Ollama asli | Belum (pengaktifan ditunda pemilik; langkahnya di `docs/handover/admin-manual.md`) |
+
+---
+
+## Pengerjaan 14: Pembagian kerja 1, pekerjaan 1-6 kartu peserta dan absensi, 1-7 laporan hasil tes (2026-12-02, Claude, Developer 1)
+
+### Status
+
+Selesai dan lulus gerbang di `feat/1-assessment`. Dependency baru disetujui pemilik: `qrcode-generator` 1.4.4 (frontend, QR digambar di perangkat).
+
+### Keputusan teknis
+
+| # | Keputusan |
+|---|---|
+| T1 | 1-6: kode kartu = HMAC berkunci server atas id peserta (12 karakter base32), diturunkan ulang saat dicek, tidak disimpan; hanya bukti kehadiran, bukan pengganti PIN sesi |
+| T2 | 1-6: `exam_attendance` append-only, unik per peserta; check-in manual wajib alasan; check-in ulang tidak menggandakan; opsi jadwal `attendanceRequired` menolak mulai (409 `attendance_required`) |
+| T3 | 1-6: izin `exams.proctor` tingkat organisasi (sama dengan PIN sesi); dibatasi 120 percobaan per pengawas per 10 menit. Dicatat sebagai keputusan pemilik pada UAT (lihat Pengerjaan 15) |
+| T4 | 1-7: rekap per jadwal (batch) dan track, pareto paket tidak lulus dan alasan battery tidak lulus, ekspor `tests` dan `psikotes` lewat mekanisme ekspor yang ada; peserta hanya berkode `P-XXXXXXXX`; migrasi `0029` memperluas CHECK jenis ekspor |
+
+### Yang dibuat dan diubah
+
+| File | Isi |
+|---|---|
+| `backend/db/migrations/0028_attendance.up.sql`, `0029_ekspor_hasil_tes.up.sql` | Absensi dan opsi jadwal; jenis ekspor baru |
+| `backend/internal/exam/attendance.go`, `backend/internal/reporting/tests.go`, `reporting.go`, `backend/db/queries/attendance.sql`, `reporting.sql` | Kartu, check-in, rekap, pareto, CSV |
+| `frontend/src/features/candidate/ExamCard.tsx`, `routes.tsx`, `backoffice/exams.tsx`, `testsReport.tsx`, `reports.tsx` | Kartu QR kandidat, panel Kehadiran pengawas, bagian Hasil tes di laporan |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts`, `docs/product/modules.md`, `docs/handover/user-guide.md`, `docs/architecture/erd.md` | Kontrak dan dokumen |
+| `tests/e2e/attendance.spec.ts`, `tests-report.spec.ts`, `backend/internal/app/attendance_test.go`, `tests_report_test.go`, `backend/internal/reporting/tests_test.go` | Test |
+
+### Ditemukan dan diperbaiki
+
+| Temuan | Perbaikan |
+|---|---|
+| Konsistensi Sikap `null` terekspor sebagai `0,00` di CSV metrik | Sel kosong; dijaga `TestPsikotesMetrics` |
+| Penggantian teks otomatis meleset karena indentasi (cabang AI) dan filter gerbang `cv` membuang satu test CV | Diperbaiki; filter dipersempit pada gerbang berikutnya |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Gerbang 1-6: check-all 10/10, Playwright 51, upgrade 22 ke 28 | lulus |
+| Gerbang 1-7: check-all 10/10, Playwright 52, upgrade 22 ke 29 | lulus |
+
+---
+
+## Pengerjaan 15: UAT jalur Assessment dan merge ke `main` (2026-12-02, Claude, Developer 1)
+
+### Status
+
+UAT otomatis selesai: 59 kasus (36 murni negatif, 16 positif, 7 campuran) di `backend/internal/app/uat_*_test.go`, semuanya lulus, ditambah 9 test bukti pendukung. Dokumen: `docs/handover/uat-assessment.md`. Suite Go penuh dengan DB riil lulus.
+
+### Keputusan pemilik pada penutupan
+
+- Scope absensi dan monitor jadwal tetap tingkat organisasi (rekomendasi diterima: jadwal ujian milik organisasi, konsisten dengan PIN sesi).
+- Commit dan merge `feat/1-assessment` ke `main` disetujui pemilik; file milik pemilik (`docs/proposal/*`, `ops/windows/demo.ps1`, PDF BRD) tidak ikut.
+
+### Belum dikerjakan
+
+- 10 kasus UAT manual (UAT-M01 sampai M10) belum dijalankan: pemindai QR nyata, Ollama asli, ponsel nyata, Excel, beban, pembaca layar, migrasi pada salinan DB produksi.
+- Migrasi 0023 sampai 0029 kini milik jalur Assessment. Cabang Developer 2 (`feat/2-*`) memakai 0023 sampai 0028 dan harus memberi nomor ulang saat merge; migrasi berikutnya di `main` adalah `0030`.
+
+---
+
+## Pengerjaan 16: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._
