@@ -334,6 +334,18 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | API | `GET /me/privacy`, `POST /me/data-requests`, `POST /me/data-requests/{id}/cancel`, `GET /me/data-requests/{id}/export`, `GET /admin/privacy/candidates/{id}`, `POST /admin/privacy/candidates/{id}/requests|freeze`, `GET /admin/privacy/requests`, `POST /admin/privacy/requests/{id}/start|complete|reject` |
 | Tes | Integrasi `TestDataSubjectRequests`; E2E `privacy.spec.ts` (permintaan akses dari portal sampai unduh salinan) |
 
+### Koreksi NIK berapproval (pekerjaan 2-10 bagian b, BRD 4.1, UAT-16, K-06)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Detail lamaran staf: bagian *Koreksi NIK* (riwayat, *Ajukan koreksi NIK*, *Batalkan koreksi*). `/staf/privasi` -> kandidat: bagian yang sama untuk akun tanpa lamaran. Antrean `/staf/persetujuan`: jenis *Koreksi NIK* dengan NIK tersamar lama/baru, alasan, bukti, *Setujui koreksi* / *Tolak* |
+| Data | `nik_corrections` (NIK baru terenkripsi + blind index hanya selama `pending`, 4 digit terakhir lama/baru, alasan, bukti, pengaju, pemutus, catatan, `reconciliation` jsonb, `version`); satu `pending` per kandidat (indeks unik parsial) |
+| Aturan | Pemutus bukan pengaju (CHECK DB + 409 `same_approver`); `expectedVersion` (409 `stale_version`); NIK sama dengan yang tercatat 422; NIK milik akun lain 409 `nik_in_use` (dicek saat mengajukan dan lagi saat menyetujui); sudah diputus 409 `correction_closed`; akun anonim 409. Snapshot lamaran tidak diubah. Disetujui = identitas diganti/dibuat (`verified`), klaim terbuka diselesaikan, evaluasi histori ulang untuk lamaran aktif tanpa kasus bila NIK baru cocok eks-karyawan. Anonimisasi membatalkan koreksi menunggu dan menghapus alasan/bukti/4 digit |
+| Notifikasi | Email `nik_corrected` ke kandidat saat disetujui (tanpa nilai NIK) |
+| Akses | Mengajukan/membatalkan `identity.correct` (HR Admin per unit); memutus `identity.correct_approve` (bawaan Super Admin, atau peran kustom). Jalur lamaran: lamaran di luar scope 404, tanpa izin 403. Jalur kandidat (`/candidates/{id}`): hanya scope seluruh organisasi, selain itu 404 |
+| API | `GET/POST /applications/{id}/nik-corrections`, `GET/POST /candidates/{id}/nik-corrections`, `POST /nik-corrections/{id}/approve|reject|cancel`; item antrean `kind: nik_correction` di `GET /approvals/queue` |
+| Tes | Integrasi `TestNikCorrectionFourEyes`; E2E `nik-correction.spec.ts` |
+
 ## Akses, komunikasi, pengaturan
 
 | Aspek | Isi |

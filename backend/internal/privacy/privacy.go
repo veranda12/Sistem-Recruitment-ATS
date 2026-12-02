@@ -100,6 +100,12 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		`DELETE FROM candidate_projects WHERE user_id = $1`,
 		`DELETE FROM identity_claims WHERE claimant_user_id = $1`,
 		`DELETE FROM candidate_identities WHERE user_id = $1`,
+		// Koreksi NIK (2-10): yang menunggu dibatalkan, NIK terenkripsi dan 4 digit dihapus; status, pengaju, pemutus tetap.
+		`UPDATE nik_corrections SET status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END,
+		        new_nik_ciphertext = NULL, new_nik_nonce = NULL, new_key_version = NULL, new_blind_index = NULL, new_blind_key_version = NULL,
+		        old_last4 = '', new_last4 = '', reason = '[dihapus]', evidence_note = '[dihapus]',
+		        decision_note = CASE WHEN decision_note = '' THEN '' ELSE '[dihapus]' END, version = version + 1, updated_at = now()
+		 WHERE user_id = $1`,
 		`UPDATE documents SET file_name = 'dihapus', deleted_at = coalesce(deleted_at, now()) WHERE owner_user_id = $1`,
 		`DELETE FROM cv_parse_runs WHERE candidate_user_id = $1`,
 		`DELETE FROM notifications WHERE user_id = $1`,

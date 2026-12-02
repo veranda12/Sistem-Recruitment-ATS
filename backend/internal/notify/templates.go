@@ -43,6 +43,7 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
 	"approval_sla_escalated": {"Eskalasi persetujuan lewat SLA", "Ke pemegang izin eskalasi saat persetujuan melewati batas waktu"},
 	"data_request_closed":    {"Tanggapan permintaan data pribadi", "Saat petugas menutup permintaan hak subjek data kandidat (tanpa isi tanggapan)"},
+	"nik_corrected":          {"NIK akun dikoreksi", "Ke kandidat saat koreksi NIK akunnya disetujui (tanpa nilai NIK)"},
 }
 
 // PlaceholderLabels menjelaskan isi setiap placeholder di editor.

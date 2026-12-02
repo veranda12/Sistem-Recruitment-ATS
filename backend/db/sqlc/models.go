@@ -964,6 +964,32 @@ type MfaRecoveryCode struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 }
 
+type NikCorrection struct {
+	ID                 uuid.UUID       `json:"id"`
+	OrgID              uuid.UUID       `json:"orgId"`
+	UserID             uuid.UUID       `json:"userId"`
+	ApplicationID      *uuid.UUID      `json:"applicationId"`
+	UnitID             *uuid.UUID      `json:"unitId"`
+	OldLast4           string          `json:"oldLast4"`
+	NewLast4           string          `json:"newLast4"`
+	NewNikCiphertext   []byte          `json:"-"`
+	NewNikNonce        []byte          `json:"-"`
+	NewKeyVersion      *int32          `json:"-"`
+	NewBlindIndex      []byte          `json:"-"`
+	NewBlindKeyVersion *int32          `json:"-"`
+	Reason             string          `json:"reason"`
+	EvidenceNote       string          `json:"evidenceNote"`
+	RequestedBy        uuid.UUID       `json:"requestedBy"`
+	Status             string          `json:"status"`
+	DecidedBy          *uuid.UUID      `json:"decidedBy"`
+	DecisionNote       string          `json:"decisionNote"`
+	DecidedAt          *time.Time      `json:"decidedAt"`
+	Reconciliation     json.RawMessage `json:"reconciliation"`
+	Version            int32           `json:"version"`
+	CreatedAt          time.Time       `json:"createdAt"`
+	UpdatedAt          time.Time       `json:"updatedAt"`
+}
+
 type NoShowRecord struct {
 	ID              uuid.UUID `json:"id"`
 	OrgID           uuid.UUID `json:"orgId"`

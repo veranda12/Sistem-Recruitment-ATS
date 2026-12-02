@@ -11,6 +11,7 @@ import {
   requestStatusLabel,
 } from "../../lib/privacyLabels";
 import { useQuery } from "../../lib/useQuery";
+import { NikCorrectionSection } from "./nikCorrections";
 import { Alert, Badge, Button, Dialog, Field, Input, PageState, Select, Textarea, useToast } from "../../ui";
 
 type Req = Schemas["DataSubjectRequest"];
@@ -215,6 +216,7 @@ export function CandidatePrivacy({ id, onChanged }: { id: string; onChanged: () 
                 </ul>
               </details>
             ) : null}
+            {!c.anonymizedAt ? <NikCorrectionSection basePath={`/candidates/${id}/nik-corrections`} /> : null}
           </>
         ) : null}
       </PageState>

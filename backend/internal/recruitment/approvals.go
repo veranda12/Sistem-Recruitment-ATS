@@ -395,7 +395,7 @@ func (h *Handler) RevokeDelegation(c *gin.Context) {
 // ---- Antrean persetujuan
 
 type queueItem struct {
-	Kind       string        `json:"kind"` // application | requisition | requisition_amendment | history_review | objection
+	Kind       string        `json:"kind"` // application | requisition | requisition_amendment | history_review | objection | offer | nik_correction
 	ID         uuid.UUID     `json:"id"`
 	Version    int32         `json:"version"`
 	Title      string        `json:"title"`
@@ -411,6 +411,38 @@ type queueItem struct {
 	ApplicationID *uuid.UUID `json:"applicationId,omitempty"`
 	// RequisitionID: PTK induk untuk amandemen headcount (pekerjaan 2-4).
 	RequisitionID *uuid.UUID `json:"requisitionId,omitempty"`
+	// NikCorrection: rincian koreksi NIK untuk diputus langsung di antrean (pekerjaan 2-10b).
+	NikCorrection *nikQueueDetail `json:"nikCorrection,omitempty"`
+}
+
+type nikQueueDetail struct {
+	OldNIKMasked    string `json:"oldNikMasked"`
+	NewNIKMasked    string `json:"newNikMasked"`
+	Reason          string `json:"reason"`
+	EvidenceNote    string `json:"evidenceNote"`
+	RequestedByName string `json:"requestedByName"`
+}
+
+// nikQueueItems: koreksi NIK yang menunggu dalam scope identity.correct_approve; pengaju tidak mendapat kapasitas.
+func (h *Handler) nikQueueItems(ctx context.Context, p *auth.Principal, s auth.Scope) ([]queueItem, error) {
+	out := []queueItem{}
+	if s.Empty() {
+		return out, nil
+	}
+	rows, err := h.Q.ListPendingNikCorrections(ctx, sqlc.ListPendingNikCorrectionsParams{OrgID: h.OrgID, OrgWide: s.OrgWide, UnitIds: s.Units, JobIds: s.Jobs})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if r.RequestedBy == p.UserID || !nikAllowed(p, auth.PermIdentityApprove, r.UnitID, r.JobID) {
+			continue
+		}
+		out = append(out, queueItem{Kind: "nik_correction", ID: r.ID, ApplicationID: r.ApplicationID, Version: r.Version, Title: "Koreksi NIK " + r.CandidateName,
+			Subtitle: r.JobTitle, UnitName: r.UnitName, StageName: "Koreksi NIK", EnteredAt: r.CreatedAt, Capacities: []capacityDTO{{Name: p.Name}},
+			NikCorrection: &nikQueueDetail{OldNIKMasked: maskOrDash(r.OldLast4), NewNIKMasked: maskOrDash(r.NewLast4), Reason: r.Reason,
+				EvidenceNote: r.EvidenceNote, RequestedByName: r.RequestedByName}})
+	}
+	return out, nil
 }
 
 // appQueueItems: lamaran di tahap approval dalam scope; onlyActionable = hanya yang masih bisa diputus principal.
@@ -619,6 +651,12 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 		return
 	}
 	items = append(items, offers...)
+	niks, err := h.nikQueueItems(ctx, p, p.Scope(auth.PermIdentityApprove))
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	items = append(items, niks...)
 	escalated := []queueItem{}
 	canEscalation := p.CanAny(auth.PermApprovalsEscalation)
 	if canEscalation {

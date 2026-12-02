@@ -2372,6 +2372,389 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{id}/nik-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat koreksi NIK kandidat lamaran ini (identity.correct atau identity.correct_approve pada scope lamaran) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["NikCorrection"][];
+                            /** @description Penanya boleh mengajukan koreksi untuk kandidat ini */
+                            canRequest: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Ajukan koreksi NIK kandidat lamaran ini dengan bukti dokumen; diputus orang lain (identity.correct_approve) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NikCorrectionInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "pending";
+                            version: number;
+                            /** @description - bila akun belum punya identitas */
+                            oldNikMasked: string;
+                            newNikMasked: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description nik_in_use, correction_pending, already_anonymized */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{id}/nik-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat koreksi NIK kandidat tanpa lamaran (akun yang NIK-nya bentrok saat daftar); hanya scope seluruh organisasi, selain itu 404 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["NikCorrection"][];
+                            /** @description Penanya boleh mengajukan koreksi untuk kandidat ini */
+                            canRequest: boolean;
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Ajukan koreksi NIK di tingkat kandidat (scope seluruh organisasi); menyelesaikan klaim identitas terbuka saat disetujui */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NikCorrectionInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "pending";
+                            version: number;
+                            /** @description - bila akun belum punya identitas */
+                            oldNikMasked: string;
+                            newNikMasked: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description nik_in_use, correction_pending, already_anonymized */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nik-corrections/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Setujui koreksi NIK (bukan pengaju): NIK baru berlaku, snapshot lamaran tetap, klaim terbuka diselesaikan, histori dievaluasi ulang bila NIK baru cocok data eks-karyawan; email ke kandidat tanpa nilai NIK */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "approved" | "rejected" | "cancelled";
+                            version: number;
+                            reconciliation: components["schemas"]["NikReconciliation"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description stale_version, correction_closed, same_approver, nik_in_use */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nik-corrections/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tolak koreksi NIK dengan alasan (min 10 karakter); NIK baru terenkripsi dihapus */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        note: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "approved" | "rejected" | "cancelled";
+                            version: number;
+                            reconciliation: components["schemas"]["NikReconciliation"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description stale_version, correction_closed, same_approver, nik_in_use */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nik-corrections/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batalkan koreksi NIK yang menunggu (pemegang identity.correct dalam scope) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "approved" | "rejected" | "cancelled";
+                            version: number;
+                            reconciliation: components["schemas"]["NikReconciliation"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description stale_version, correction_closed, same_approver, nik_in_use */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows": {
         parameters: {
             query?: never;
@@ -11074,12 +11457,13 @@ export interface components {
         };
         ApprovalQueueItem: {
             /** @enum {string} */
-            kind: "application" | "requisition" | "requisition_amendment" | "history_review" | "objection" | "offer";
+            kind: "application" | "requisition" | "requisition_amendment" | "history_review" | "objection" | "offer" | "nik_correction";
             /**
              * Format: uuid
-             * @description Lamaran terkait (history_review
+             * @description Lamaran terkait (history_review, objection, offer, nik_correction; null untuk koreksi NIK tingkat kandidat)
              */
-            applicationId?: string;
+            applicationId?: string | null;
+            nikCorrection?: components["schemas"]["NikQueueDetail"];
             /**
              * Format: uuid
              * @description PTK induk (requisition_amendment)
@@ -11105,6 +11489,48 @@ export interface components {
             /** @description Sudah tercatat lewat SLA dan dieskalasi */
             breached: boolean;
             capacities: components["schemas"]["ApprovalCapacity"][];
+        };
+        NikCorrectionInput: {
+            /** @description NIK baru 16 digit (tidak pernah dikembalikan API) */
+            nik: string;
+            reason: string;
+            /** @description Dokumen yang diperiksa */
+            evidenceNote: string;
+        };
+        NikReconciliation: {
+            formerEmployeeMatch?: boolean;
+            claimsResolved?: number;
+            reviewsOpened?: number;
+            applicationsChecked?: number;
+        };
+        NikCorrection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string | null;
+            /** @description - bila akun belum punya identitas */
+            oldNikMasked: string;
+            newNikMasked: string;
+            reason: string;
+            evidenceNote: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "cancelled";
+            decisionNote: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedByName: string | null;
+            requestedByName: string;
+            reconciliation: components["schemas"]["NikReconciliation"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NikQueueDetail: {
+            oldNikMasked: string;
+            newNikMasked: string;
+            reason: string;
+            evidenceNote: string;
+            requestedByName: string;
         };
         RequisitionApproval: {
             /** @enum {integer} */

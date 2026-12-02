@@ -31,8 +31,9 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
 | 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
 | 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
-| 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), belum di-commit. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
-| 27 | (belum diisi) | | | |
+| 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan`. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
+| 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
+| 28 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1768,7 +1769,7 @@ _Bagian ini juga menjadi tempat pencatatan 2-10 bagian b sampai e; nomor pengerj
 
 ### Status
 
-Bagian a selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` (di atas `feat/2-8-rule-engine` `56124b9`), **belum di-commit** (menunggu persetujuan pemilik). Migrasi `0036_hak_subjek_data`; migrasi berikutnya `0037`. Pekerjaan 2-9 belum dikerjakan; urutan 2-10 sebelum 2-9 adalah keputusan pemilik (2026-12-02).
+Bagian a selesai dan lulus gerbang, di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas `feat/2-8-rule-engine` `56124b9`; persetujuan pemilik 2026-12-02). Bagian b di Pengerjaan 27. Migrasi `0036_hak_subjek_data`; migrasi berikutnya `0037`. Pekerjaan 2-9 belum dikerjakan; urutan 2-10 sebelum 2-9 adalah keputusan pemilik (2026-12-02).
 
 ### Rencana 2-10 (satu commit per bagian)
 
@@ -1824,6 +1825,56 @@ Bagian a selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan
 
 ---
 
-## Pengerjaan 27: (belum diisi)
+## Pengerjaan 27: Pekerjaan 2-10 bagian b, koreksi NIK berapproval empat mata (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian a (`2d908bd`), **belum di-commit** (menunggu persetujuan pemilik). Migrasi `0037_koreksi_nik`; migrasi berikutnya `0038`. Menutup UAT-16 yang tertunda dari 2-2.
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| N1 | Koreksi = baris `nik_corrections` `pending -> approved/rejected/cancelled`, satu `pending` per kandidat (indeks unik parsial), `expectedVersion` | Pola sama dengan amandemen PTK dan offer; indeks unik menutup dobel klik tanpa lock tambahan |
+| N2 | Empat mata dijaga dua lapis: 409 `same_approver` di handler dan CHECK DB `decided_by <> requested_by` | Test membuktikan UPDATE langsung yang melanggar ditolak database |
+| N3 | NIK baru terenkripsi (kunci yang sama dengan `candidate_identities`) hanya selama `pending`; setelah diputus/dibatalkan ciphertext dan blind index dihapus, tersisa 4 digit terakhir lama/baru | Minimisasi: tabel koreksi bukan salinan kedua data identitas. CHECK `nik_corrections_sealed_pending` memaksanya |
+| N4 | Snapshot lamaran tidak diubah | Snapshot adalah bukti proses saat melamar; NIK berlaku dibaca dari `candidate_identities` (reveal dan profil) |
+| N5 | NIK milik akun lain ditolak `nik_in_use` saat mengajukan **dan** dicek lagi saat menyetujui (plus tangkap unique violation) | Tidak ada merge akun otomatis; dua akun ber-NIK sama = kasus verifikasi identitas manual (`identity_claims`) |
+| N6 | Jalur tanpa lamaran `/candidates/{id}/nik-corrections`, hanya scope seluruh organisasi; `application_id`/`unit_id` nullable (CHECK keduanya NULL bersamaan) | Akun yang NIK-nya bentrok saat daftar tidak punya identitas, sehingga apply 409 `identity_pending` dan tidak punya lamaran untuk dijadikan scope. Tanpa unit, hanya pemegang scope organisasi yang wajar memutus |
+| N7 | Disetujui = identitas diganti (atau dibuat bila belum ada) berstatus `verified`, klaim terbuka diselesaikan, evaluasi histori ulang (`OpenHistoryReview`) untuk lamaran aktif tanpa kasus bila NIK baru cocok eks-karyawan yang berbeda dari kecocokan lama; ringkasan di `reconciliation` | Koreksi NIK tidak boleh menjadi jalan menghindari pemeriksaan histori eks-karyawan |
+| N8 | `identity.correct` bawaan HR Admin (per unit); `identity.correct_approve` bawaan hanya Super Admin (trigger 0015), pelanggan memberikannya lewat peran kustom HR Manager | Sama dengan pola `hris.approve` dan `history.review_restricted` |
+| N9 | Email `nik_corrected` tanpa nilai NIK; audit `identity.correction_*` tanpa nilai NIK, hanya id koreksi, id lamaran, rekonsiliasi | Email dan audit bukan kanal untuk identifier pribadi |
+| N10 | Anonimisasi membatalkan koreksi menunggu dan mengosongkan alasan, bukti, 4 digit | Alasan dan bukti bisa memuat data pribadi |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0037_koreksi_nik.up.sql` |
+| SQL | `backend/db/queries/nik_corrections.sql` -> `db/sqlc/nik_corrections.sql.go`; `sqlc.yaml` (`json:"-"` untuk lima kolom rahasia) |
+| Backend | `internal/recruitment/nikcorrection.go` (baru), `approvals.go` (item antrean `nik_correction`), `auth/authz.go` (dua izin), `app/seed.go`, `app/router.go`, `notify/handlers.go` + `templates.go` (`nik_corrected`), `privacy/privacy.go` (anonimisasi) |
+| Kontrak | `contracts/openapi.yaml`: 7 operasi, skema `NikCorrection*`, `NikReconciliation`, `NikQueueDetail`, `kind: nik_correction` |
+| Frontend | `features/backoffice/nikCorrections.tsx` (baru, dipakai detail lamaran dan detail kandidat di Privasi data), `approvals.tsx` (`NikDecision`) |
+| Tes | `internal/app/nik_correction_test.go` (`TestNikCorrectionFourEyes`), `tests/e2e/nik-correction.spec.ts` |
+| Dokumen | `docs/product/privacy.md`, `modules.md`, `assumptions.md`, `authorization.md`, `docs/architecture/erd.md`, `docs/handover/user-guide.md`, `admin-manual.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestNikCorrectionFourEyes` (DB riil `ats_test`) | Lulus: recruiter 403; validasi NIK/alasan/bukti 422; NIK sama 422; NIK akun lain 409; pending ganda 409; item hanya di antrean pemutus yang sah (bukan pengaju, bukan HR berscope unit); HR memutus 403; versi basi 409; tolak tanpa catatan 422; setuju -> identitas `5199` `verified`, snapshot tetap `5101`, reveal NIK baru, kolom rahasia baris koreksi kosong, email `nik_corrected` terkirim; putus dua kali 409; pengaju memutus 409 `same_approver`; UPDATE langsung melanggar CHECK; rekonsiliasi eks-karyawan membuka Need Review (1 dari 1 lamaran); akun klaim (apply 409 `identity_pending`) dikoreksi lewat jalur kandidat, HR berscope unit 404, disetujui peran kustom HR Manager, klaim selesai, lalu bisa melamar; anonimisasi mengosongkan baris koreksi; audit tanpa nilai NIK |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (sqlc diff dijalankan terpisah) |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 80 lulus (5,9 menit), termasuk `nik-correction.spec.ts` |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Catatan
+
+- Kandidat tidak dapat mengajukan koreksi NIK sendiri dari portal (BRD: koreksi NIK lewat petugas sesudah memeriksa dokumen asli). Permintaan koreksi dari portal (bagian a) tetap jalan masuknya; petugas lalu mengajukan koreksi NIK dari detail lamaran.
+- Belum: uji manual UAT-16 oleh pemilik di peramban; siapa pemutus di pelanggan (Super Admin atau peran kustom HR Manager) dicatat di `assumptions.md`.
+
+---
+
+## Pengerjaan 28: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

@@ -19,6 +19,10 @@ Produksi tidak memakai seed dan tidak memiliki sandi default. Prosedur (DBA + ca
 - *Matriks peran dan izin* menampilkan izin tiap peran.
 - *Peran kustom untuk pejabat pemutus*: izin `history.review_restricted` (memutus Need Review Merah) dan `requisitions.approve_mgmt` (PTK dan amandemen level Manajemen) bawaannya hanya dimiliki Super Admin. Buat peran kustom (mis. HR Manager, Manajer Pabrik) berisi izin itu, beri ke pejabatnya per unit, dan tambahkan kunci peran tersebut ke `MFA_REQUIRED_ROLES` di `.env` (peran kustom tidak otomatis wajib MFA). Pemutus level 1 PTK tidak dapat memutus level 2 PTK yang sama.
 
+## Koreksi NIK: siapa yang memutus
+
+Izin `identity.correct_approve` bawaan hanya dimiliki Super Admin. Bila HR Manager yang memutus koreksi NIK, buat peran kustom (mis. kunci `hr_manager`) berisi izin itu dengan scope seluruh organisasi atau unit, dan tambahkan kuncinya ke `MFA_REQUIRED_ROLES`. Pemutus tidak bisa memutus koreksi yang diajukannya sendiri (dijaga database). Koreksi untuk akun tanpa lamaran hanya bisa diajukan dan diputus pemegang scope seluruh organisasi.
+
 ## Pengaturan (`/staf/pengaturan`)
 
 - *Profil organisasi dan brand*: nama, nama tampilan portal, tagline, tentang, warna utama (#RRGGBB). Tampil di portal segera.

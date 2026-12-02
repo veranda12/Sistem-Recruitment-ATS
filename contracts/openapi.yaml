@@ -768,6 +768,166 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { type: object, required: [nik], properties: { nik: { type: string } } } } } }
         "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /applications/{id}/nik-corrections:
+    get:
+      tags: [staf]
+      summary: Riwayat koreksi NIK kandidat lamaran ini (identity.correct atau identity.correct_approve pada scope lamaran)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, canRequest]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/NikCorrection" } }
+                  canRequest: { type: boolean, description: Penanya boleh mengajukan koreksi untuk kandidat ini }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Ajukan koreksi NIK kandidat lamaran ini dengan bukti dokumen; diputus orang lain (identity.correct_approve)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NikCorrectionInput" } } }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, version, oldNikMasked, newNikMasked]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [pending] }
+                  version: { type: integer }
+                  oldNikMasked: { type: string, description: "- bila akun belum punya identitas" }
+                  newNikMasked: { type: string }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "nik_in_use, correction_pending, already_anonymized", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /candidates/{id}/nik-corrections:
+    get:
+      tags: [staf]
+      summary: Riwayat koreksi NIK kandidat tanpa lamaran (akun yang NIK-nya bentrok saat daftar); hanya scope seluruh organisasi, selain itu 404
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, canRequest]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/NikCorrection" } }
+                  canRequest: { type: boolean, description: Penanya boleh mengajukan koreksi untuk kandidat ini }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Ajukan koreksi NIK di tingkat kandidat (scope seluruh organisasi); menyelesaikan klaim identitas terbuka saat disetujui
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NikCorrectionInput" } } }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, version, oldNikMasked, newNikMasked]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [pending] }
+                  version: { type: integer }
+                  oldNikMasked: { type: string, description: "- bila akun belum punya identitas" }
+                  newNikMasked: { type: string }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "nik_in_use, correction_pending, already_anonymized", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /nik-corrections/{id}/approve:
+    post:
+      tags: [staf]
+      summary: "Setujui koreksi NIK (bukan pengaju): NIK baru berlaku, snapshot lamaran tetap, klaim terbuka diselesaikan, histori dievaluasi ulang bila NIK baru cocok data eks-karyawan; email ke kandidat tanpa nilai NIK"
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expectedVersion], properties: { expectedVersion: { type: integer }, note: { type: string, maxLength: 1000 } } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, version, reconciliation]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [approved, rejected, cancelled] }
+                  version: { type: integer }
+                  reconciliation: { $ref: "#/components/schemas/NikReconciliation" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "stale_version, correction_closed, same_approver, nik_in_use", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /nik-corrections/{id}/reject:
+    post:
+      tags: [staf]
+      summary: Tolak koreksi NIK dengan alasan (min 10 karakter); NIK baru terenkripsi dihapus
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expectedVersion, note], properties: { expectedVersion: { type: integer }, note: { type: string, maxLength: 1000 } } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, version, reconciliation]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [approved, rejected, cancelled] }
+                  version: { type: integer }
+                  reconciliation: { $ref: "#/components/schemas/NikReconciliation" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "stale_version, correction_closed, same_approver, nik_in_use", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /nik-corrections/{id}/cancel:
+    post:
+      tags: [staf]
+      summary: Batalkan koreksi NIK yang menunggu (pemegang identity.correct dalam scope)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expectedVersion], properties: { expectedVersion: { type: integer }, note: { type: string, maxLength: 1000 } } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, version, reconciliation]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [approved, rejected, cancelled] }
+                  version: { type: integer }
+                  reconciliation: { $ref: "#/components/schemas/NikReconciliation" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "stale_version, correction_closed, same_approver, nik_in_use", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /workflows:
     get:
       tags: [workflow]
@@ -4524,8 +4684,9 @@ components:
       type: object
       required: [kind, id, version, title, subtitle, unitName, stageName, enteredAt, dueAt, slaHours, breached, capacities]
       properties:
-        kind: { type: string, enum: [application, requisition, requisition_amendment, history_review, objection, offer] }
-        applicationId: { type: string, format: uuid, description: Lamaran terkait (history_review, objection, offer) }
+        kind: { type: string, enum: [application, requisition, requisition_amendment, history_review, objection, offer, nik_correction] }
+        applicationId: { type: [string, "null"], format: uuid, description: "Lamaran terkait (history_review, objection, offer, nik_correction; null untuk koreksi NIK tingkat kandidat)" }
+        nikCorrection: { $ref: "#/components/schemas/NikQueueDetail" }
         requisitionId: { type: string, format: uuid, description: PTK induk (requisition_amendment) }
         id: { type: string, format: uuid }
         version: { type: integer }
@@ -4538,6 +4699,47 @@ components:
         slaHours: { type: [integer, "null"] }
         breached: { type: boolean, description: Sudah tercatat lewat SLA dan dieskalasi }
         capacities: { type: array, items: { $ref: "#/components/schemas/ApprovalCapacity" } }
+    NikCorrectionInput:
+      type: object
+      required: [nik, reason, evidenceNote]
+      properties:
+        nik: { type: string, description: NIK baru 16 digit (tidak pernah dikembalikan API) }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+        evidenceNote: { type: string, minLength: 10, maxLength: 500, description: Dokumen yang diperiksa }
+    NikReconciliation:
+      type: object
+      properties:
+        formerEmployeeMatch: { type: boolean }
+        claimsResolved: { type: integer }
+        reviewsOpened: { type: integer }
+        applicationsChecked: { type: integer }
+    NikCorrection:
+      type: object
+      required: [id, applicationId, oldNikMasked, newNikMasked, reason, evidenceNote, status, decisionNote, decidedAt, decidedByName, requestedByName, reconciliation, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: [string, "null"], format: uuid }
+        oldNikMasked: { type: string, description: "- bila akun belum punya identitas" }
+        newNikMasked: { type: string }
+        reason: { type: string }
+        evidenceNote: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, cancelled] }
+        decisionNote: { type: string }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decidedByName: { type: [string, "null"] }
+        requestedByName: { type: string }
+        reconciliation: { $ref: "#/components/schemas/NikReconciliation" }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    NikQueueDetail:
+      type: object
+      required: [oldNikMasked, newNikMasked, reason, evidenceNote, requestedByName]
+      properties:
+        oldNikMasked: { type: string }
+        newNikMasked: { type: string }
+        reason: { type: string }
+        evidenceNote: { type: string }
+        requestedByName: { type: string }
     RequisitionApproval:
       type: object
       required: [level, levelName, decision, note, decidedByName, onBehalfOfName, amendmentId, createdAt]

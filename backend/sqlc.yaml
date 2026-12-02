@@ -54,6 +54,16 @@ sql:
             go_struct_tag: json:"-"
           - column: identity_claims.nik_blind_index
             go_struct_tag: json:"-"
+          - column: nik_corrections.new_nik_ciphertext
+            go_struct_tag: json:"-"
+          - column: nik_corrections.new_nik_nonce
+            go_struct_tag: json:"-"
+          - column: nik_corrections.new_key_version
+            go_struct_tag: json:"-"
+          - column: nik_corrections.new_blind_index
+            go_struct_tag: json:"-"
+          - column: nik_corrections.new_blind_key_version
+            go_struct_tag: json:"-"
           - column: idempotency_keys.payload_digest
             go_struct_tag: json:"-"
           - column: sessions.ip
