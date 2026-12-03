@@ -8,14 +8,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// Kategori histori lamaran (BRD 4.2, Lampiran B.4 R-H1). Hanya informasi untuk peninjau: tidak memblokir, tidak
-// menolak otomatis, dan tidak mengubah status lamaran. Kategori Merah tidak tersedia (butuh data disiplin eks-karyawan).
+// Kategori histori lamaran (BRD 4.2, Lampiran B.4). R-H1 ada di sini; R-H2, R-H3, R-H5 dan kasus Need Review yang menahan
+// lamaran ada di historyreview.go (pekerjaan 2-2). Tidak ada rule yang menolak lamaran otomatis.
 
 // DefaultCooldownMonths dipakai bila history.cooldown_months.<TRACK> belum diatur.
 const DefaultCooldownMonths = 6
 
 type historyReason struct {
-	Rule           string     `json:"rule"` // rejected_in_cooldown
+	Rule           string     `json:"rule"`     // rejected_in_cooldown | no_show_unconfirmed | former_employee_review | former_employee_restricted
+	BRDRule        string     `json:"brdRule"`  // R-H1 | R-H3 | R-H2 | R-H5
+	Category       string     `json:"category"` // KUNING | MERAH
 	Track          string     `json:"track"`
 	RejectedAt     time.Time  `json:"rejectedAt"`
 	CooldownUntil  time.Time  `json:"cooldownUntil"`
@@ -25,10 +27,23 @@ type historyReason struct {
 	ApplicationID  *uuid.UUID `json:"applicationId,omitempty"`
 	JobTitle       string     `json:"jobTitle,omitempty"`
 	Stage          string     `json:"stage,omitempty"`
+	// R-H3
+	NoShowKind string     `json:"noShowKind,omitempty"`
+	NoShowAt   *time.Time `json:"noShowAt,omitempty"`
+	// R-H2 / R-H5: data eks-karyawan (catatan disiplin dan bukti disamarkan untuk staf tanpa izin memutus Merah).
+	FormerEmployeeID *uuid.UUID `json:"formerEmployeeId,omitempty"`
+	EndedOn          *time.Time `json:"endedOn,omitempty"`
+	EndReason        string     `json:"endReason,omitempty"`
+	RehireStatus     string     `json:"rehireStatus,omitempty"`
+	EvidenceRef      string     `json:"evidenceRef,omitempty"`
+	DisciplinaryNote string     `json:"disciplinaryNote,omitempty"`
+	AffectedTrack    *string    `json:"affectedTrack,omitempty"`
+	ValidUntil       *time.Time `json:"validUntil,omitempty"`
+	Masked           bool       `json:"masked,omitempty"`
 }
 
 type historyCategory struct {
-	Category string          `json:"category"` // HIJAU | KUNING
+	Category string          `json:"category"` // HIJAU | KUNING | MERAH
 	Reasons  []historyReason `json:"reasons"`
 	Note     string          `json:"note"`
 }

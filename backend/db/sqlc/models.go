@@ -194,6 +194,26 @@ type CandidateLink struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+type CandidateObjection struct {
+	ID              uuid.UUID  `json:"id"`
+	OrgID           uuid.UUID  `json:"orgId"`
+	ApplicationID   uuid.UUID  `json:"applicationId"`
+	CandidateUserID uuid.UUID  `json:"candidateUserId"`
+	UnitID          uuid.UUID  `json:"unitId"`
+	Subject         string     `json:"subject"`
+	Body            string     `json:"body"`
+	DocumentID      *uuid.UUID `json:"documentId"`
+	Status          string     `json:"status"`
+	Outcome         *string    `json:"outcome"`
+	Response        string     `json:"response"`
+	Reopened        bool       `json:"reopened"`
+	HandledBy       *uuid.UUID `json:"handledBy"`
+	ResolvedAt      *time.Time `json:"resolvedAt"`
+	Version         int32      `json:"version"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
+}
+
 type CandidateProfile struct {
 	UserID          uuid.UUID  `json:"userId"`
 	OrgID           uuid.UUID  `json:"orgId"`
@@ -593,6 +613,50 @@ type Export struct {
 	ExpiresAt   *time.Time      `json:"expiresAt"`
 }
 
+type FormerEmployee struct {
+	ID                   uuid.UUID  `json:"id"`
+	OrgID                uuid.UUID  `json:"orgId"`
+	NikBlindIndex        []byte     `json:"-"`
+	BlindKeyVersion      int32      `json:"blindKeyVersion"`
+	NikLast4             string     `json:"nikLast4"`
+	FullName             string     `json:"fullName"`
+	EmployeeNo           string     `json:"employeeNo"`
+	LastPosition         string     `json:"lastPosition"`
+	LastUnit             string     `json:"lastUnit"`
+	EndedOn              time.Time  `json:"endedOn"`
+	EndReason            string     `json:"endReason"`
+	RehireStatus         string     `json:"rehireStatus"`
+	DisciplinaryVerified bool       `json:"disciplinaryVerified"`
+	DisciplinaryNote     string     `json:"disciplinaryNote"`
+	AffectedTrack        *string    `json:"affectedTrack"`
+	ValidUntil           *time.Time `json:"validUntil"`
+	EvidenceRef          string     `json:"evidenceRef"`
+	Source               string     `json:"source"`
+	Version              int32      `json:"version"`
+	CreatedBy            uuid.UUID  `json:"createdBy"`
+	UpdatedBy            uuid.UUID  `json:"updatedBy"`
+	CreatedAt            time.Time  `json:"createdAt"`
+	UpdatedAt            time.Time  `json:"updatedAt"`
+	ArchivedAt           *time.Time `json:"archivedAt"`
+	ArchiveReason        string     `json:"archiveReason"`
+}
+
+type HistoryReview struct {
+	ID                uuid.UUID       `json:"id"`
+	OrgID             uuid.UUID       `json:"orgId"`
+	ApplicationID     uuid.UUID       `json:"applicationId"`
+	UnitID            uuid.UUID       `json:"unitId"`
+	Category          string          `json:"category"`
+	Reasons           json.RawMessage `json:"reasons"`
+	OpenedAt          time.Time       `json:"openedAt"`
+	Status            string          `json:"status"`
+	DecidedBy         *uuid.UUID      `json:"decidedBy"`
+	DecidedOnBehalfOf *uuid.UUID      `json:"decidedOnBehalfOf"`
+	DecidedAt         *time.Time      `json:"decidedAt"`
+	DecisionNote      string          `json:"decisionNote"`
+	Version           int32           `json:"version"`
+}
+
 type IdempotencyKey struct {
 	ActorID        uuid.UUID       `json:"actorId"`
 	Operation      string          `json:"operation"`
@@ -726,6 +790,19 @@ type MfaRecoveryCode struct {
 	CodeDigest []byte     `json:"codeDigest"`
 	UsedAt     *time.Time `json:"usedAt"`
 	CreatedAt  time.Time  `json:"createdAt"`
+}
+
+type NoShowRecord struct {
+	ID              uuid.UUID `json:"id"`
+	OrgID           uuid.UUID `json:"orgId"`
+	ApplicationID   uuid.UUID `json:"applicationId"`
+	CandidateUserID uuid.UUID `json:"candidateUserId"`
+	Kind            string    `json:"kind"`
+	RefID           uuid.UUID `json:"refId"`
+	Reason          string    `json:"reason"`
+	Note            string    `json:"note"`
+	RecordedBy      uuid.UUID `json:"recordedBy"`
+	CreatedAt       time.Time `json:"createdAt"`
 }
 
 type Notification struct {

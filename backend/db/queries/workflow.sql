@@ -74,6 +74,10 @@ SELECT a.*, u.display_name AS approver_name, ob.display_name AS on_behalf_of_nam
 FROM approvals a JOIN users u ON u.id = a.approver_user_id LEFT JOIN users ob ON ob.id = a.on_behalf_of_user_id
 WHERE a.application_id = $1 ORDER BY a.created_at;
 
+-- name: ApplicationOnHold :one
+-- Lamaran ditahan selama kasus Need Review (0031) masih terbuka.
+SELECT EXISTS (SELECT 1 FROM history_reviews WHERE application_id = $1 AND status = 'open')::bool;
+
 -- name: LastStageEntrySeq :one
 SELECT coalesce(max(id), 0)::bigint FROM transition_history WHERE application_id = $1 AND to_stage = $2;
 

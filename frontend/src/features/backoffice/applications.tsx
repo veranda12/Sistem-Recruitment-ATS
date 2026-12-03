@@ -7,6 +7,7 @@ import { useQuery } from "../../lib/useQuery";
 import { kindLabel, openDocument, scanLabel } from "../candidate/documents";
 import { InterviewSection } from "./interviews";
 import { BoardView } from "./board";
+import { HistoryCategorySection, NeedReviewSection, NoShowSection } from "./history";
 import { Alert, Badge, Button, DL, Dialog, Field, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
 type List = { items: Schemas["StaffApplication"][]; nextCursor: string | null };
@@ -297,6 +298,7 @@ export function ApplicationDetail() {
               </span>
             }
           />
+          <NeedReviewSection d={d} onDone={q.reload} />
           {d.actions.length > 0 ? (
             <section aria-label="Tindakan" className="mb-6 flex flex-wrap gap-2">
               {d.actions.map((a, i) => (
@@ -317,7 +319,13 @@ export function ApplicationDetail() {
             </section>
           ) : (
             <div className="mb-6">
-              <p className="text-ink-2">{d.status === "active" ? "Tidak ada tindakan yang tersedia untuk peran Anda pada tahap ini." : "Lamaran sudah tidak aktif."}</p>
+              <p className="text-ink-2">
+                {d.onHold
+                  ? "Lamaran ditahan untuk Need Review; tahap tidak dapat dipindahkan sampai review diputus."
+                  : d.status === "active"
+                    ? "Tidak ada tindakan yang tersedia untuk peran Anda pada tahap ini."
+                    : "Lamaran sudah tidak aktif."}
+              </p>
               {d.canNotifyDecision ? (
                 d.decisionNotifiedAt ? (
                   <p className="mt-2 text-sm text-success">Pemberitahuan keputusan sudah dikirim {fmtDateTime(d.decisionNotifiedAt)}.</p>
@@ -440,6 +448,7 @@ export function ApplicationDetail() {
                 canSchedule={d.canSchedule}
                 onChange={q.reload}
               />
+              <NoShowSection d={d} onDone={q.reload} />
               <HistoryCategorySection h={d.historyCategory} />
               {d.otherApplications.length > 0 || d.hiddenOtherApplications > 0 ? (
                 <div className="mt-6">
@@ -573,39 +582,3 @@ export function ApplicationDetail() {
   );
 }
 
-/** Kategori histori lamaran (BRD 4.2): hanya informasi untuk peninjau, tidak memblokir dan tidak menolak otomatis. */
-function HistoryCategorySection({ h }: { h: Schemas["HistoryCategory"] }) {
-  const kuning = h.category === "KUNING";
-  return (
-    <div className="mt-6">
-      <h3 className="mb-2 flex flex-wrap items-center gap-2 font-semibold">
-        Kategori histori
-        <Badge status={kuning ? "draft" : "published"}>{kuning ? "Kuning: perlu ditinjau" : "Hijau"}</Badge>
-      </h3>
-      <p className="text-sm text-ink-2">{h.note}</p>
-      {kuning ? (
-        <ul className="mt-2 list-disc pl-5 text-[15px]">
-          {h.reasons.map((r, i) => (
-            <li key={r.applicationId ?? `tersembunyi-${i}`}>
-              Ditolak di track {trackLabel[r.track]} pada {fmtDate(r.rejectedAt)}
-              {r.visible && r.applicationId ? (
-                <>
-                  {" "}
-                  (
-                  <Link className="text-primary underline" to={`/staf/lamaran/${r.applicationId}`}>
-                    {r.jobTitle}
-                  </Link>
-                  {r.stage ? `, tahap ${r.stage}` : ""})
-                </>
-              ) : (
-                " (lamaran di luar akses Anda)"
-              )}
-              . Masa cooldown {r.cooldownMonths} bulan sampai {fmtDate(r.cooldownUntil)}
-              {r.settingVersion ? ` (pengaturan versi ${r.settingVersion})` : " (nilai bawaan)"}.
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}

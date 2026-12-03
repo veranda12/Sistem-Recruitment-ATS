@@ -15,7 +15,8 @@ LEFT JOIN job_openings j ON j.id = a.job_id
 WHERE d.delegate_user_id = $1
   AND d.revoked_at IS NULL AND d.starts_at <= now() AND now() < d.ends_at
   AND ((d.scope_kind IN ('all', 'application') AND rp.permission_key IN ('approvals.decide', 'applications.read'))
-    OR (d.scope_kind IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.read')))
+    OR (d.scope_kind IN ('all', 'requisition') AND rp.permission_key IN ('requisitions.approve', 'requisitions.read'))
+    OR (d.scope_kind IN ('all', 'history_review') AND rp.permission_key IN ('history.review', 'history.review_restricted', 'applications.read')))
   AND (d.unit_id IS NULL
     OR (a.job_id IS NULL AND (a.unit_id IS NULL OR a.unit_id = d.unit_id))
     OR (a.job_id IS NOT NULL AND j.unit_id = d.unit_id));
@@ -56,7 +57,8 @@ SELECT EXISTS (
     LEFT JOIN job_openings j ON j.id = a.job_id
     WHERE a.user_id = @user_id AND a.revoked_at IS NULL
       AND ((@scope_kind::text IN ('all', 'application') AND rp.permission_key = 'approvals.decide')
-        OR (@scope_kind::text IN ('all', 'requisition') AND rp.permission_key = 'requisitions.approve'))
+        OR (@scope_kind::text IN ('all', 'requisition') AND rp.permission_key = 'requisitions.approve')
+        OR (@scope_kind::text IN ('all', 'history_review') AND rp.permission_key IN ('history.review', 'history.review_restricted')))
       AND (sqlc.narg(unit_id)::uuid IS NULL
         OR (a.job_id IS NULL AND (a.unit_id IS NULL OR a.unit_id = sqlc.narg(unit_id)))
         OR (a.job_id IS NOT NULL AND j.unit_id = sqlc.narg(unit_id)))

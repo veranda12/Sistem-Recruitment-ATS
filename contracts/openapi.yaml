@@ -235,6 +235,26 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Timeline" } } } }
         "404": { $ref: "#/components/responses/Error" }
+  /me/applications/{id}/objections:
+    post:
+      tags: [kandidat]
+      summary: Mengajukan keberatan atas lamaran yang ditolak atau sedang/pernah diverifikasi administrasi (BRD 4.5)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 20, maxLength: 4000 }
+                documentId: { type: [string, "null"], format: uuid, description: Dokumen milik kandidat yang sudah lolos pemeriksaan }
+      responses:
+        "201": { description: Diajukan, content: { application/json: { schema: { $ref: "#/components/schemas/CandidateObjection" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: objection_open | objection_not_allowed, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /me/applications/{id}/withdraw:
     post:
       tags: [kandidat]
@@ -2087,6 +2107,142 @@ paths:
         "403": { description: approval_not_permitted (tidak memegang delegasi dari onBehalfOf), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "409": { description: invalid_status | self_approval | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { description: targetJoinDate sudah lewat saat submit, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /history-reviews/{id}/decide:
+    post:
+      tags: [staf]
+      summary: Memutus kasus Need Review (Kuning history.review, Merah history.review_restricted, atau delegasinya)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, note, expectedVersion]
+              properties:
+                decision: { type: string, enum: [clear, reject], description: clear melepas penahanan; reject menolak lamaran (transisi reject, rule_ref.source history_review) }
+                note: { type: string, minLength: 10, maxLength: 2000 }
+                expectedVersion: { type: integer }
+                onBehalfOf: { type: [string, "null"], format: uuid }
+      responses:
+        "200": { description: OK }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: already_decided | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /applications/{id}/no-shows:
+    post:
+      tags: [staf]
+      summary: Mencatat ketidakhadiran beralasan (hanya tanpa_konfirmasi yang memicu R-H3; tidak pernah menolak otomatis)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, refId, reason]
+              properties:
+                kind: { type: string, enum: [interview, exam] }
+                refId: { type: string, format: uuid, description: Salah satu noShowOptions di detail lamaran }
+                reason: { $ref: "#/components/schemas/NoShowReason" }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "201": { description: Dicatat, content: { application/json: { schema: { $ref: "#/components/schemas/NoShowRecord" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /history/former-employees:
+    get:
+      tags: [staf]
+      summary: Data eks-karyawan (history.manage). Cari NIK persis atau potongan nama/nomor karyawan
+      parameters:
+        - { name: nik, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: archived, in: query, schema: { type: string, enum: ["true"] } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/FormerEmployee" } } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Menambah data eks-karyawan (NIK aktif unik)
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FormerEmployeeInput" } } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/FormerEmployee" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: nik_exists, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /history/former-employees/{id}:
+    put:
+      tags: [staf]
+      summary: Mengubah data eks-karyawan (expectedVersion wajib; NIK tetap)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FormerEmployeeInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FormerEmployee" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /history/former-employees/{id}/archive:
+    post:
+      tags: [staf]
+      summary: Mengarsipkan data eks-karyawan (tidak dihapus; tidak lagi memicu histori)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason, expectedVersion], properties: { reason: { type: string, minLength: 5, maxLength: 500 }, expectedVersion: { type: integer } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FormerEmployee" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /history/former-employees/import:
+    post:
+      tags: [staf]
+      summary: Impor CSV eks-karyawan (koma/titik koma; maks 5000 baris). commit=false pratinjau; idempoten per NIK
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [csv, commit], properties: { csv: { type: string }, commit: { type: boolean } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FormerEmployeeImportResult" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /objections:
+    get:
+      tags: [staf]
+      summary: Antrean keberatan kandidat (objections.handle, scope unit/lowongan lamaran)
+      parameters: [{ name: all, in: query, schema: { type: string, enum: ["true"] } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items, slaHours], properties: { items: { type: array, items: { $ref: "#/components/schemas/StaffObjection" } }, slaHours: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /objections/{id}/start:
+    post:
+      tags: [staf]
+      summary: Mulai meninjau keberatan
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expectedVersion], properties: { expectedVersion: { type: integer } } } } } }
+      responses:
+        "200": { description: OK }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /objections/{id}/resolve:
+    post:
+      tags: [staf]
+      summary: Menyelesaikan keberatan dengan tanggapan; reopen membuka kembali lamaran ke tahap tempat ia ditolak (hanya bila layak)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, response, expectedVersion]
+              properties:
+                outcome: { type: string, enum: [upheld, dismissed] }
+                response: { type: string, minLength: 10, maxLength: 4000, description: Terlihat oleh kandidat }
+                reopen: { type: boolean }
+                expectedVersion: { type: integer }
+      responses:
+        "200": { description: OK }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version | reopen_not_allowed, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /approvals/queue:
     get:
       tags: [staf]
@@ -2984,8 +3140,11 @@ components:
         stageType: { type: string }
     Timeline:
       type: object
-      required: [jobTitle, status, stageName, items, version]
+      required: [jobTitle, status, stageName, items, version, inReview, objections, canObject]
       properties:
+        inReview: { type: boolean, description: Sedang verifikasi administrasi (Need Review); kategori/alasan tidak ditampilkan ke kandidat }
+        objections: { type: array, items: { $ref: "#/components/schemas/CandidateObjection" } }
+        canObject: { type: boolean }
         jobTitle: { type: string }
         status: { $ref: "#/components/schemas/ApplicationStatus" }
         stageName: { type: string }
@@ -3155,7 +3314,8 @@ components:
       type: object
       required: [kind, id, version, title, subtitle, unitName, stageName, enteredAt, dueAt, slaHours, breached, capacities]
       properties:
-        kind: { type: string, enum: [application, requisition] }
+        kind: { type: string, enum: [application, requisition, history_review, objection] }
+        applicationId: { type: string, format: uuid, description: Lamaran terkait (history_review, objection) }
         id: { type: string, format: uuid }
         version: { type: integer }
         title: { type: string, description: Judul lowongan atau PTK }
@@ -3181,7 +3341,7 @@ components:
       properties:
         delegatorUserId: { type: [string, "null"], format: uuid }
         delegateUserId: { type: string, format: uuid }
-        scopeKind: { type: string, enum: [all, application, requisition] }
+        scopeKind: { type: string, enum: [all, application, requisition, history_review] }
         unitCode: { type: string }
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
@@ -3193,7 +3353,7 @@ components:
         id: { type: string, format: uuid }
         delegatorUserId: { type: string, format: uuid }
         delegateUserId: { type: string, format: uuid }
-        scopeKind: { type: string, enum: [all, application, requisition] }
+        scopeKind: { type: string, enum: [all, application, requisition, history_review] }
         unitId: { type: [string, "null"], format: uuid }
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
@@ -3218,32 +3378,177 @@ components:
     HistoryCategory:
       type: object
       description: >-
-        Kategori histori lamaran (BRD 4.2), hanya informasi untuk peninjau. Dihitung dari semua lamaran kandidat; KUNING bila ada
-        lamaran ditolak di track yang sama dalam masa cooldown (history.cooldown_months.<TRACK>, bawaan 6 bulan). Tidak mengubah
-        status lamaran. Alasan untuk lamaran di luar scope staf hanya memuat track dan tanggal.
+        Kategori histori terkini (BRD 4.2, B.4): R-H1 ditolak di track sama dalam cooldown, R-H3 no-show tanpa konfirmasi dalam
+        cooldown, R-H2 eks-karyawan dengan rehire perlu verifikasi/tidak, R-H5 disiplin eks-karyawan terverifikasi dan relevan
+        (MERAH). Kategori = yang paling ketat; semua alasan tampil. Rincian lamaran di luar scope disembunyikan; catatan disiplin
+        dan rujukan bukti hanya untuk pemegang history.review_restricted (masked=true). Tidak menolak otomatis.
       required: [category, reasons, note]
       properties:
-        category: { type: string, enum: [HIJAU, KUNING] }
+        category: { type: string, enum: [HIJAU, KUNING, MERAH] }
         note: { type: string }
-        reasons:
+        reasons: { type: array, items: { $ref: "#/components/schemas/HistoryReason" } }
+    HistoryReason:
+      type: object
+      required: [rule, brdRule, category, track, visible]
+      properties:
+        rule: { type: string, enum: [rejected_in_cooldown, no_show_unconfirmed, former_employee_review, former_employee_restricted] }
+        brdRule: { type: string, enum: [R-H1, R-H2, R-H3, R-H5] }
+        category: { type: string, enum: [KUNING, MERAH] }
+        track: { $ref: "#/components/schemas/Track" }
+        rejectedAt: { type: string, format: date-time }
+        cooldownUntil: { type: string, format: date-time }
+        cooldownMonths: { type: integer }
+        settingVersion: { type: integer, description: 0 = nilai bawaan }
+        visible: { type: boolean }
+        applicationId: { type: string, format: uuid }
+        jobTitle: { type: string }
+        stage: { type: string }
+        noShowKind: { type: string, enum: [interview, exam] }
+        noShowAt: { type: string, format: date-time }
+        formerEmployeeId: { type: string, format: uuid }
+        endedOn: { type: string, format: date-time }
+        endReason: { type: string }
+        rehireStatus: { type: string, enum: [eligible, perlu_verifikasi, tidak] }
+        evidenceRef: { type: string }
+        disciplinaryNote: { type: string }
+        affectedTrack: { type: [string, "null"] }
+        validUntil: { type: [string, "null"], format: date-time }
+        masked: { type: boolean }
+    HistoryReview:
+      type: object
+      description: Kasus Need Review (dibuka saat melamar bila KUNING/MERAH). Selama open lamaran ditahan (transisi manual 409 history_review_pending).
+      required: [id, version, category, status, openedAt, dueAt, slaHours, breached, reasons, decidedAt, decidedByName, decidedOnBehalfName, decisionNote, capacities]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        category: { type: string, enum: [KUNING, MERAH] }
+        status: { type: string, enum: [open, cleared, rejected, withdrawn] }
+        openedAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        slaHours: { type: integer }
+        breached: { type: boolean }
+        reasons: { type: array, items: { $ref: "#/components/schemas/HistoryReason" } }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decidedByName: { type: [string, "null"] }
+        decidedOnBehalfName: { type: [string, "null"] }
+        decisionNote: { type: string }
+        capacities: { type: array, items: { $ref: "#/components/schemas/ApprovalCapacity" } }
+    NoShowRecord:
+      type: object
+      required: [id, applicationId, kind, refId, reason, note, recordedByName, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        kind: { type: string, enum: [interview, exam] }
+        refId: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/NoShowReason" }
+        note: { type: string }
+        recordedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+    NoShowReason: { type: string, enum: [tanpa_konfirmasi, sakit, bounce_email, jadwal_berubah, gangguan_sistem, darurat, lainnya] }
+    NoShowOption:
+      type: object
+      required: [kind, refId, at]
+      properties:
+        kind: { type: string, enum: [interview, exam] }
+        refId: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+    FormerEmployeeInput:
+      type: object
+      required: [fullName, endedOn, endReason, rehireStatus]
+      properties:
+        nik: { type: string, description: Wajib saat membuat; tidak disimpan utuh (blind index + 4 digit terakhir) dan tidak dapat diubah }
+        fullName: { type: string, maxLength: 200 }
+        employeeNo: { type: string, maxLength: 50 }
+        lastPosition: { type: string, maxLength: 200 }
+        lastUnit: { type: string, maxLength: 200 }
+        endedOn: { type: string, format: date }
+        endReason: { type: string, enum: [kontrak_habis, resign, phk_disiplin, phk_lainnya, lainnya] }
+        rehireStatus: { type: string, enum: [eligible, perlu_verifikasi, tidak] }
+        disciplinaryVerified: { type: boolean, description: Wajib disertai disciplinaryNote (min 5) dan evidenceRef }
+        disciplinaryNote: { type: string, maxLength: 1000 }
+        affectedTrack: { type: [string, "null"], description: null = semua track }
+        validUntil: { type: [string, "null"], format: date }
+        evidenceRef: { type: string, maxLength: 300 }
+        expectedVersion: { type: integer, description: Wajib saat mengubah }
+    FormerEmployee:
+      type: object
+      required: [id, nikMasked, nikLast4, fullName, employeeNo, lastPosition, lastUnit, endedOn, endReason, rehireStatus, disciplinaryVerified, disciplinaryNote, affectedTrack, validUntil, evidenceRef, source, version, updatedAt, archivedAt, archiveReason]
+      properties:
+        id: { type: string, format: uuid }
+        nikMasked: { type: string }
+        nikLast4: { type: string }
+        fullName: { type: string }
+        employeeNo: { type: string }
+        lastPosition: { type: string }
+        lastUnit: { type: string }
+        endedOn: { type: string, format: date-time }
+        endReason: { type: string }
+        rehireStatus: { type: string, enum: [eligible, perlu_verifikasi, tidak] }
+        disciplinaryVerified: { type: boolean }
+        disciplinaryNote: { type: string }
+        affectedTrack: { type: [string, "null"] }
+        validUntil: { type: [string, "null"], format: date-time }
+        evidenceRef: { type: string }
+        source: { type: string, enum: [manual, import] }
+        version: { type: integer }
+        updatedAt: { type: string, format: date-time }
+        updatedByName: { type: string }
+        archivedAt: { type: [string, "null"], format: date-time }
+        archiveReason: { type: string }
+    FormerEmployeeImportResult:
+      type: object
+      required: [committed, rows, created, updated, unchanged, errors]
+      properties:
+        committed: { type: boolean }
+        created: { type: integer }
+        updated: { type: integer }
+        unchanged: { type: integer }
+        errors: { type: integer }
+        rows:
           type: array
           items:
             type: object
-            required: [rule, track, rejectedAt, cooldownUntil, cooldownMonths, settingVersion, visible]
+            required: [row, nikMasked, outcome]
             properties:
-              rule: { type: string, enum: [rejected_in_cooldown] }
-              track: { $ref: "#/components/schemas/Track" }
-              rejectedAt: { type: string, format: date-time }
-              cooldownUntil: { type: string, format: date-time }
-              cooldownMonths: { type: integer }
-              settingVersion: { type: integer, description: 0 = nilai bawaan }
-              visible: { type: boolean }
-              applicationId: { type: string, format: uuid }
-              jobTitle: { type: string }
-              stage: { type: string }
+              row: { type: integer }
+              nikMasked: { type: string }
+              outcome: { type: string, enum: [created, updated, unchanged, error] }
+              message: { type: string }
+    CandidateObjection:
+      type: object
+      required: [id, subject, body, status, outcome, response, reopened, createdAt, resolvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        subject: { type: string, enum: [rejection, history_review] }
+        body: { type: string }
+        status: { type: string, enum: [open, in_review, resolved] }
+        outcome: { type: [string, "null"], enum: [upheld, dismissed, null] }
+        response: { type: string }
+        reopened: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+    StaffObjection:
+      allOf:
+        - { $ref: "#/components/schemas/CandidateObjection" }
+        - type: object
+          required: [applicationId, jobId, jobTitle, unitName, candidateName, applicationStatus, handledByName, documentId, documentName, version, breached, reopenEligible]
+          properties:
+            applicationId: { type: string, format: uuid }
+            jobId: { type: string, format: uuid }
+            jobTitle: { type: string }
+            unitName: { type: string }
+            candidateName: { type: string }
+            applicationStatus: { $ref: "#/components/schemas/ApplicationStatus" }
+            handledByName: { type: [string, "null"] }
+            documentId: { type: [string, "null"], format: uuid }
+            documentName: { type: [string, "null"] }
+            version: { type: integer }
+            breached: { type: boolean }
+            reopenEligible: { type: boolean, description: Penolakan terakhir otomatis (event) atau lewat review histori, <= 30 hari, lowongan masih terbit }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions]
       properties:
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
@@ -3274,6 +3579,10 @@ components:
         history: { type: array, items: { $ref: "#/components/schemas/TransitionHistory" } }
         approvals: { type: array, items: { $ref: "#/components/schemas/Approval" } }
         canNotifyDecision: { type: boolean, description: Pengguna boleh mengirim pemberitahuan keputusan (lamaran diterima/ditolak dan izin transisi dalam scope lamaran ini) }
+        historyReview: { oneOf: [{ $ref: "#/components/schemas/HistoryReview" }, { type: "null" }] }
+        onHold: { type: boolean, description: Lamaran ditahan kasus Need Review terbuka }
+        noShows: { type: array, items: { $ref: "#/components/schemas/NoShowRecord" } }
+        noShowOptions: { type: array, description: Jadwal lampau yang belum dicatat (hanya untuk pemegang applications.transition), items: { $ref: "#/components/schemas/NoShowOption" } }
         approvalCapacities:
           type: array
           description: Kapasitas memutus tahap approval saat ini (diri sendiri dan/atau atas nama pemberi delegasi); kosong bila tidak berwenang

@@ -37,6 +37,10 @@ type Command struct {
 	Actor           Actor
 	Reason          string
 	RequestID       string
+	// BypassHold: hanya keputusan peninjau Need Review yang boleh menolak lamaran yang sedang ditahan (pekerjaan 2-2).
+	BypassHold bool
+	// Source: penanda asal transisi di rule_ref (mis. "history_review"), dipakai syarat buka kembali.
+	Source string
 }
 
 type Result struct {
@@ -84,6 +88,9 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 		e.Details = map[string]any{"currentVersion": app.Version, "stage": app.StageKey, "status": app.Status}
 		return res, e
 	}
+	if cmd.Kind == "reopen" {
+		return reopen(ctx, q, cmd, app, res)
+	}
 	if app.Status != "active" {
 		if cmd.Kind == "event" || cmd.Kind == "approval" {
 			res.Note = "lamaran tidak aktif; event diabaikan"
@@ -93,6 +100,17 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 			return res, nil
 		}
 		return res, conflict("application_inactive", "Lamaran sudah tidak aktif.")
+	}
+	// Lamaran ditahan Need Review: pindah tahap dan tolak manual diblokir sampai peninjau memutus. Event sistem tidak
+	// diblokir karena lamaran yang ditahan tidak dapat mencapai tahap ujian (ditahan sejak melamar).
+	if (cmd.Kind == "manual" || cmd.Kind == "reject") && !cmd.BypassHold {
+		held, err := q.ApplicationOnHold(ctx, app.ID)
+		if err != nil {
+			return res, err
+		}
+		if held {
+			return res, conflict("history_review_pending", "Lamaran sedang ditahan untuk Need Review. Putuskan review histori lebih dulu.")
+		}
 	}
 	def, err := LoadVersion(ctx, q, app.WorkflowVersionID)
 	if err != nil {
@@ -228,6 +246,12 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 	if edge != nil && ruleRef == nil {
 		ruleRef = map[string]any{"edgeId": edge.ID}
 	}
+	if cmd.Source != "" {
+		if ruleRef == nil {
+			ruleRef = map[string]any{}
+		}
+		ruleRef["source"] = cmd.Source
+	}
 	updated, err := q.UpdateApplicationState(ctx, sqlc.UpdateApplicationStateParams{ID: app.ID, StageKey: target.Key, Status: status})
 	if err != nil {
 		return res, err
@@ -279,4 +303,46 @@ func strOrNil(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// reopen mengaktifkan kembali lamaran yang ditolak ke tahap cmd.ToStage (tahap tempat ia ditolak), hanya lewat keberatan
+// yang dikabulkan (pekerjaan 2-2, BRD 4.5/UAT-19). Kelayakan bisnis (sumber penolakan, batas 30 hari, lowongan terbit)
+// diperiksa pemanggil; engine menjaga invarian status dan tahap. Riwayat tercatat sebagai transisi 'reopen'.
+func reopen(ctx context.Context, q *sqlc.Queries, cmd Command, app sqlc.JobApplication, res Result) (Result, error) {
+	if app.Status != "rejected" {
+		return res, conflict("not_rejected", "Hanya lamaran yang ditolak yang dapat dibuka kembali.")
+	}
+	def, err := LoadVersion(ctx, q, app.WorkflowVersionID)
+	if err != nil {
+		return res, err
+	}
+	target, ok := def.Stage(cmd.ToStage)
+	if !ok || target.Type == "terminal" {
+		return res, conflict("reopen_stage_invalid", "Tahap tujuan buka kembali tidak valid.")
+	}
+	updated, err := q.UpdateApplicationState(ctx, sqlc.UpdateApplicationStateParams{ID: app.ID, StageKey: target.Key, Status: "active"})
+	if err != nil {
+		return res, err
+	}
+	src := cmd.Source
+	if src == "" {
+		src = "reopen"
+	}
+	rr, _ := json.Marshal(map[string]any{"source": src, "workflowVersionId": app.WorkflowVersionID})
+	fromStatus := app.Status
+	if _, err := q.InsertTransition(ctx, sqlc.InsertTransitionParams{
+		OrgID: app.OrgID, ApplicationID: app.ID, ExecutionID: cmd.ExecutionID, WorkflowVersionID: app.WorkflowVersionID,
+		FromStage: &app.StageKey, ToStage: target.Key, FromStatus: &fromStatus, ToStatus: "active", Trigger: "reopen",
+		ActorUserID: cmd.Actor.UserID, ActorKind: cmd.Actor.Kind, Reason: cmd.Reason, RuleRef: rr, InputSummary: []byte("{}"),
+		RequestID: strOrNil(cmd.RequestID),
+	}); err != nil {
+		return res, err
+	}
+	if _, err := platform.Enqueue(ctx, q, app.OrgID, TopicTransitioned, "application", app.ID.String(), map[string]any{
+		"applicationId": app.ID, "executionId": cmd.ExecutionID, "from": app.StageKey, "to": target.Key,
+		"fromStatus": fromStatus, "status": "active", "candidateId": app.CandidateUserID,
+	}); err != nil {
+		return res, err
+	}
+	return Result{Changed: true, FromStage: app.StageKey, ToStage: target.Key, Status: "active", Version: updated.Version}, nil
 }

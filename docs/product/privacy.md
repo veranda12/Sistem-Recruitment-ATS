@@ -9,6 +9,8 @@ Dokumen kerja teknis untuk pemilik kebijakan pelanggan. **Bukan nasihat hukum da
 | Akun dan komunikasi | Email, nama, sandi (hash) | Kandidat -> DB -> email | Usulan: persetujuan saat mendaftar / langkah pra-kontrak |
 | Verifikasi identitas internal | NIK (terenkripsi), nama | Kandidat -> DB (AES-GCM) | *keputusan* |
 | Seleksi | Profil, pendidikan, pengalaman, dokumen, jawaban ujian, nilai, interview, scorecard | Kandidat/staf -> DB, object storage | *keputusan* |
+| Data eks-karyawan (histori) | Nama, NIK sebagai blind index HMAC + 4 digit terakhir (tanpa NIK utuh), jabatan/unit terakhir, alasan berakhir, status rehire, catatan disiplin dan rujukan bukti | HR -> DB | Kepentingan sah penilaian kelayakan rehire (*keputusan*); catatan disiplin hanya terlihat pemutus Merah |
+| Keberatan kandidat | Uraian keberatan, lampiran dari dokumen kandidat, tanggapan petugas | Kandidat -> DB | Hak keberatan atas keputusan otomatis (BRD 7.5) |
 | Keamanan dan audit | IP, user agent (sesi), log audit. Halaman Audit menampilkan rincian hanya untuk aksi persetujuan (ID, jumlah, waktu, nama staf), tanpa data kandidat | Sistem -> DB | Kepentingan sah keamanan (*keputusan*) |
 | Pelaporan agregat | Hitungan per tahap | DB -> laporan | Data agregat, tanpa identitas pada funnel |
 | Ekspor data pelamar | Nama, email, tahap | DB -> CSV (24 jam) | Izin khusus `pii.export`, teraudit |

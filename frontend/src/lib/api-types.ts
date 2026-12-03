@@ -694,6 +694,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/applications/{id}/objections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengajukan keberatan atas lamaran yang ditolak atau sedang/pernah diverifikasi administrasi (BRD 4.5) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                        /**
+                         * Format: uuid
+                         * @description Dokumen milik kandidat yang sudah lolos pemeriksaan
+                         */
+                        documentId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Diajukan */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CandidateObjection"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description objection_open | objection_not_allowed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/applications/{id}/withdraw": {
         parameters: {
             query?: never;
@@ -6031,6 +6093,521 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/history-reviews/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Memutus kasus Need Review (Kuning history.review, Merah history.review_restricted, atau delegasinya) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description clear melepas penahanan; reject menolak lamaran (transisi reject
+                         * @enum {string}
+                         */
+                        decision: "clear" | "reject";
+                        note: string;
+                        expectedVersion: number;
+                        /** Format: uuid */
+                        onBehalfOf?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description already_decided | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/no-shows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mencatat ketidakhadiran beralasan (hanya tanpa_konfirmasi yang memicu R-H3; tidak pernah menolak otomatis) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "interview" | "exam";
+                        /**
+                         * Format: uuid
+                         * @description Salah satu noShowOptions di detail lamaran
+                         */
+                        refId: string;
+                        reason: components["schemas"]["NoShowReason"];
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dicatat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NoShowRecord"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/history/former-employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data eks-karyawan (history.manage). Cari NIK persis atau potongan nama/nomor karyawan */
+        get: {
+            parameters: {
+                query?: {
+                    nik?: string;
+                    q?: string;
+                    archived?: "true";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["FormerEmployee"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Menambah data eks-karyawan (NIK aktif unik) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FormerEmployeeInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FormerEmployee"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description nik_exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/history/former-employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mengubah data eks-karyawan (expectedVersion wajib; NIK tetap) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FormerEmployeeInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FormerEmployee"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/history/former-employees/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengarsipkan data eks-karyawan (tidak dihapus; tidak lagi memicu histori) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                        expectedVersion: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FormerEmployee"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/history/former-employees/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Impor CSV eks-karyawan (koma/titik koma; maks 5000 baris). commit=false pratinjau; idempoten per NIK */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        csv: string;
+                        commit: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FormerEmployeeImportResult"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Antrean keberatan kandidat (objections.handle, scope unit/lowongan lamaran) */
+        get: {
+            parameters: {
+                query?: {
+                    all?: "true";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["StaffObjection"][];
+                            slaHours: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objections/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mulai meninjau keberatan */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objections/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menyelesaikan keberatan dengan tanggapan; reopen membuka kembali lamaran ke tahap tempat ia ditolak (hanya bila layak) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "upheld" | "dismissed";
+                        /** @description Terlihat oleh kandidat */
+                        response: string;
+                        reopen?: boolean;
+                        expectedVersion: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version | reopen_not_allowed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/approvals/queue": {
         parameters: {
             query?: never;
@@ -7086,6 +7663,10 @@ export interface components {
             stageType: string;
         };
         Timeline: {
+            /** @description Sedang verifikasi administrasi (Need Review); kategori/alasan tidak ditampilkan ke kandidat */
+            inReview: boolean;
+            objections: components["schemas"]["CandidateObjection"][];
+            canObject: boolean;
             jobTitle: string;
             status: components["schemas"]["ApplicationStatus"];
             stageName: string;
@@ -7289,7 +7870,12 @@ export interface components {
         };
         ApprovalQueueItem: {
             /** @enum {string} */
-            kind: "application" | "requisition";
+            kind: "application" | "requisition" | "history_review" | "objection";
+            /**
+             * Format: uuid
+             * @description Lamaran terkait (history_review
+             */
+            applicationId?: string;
             /** Format: uuid */
             id: string;
             version: number;
@@ -7324,7 +7910,7 @@ export interface components {
             /** Format: uuid */
             delegateUserId: string;
             /** @enum {string} */
-            scopeKind: "all" | "application" | "requisition";
+            scopeKind: "all" | "application" | "requisition" | "history_review";
             unitCode?: string;
             /** Format: date-time */
             startsAt: string;
@@ -7340,7 +7926,7 @@ export interface components {
             /** Format: uuid */
             delegateUserId: string;
             /** @enum {string} */
-            scopeKind: "all" | "application" | "requisition";
+            scopeKind: "all" | "application" | "requisition" | "history_review";
             /** Format: uuid */
             unitId: string | null;
             /** Format: date-time */
@@ -7367,28 +7953,201 @@ export interface components {
             /** @enum {string} */
             status: "scheduled" | "active" | "expired" | "revoked";
         };
-        /** @description Kategori histori lamaran (BRD 4.2), hanya informasi untuk peninjau. Dihitung dari semua lamaran kandidat; KUNING bila ada lamaran ditolak di track yang sama dalam masa cooldown (history.cooldown_months.<TRACK>, bawaan 6 bulan). Tidak mengubah status lamaran. Alasan untuk lamaran di luar scope staf hanya memuat track dan tanggal. */
+        /** @description Kategori histori terkini (BRD 4.2, B.4): R-H1 ditolak di track sama dalam cooldown, R-H3 no-show tanpa konfirmasi dalam cooldown, R-H2 eks-karyawan dengan rehire perlu verifikasi/tidak, R-H5 disiplin eks-karyawan terverifikasi dan relevan (MERAH). Kategori = yang paling ketat; semua alasan tampil. Rincian lamaran di luar scope disembunyikan; catatan disiplin dan rujukan bukti hanya untuk pemegang history.review_restricted (masked=true). Tidak menolak otomatis. */
         HistoryCategory: {
             /** @enum {string} */
-            category: "HIJAU" | "KUNING";
+            category: "HIJAU" | "KUNING" | "MERAH";
             note: string;
-            reasons: {
+            reasons: components["schemas"]["HistoryReason"][];
+        };
+        HistoryReason: {
+            /** @enum {string} */
+            rule: "rejected_in_cooldown" | "no_show_unconfirmed" | "former_employee_review" | "former_employee_restricted";
+            /** @enum {string} */
+            brdRule: "R-H1" | "R-H2" | "R-H3" | "R-H5";
+            /** @enum {string} */
+            category: "KUNING" | "MERAH";
+            track: components["schemas"]["Track"];
+            /** Format: date-time */
+            rejectedAt?: string;
+            /** Format: date-time */
+            cooldownUntil?: string;
+            cooldownMonths?: number;
+            /** @description 0 = nilai bawaan */
+            settingVersion?: number;
+            visible: boolean;
+            /** Format: uuid */
+            applicationId?: string;
+            jobTitle?: string;
+            stage?: string;
+            /** @enum {string} */
+            noShowKind?: "interview" | "exam";
+            /** Format: date-time */
+            noShowAt?: string;
+            /** Format: uuid */
+            formerEmployeeId?: string;
+            /** Format: date-time */
+            endedOn?: string;
+            endReason?: string;
+            /** @enum {string} */
+            rehireStatus?: "eligible" | "perlu_verifikasi" | "tidak";
+            evidenceRef?: string;
+            disciplinaryNote?: string;
+            affectedTrack?: string | null;
+            /** Format: date-time */
+            validUntil?: string | null;
+            masked?: boolean;
+        };
+        /** @description Kasus Need Review (dibuka saat melamar bila KUNING/MERAH). Selama open lamaran ditahan (transisi manual 409 history_review_pending). */
+        HistoryReview: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            category: "KUNING" | "MERAH";
+            /** @enum {string} */
+            status: "open" | "cleared" | "rejected" | "withdrawn";
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            slaHours: number;
+            breached: boolean;
+            reasons: components["schemas"]["HistoryReason"][];
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedByName: string | null;
+            decidedOnBehalfName: string | null;
+            decisionNote: string;
+            capacities: components["schemas"]["ApprovalCapacity"][];
+        };
+        NoShowRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** @enum {string} */
+            kind: "interview" | "exam";
+            /** Format: uuid */
+            refId: string;
+            reason: components["schemas"]["NoShowReason"];
+            note: string;
+            recordedByName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        NoShowReason: "tanpa_konfirmasi" | "sakit" | "bounce_email" | "jadwal_berubah" | "gangguan_sistem" | "darurat" | "lainnya";
+        NoShowOption: {
+            /** @enum {string} */
+            kind: "interview" | "exam";
+            /** Format: uuid */
+            refId: string;
+            /** Format: date-time */
+            at: string;
+        };
+        FormerEmployeeInput: {
+            /** @description Wajib saat membuat; tidak disimpan utuh (blind index + 4 digit terakhir) dan tidak dapat diubah */
+            nik?: string;
+            fullName: string;
+            employeeNo?: string;
+            lastPosition?: string;
+            lastUnit?: string;
+            /** Format: date */
+            endedOn: string;
+            /** @enum {string} */
+            endReason: "kontrak_habis" | "resign" | "phk_disiplin" | "phk_lainnya" | "lainnya";
+            /** @enum {string} */
+            rehireStatus: "eligible" | "perlu_verifikasi" | "tidak";
+            /** @description Wajib disertai disciplinaryNote (min 5) dan evidenceRef */
+            disciplinaryVerified?: boolean;
+            disciplinaryNote?: string;
+            /** @description null = semua track */
+            affectedTrack?: string | null;
+            /** Format: date */
+            validUntil?: string | null;
+            evidenceRef?: string;
+            /** @description Wajib saat mengubah */
+            expectedVersion?: number;
+        };
+        FormerEmployee: {
+            /** Format: uuid */
+            id: string;
+            nikMasked: string;
+            nikLast4: string;
+            fullName: string;
+            employeeNo: string;
+            lastPosition: string;
+            lastUnit: string;
+            /** Format: date-time */
+            endedOn: string;
+            endReason: string;
+            /** @enum {string} */
+            rehireStatus: "eligible" | "perlu_verifikasi" | "tidak";
+            disciplinaryVerified: boolean;
+            disciplinaryNote: string;
+            affectedTrack: string | null;
+            /** Format: date-time */
+            validUntil: string | null;
+            evidenceRef: string;
+            /** @enum {string} */
+            source: "manual" | "import";
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedByName?: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            archiveReason: string;
+        };
+        FormerEmployeeImportResult: {
+            committed: boolean;
+            created: number;
+            updated: number;
+            unchanged: number;
+            errors: number;
+            rows: {
+                row: number;
+                nikMasked: string;
                 /** @enum {string} */
-                rule: "rejected_in_cooldown";
-                track: components["schemas"]["Track"];
-                /** Format: date-time */
-                rejectedAt: string;
-                /** Format: date-time */
-                cooldownUntil: string;
-                cooldownMonths: number;
-                /** @description 0 = nilai bawaan */
-                settingVersion: number;
-                visible: boolean;
-                /** Format: uuid */
-                applicationId?: string;
-                jobTitle?: string;
-                stage?: string;
+                outcome: "created" | "updated" | "unchanged" | "error";
+                message?: string;
             }[];
+        };
+        CandidateObjection: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            subject: "rejection" | "history_review";
+            body: string;
+            /** @enum {string} */
+            status: "open" | "in_review" | "resolved";
+            /** @enum {string|null} */
+            outcome: "upheld" | "dismissed" | null;
+            response: string;
+            reopened: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+        };
+        StaffObjection: components["schemas"]["CandidateObjection"] & {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            jobId: string;
+            jobTitle: string;
+            unitName: string;
+            candidateName: string;
+            applicationStatus: components["schemas"]["ApplicationStatus"];
+            handledByName: string | null;
+            /** Format: uuid */
+            documentId: string | null;
+            documentName: string | null;
+            version: number;
+            breached: boolean;
+            /** @description Penolakan terakhir otomatis (event) atau lewat review histori */
+            reopenEligible: boolean;
         };
         ApplicationDetail: {
             /** Format: uuid */
@@ -7427,6 +8186,12 @@ export interface components {
             approvals: components["schemas"]["Approval"][];
             /** @description Pengguna boleh mengirim pemberitahuan keputusan (lamaran diterima/ditolak dan izin transisi dalam scope lamaran ini) */
             canNotifyDecision: boolean;
+            historyReview: components["schemas"]["HistoryReview"] | null;
+            /** @description Lamaran ditahan kasus Need Review terbuka */
+            onHold: boolean;
+            noShows: components["schemas"]["NoShowRecord"][];
+            /** @description Jadwal lampau yang belum dicatat (hanya untuk pemegang applications.transition) */
+            noShowOptions: components["schemas"]["NoShowOption"][];
             /** @description Kapasitas memutus tahap approval saat ini (diri sendiri dan/atau atas nama pemberi delegasi); kosong bila tidak berwenang */
             approvalCapacities: components["schemas"]["ApprovalCapacity"][];
             otherApplications: {

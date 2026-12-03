@@ -24,7 +24,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 16 | Formulir lowongan: PTK wajib dipilih; perbaikan dialog Undang peserta untuk workflow track | Selesai dan diuji di `fix/lowongan-ptk-wajib-form`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-02 | Claude (Developer 1) |
 | 17 | Kunci di daftar bank soal tampil dengan teks opsi (opsi diacak per peserta) | Selesai dan diuji di `fix/kunci-bank-teks-opsi`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-03 | Claude (Developer 1) |
 | 18 | Pekerjaan 2-3 (Developer 2): SLA approval, pengingat dan eskalasi, delegasi kewenangan | Selesai dan diuji (QA Chrome 620/620). Di-commit dan di-push di `feat/2-3-sla-eskalasi`, belum di-merge ke `main`. Migrasi `0030` | 2026-12-01 | Claude (untuk Developer 2) |
-| 19 | (belum diisi) | | | |
+| 19 | Pekerjaan 2-2 (Developer 2): histori NIK lanjutan, Need Review Kuning/Merah, no-show, keberatan, UAT 500 NIK | Selesai dan diuji. Di-commit dan di-push di `feat/2-2-histori-need-review` (di atas 2-3), belum di-merge ke `main`. Migrasi `0031` | 2026-12-01 | Claude (untuk Developer 2) |
+| 20 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -32,7 +33,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3); migrasi berikutnya `0031`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2); migrasi berikutnya `0032`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -1244,6 +1245,75 @@ Verifikasi sesudah perbaikan: `check-all.ps1 -SkipE2E` 10/10 + `sqlc diff` manua
 
 ---
 
-## Pengerjaan 19: (belum diisi)
+## Pengerjaan 19: Pekerjaan 2-2, histori NIK lanjutan, Need Review, no-show, keberatan (2026-12-01, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-2-histori-need-review`, **bertumpuk di atas `feat/2-3-sla-eskalasi`** (memakai mesin SLA dan delegasi 2-3), migrasi `0031_histori_need_review`; migrasi berikutnya `0032`. Urutan merge: 2-3 dulu, lalu 2-2 (rebase ke `main` setelah 2-3 masuk). Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-2; BRD 4.1-4.5, Lampiran B.4 R-H1..R-H5, K-03, K-11, UAT-13/19/20, 7.6. Di-commit dan di-push ke `feat/2-2-histori-need-review` atas persetujuan pemilik (2026-12-01); belum di-merge ke `main`.
+
+### Keputusan bisnis (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| C1 | Pemutus Merah | Izin `history.review_restricted` bawaan hanya Super Admin; pelanggan menetapkan pejabat (HR Manager) lewat peran kustom yang sudah ada, dan menambahkan kunci perannya ke `MFA_REQUIRED_ROLES`. HR Admin memutus Kuning |
+| C2 | Penahanan | Lamaran Kuning/Merah benar-benar ditahan: transisi manual dan tolak diblokir sampai diputus manusia (BRD "Tahan pada antrean Need Review") |
+| C3 | Buka kembali | Keberatan dikabulkan dapat membuka kembali lamaran ke tahap tempat ia ditolak, hanya untuk penolakan otomatis (event) atau lewat review histori, maksimal 30 hari, lowongan masih terbit, wajib alasan, transisi `reopen` |
+| C4 | NIK eks-karyawan | Disimpan sebagai blind index HMAC + 4 digit terakhir, tidak terenkripsi utuh |
+
+### Keputusan desain
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Rule murni | `evaluateHistory` (R-H1, R-H2, R-H3, R-H5) memperluas `categorize` Paket 2; semua alasan tampil, kategori paling ketat. R-H4 tidak dikerjakan (butuh 2-5 dan persetujuan 7.6) |
+| D2 | Snapshot saat melamar | `OpenHistoryReview` dipanggil di transaksi `Apply`; Kuning/Merah membuat `history_reviews` + audit `history_review.opened` (aktor sistem). Kategori terkini tetap dihitung langsung di detail |
+| D3 | Penahanan di engine | `workflow.Execute` menolak `manual`/`reject` 409 `history_review_pending` bila kasus terbuka (`ApplicationOnHold`); `Command.BypassHold` hanya untuk keputusan peninjau; event sistem tidak diblokir (lamaran ditahan sejak melamar sehingga tidak mencapai tahap ujian) |
+| D4 | Urutan lock | Lamaran dikunci dulu, baru kasus review/keberatan (sama dengan engine dan sweep), lewat `GetHistoryReviewApp`/`GetObjectionApp` |
+| D5 | Mesin 2-3 dipakai ulang | Antrean `/approvals/queue` memuat `history_review` dan `objection`; sweep SLA mencatat breach `history_review` (Kuning 48 / Merah 72 jam) dan `objection` (14 hari) dengan pengingat + eskalasi; delegasi lingkup `history_review` |
+| D6 | Privasi | Catatan disiplin dan rujukan bukti hanya untuk `history.review_restricted` (`maskRestricted`); rincian lamaran lain sesuai scope; kandidat hanya "Dalam verifikasi administrasi"; `nik_blind_index` disembunyikan dari JSON (override sqlc); audit `history_review.*` dan `objection.*` masuk allowlist rincian |
+| D7 | No-show | Hanya untuk jadwal lampau milik lamaran (interview terjadwal/selesai, undangan ujian tak dimulai sampai jadwal tutup; tabel ujian hanya dibaca), alasan wajib, tidak pernah menolak otomatis |
+| D8 | Reopen | Perintah engine `reopen` (status rejected -> active di tahap asal), kelayakan diperiksa handler dari `LastRejection` (`trigger = event` atau `rule_ref.source = history_review`) |
+| D9 | UAT 500 NIK | `app.SeedHistoryUAT` + `cmd/historyseed` (non-produksi, DB berakhiran `_dev/_test/_e2e/_load/_uat`), 12 skenario x 3 track, memakai fungsi evaluasi yang sama dengan melamar |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0031_histori_need_review.up.sql` | Baru | `former_employees`, `no_show_records`, `history_reviews`, `candidate_objections`; CHECK breach/delegasi diperluas; 4 izin |
+| `backend/db/queries/history.sql`, `approvals.sql`, `workflow.sql`, `admin.sql`, `backend/sqlc.yaml`, `backend/db/sqlc/*` | Baru / diubah / generate | Query histori, grant delegasi `history_review`, `ApplicationOnHold`, allowlist audit, override JSON blind index |
+| `backend/internal/recruitment/historyreview.go`, `historyhandlers.go` (+ `historyreview_test.go`) | Baru | Evaluator, pemuat fakta, `OpenHistoryReview`, keputusan, no-show, eks-karyawan + impor, keberatan |
+| `backend/internal/recruitment/history.go`, `applications.go`, `approvals.go` | Diubah | Alasan diperluas; apply/withdraw/detail/timeline; antrean dan sweep |
+| `backend/internal/workflow/engine.go` | Diubah | Penahanan, `Source`, `BypassHold`, perintah `reopen` |
+| `backend/internal/app/seed_history.go`, `cmd/historyseed/main.go` | Baru | Generator UAT |
+| `backend/internal/auth/authz.go`, `app/{router,seed}.go`, `settings/handler.go`, `notify/{handlers,templates}.go` | Diubah | Izin, rute, pengaturan SLA, template `objection_resolved` |
+| `backend/internal/app/history_review_test.go` | Baru | 4 test integrasi |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | 10 endpoint baru, schema histori/review/no-show/eks-karyawan/keberatan, field detail dan timeline |
+| `frontend/src/features/backoffice/history.tsx` | Baru | Panel kategori + Need Review + ketidakhadiran; halaman Data eks-karyawan dan Keberatan |
+| `frontend/src/features/backoffice/{applications,approvals,routes}.tsx`, `candidate/routes.tsx` | Diubah | Penahanan, antrean, menu; kandidat: verifikasi administrasi + keberatan |
+| `tests/e2e/history.spec.ts` | Baru | 4 E2E |
+| `tests/e2e/education.spec.ts` | Diubah | Lamaran Kuning kini juga ditahan di Need Review (badge tampil dua kali) |
+| `docs/product/{modules,authorization,assumptions,privacy}.md`, `docs/architecture/erd.md`, `docs/handover/{user-guide,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Modul, izin, asumsi (MFA peran kustom), privasi, migrasi 0031, panduan, UAT 27-31 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `TestEvaluateHistoryRules` (19 skenario), `TestValidateFormer`, `TestParseImport` | lulus |
+| Integrasi DB riil `TestHistoryUATSeed`, `TestNeedReviewHoldDecisionAndSLA`, `TestNoShowAndObjectionReopen`, `TestFormerEmployeeCRUDAndImport` | 4 lulus |
+| Seluruh `go test` DB riil (regresi penahanan R-H1 terhadap test lama) | lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus; `sqlc diff` manual exit 0 |
+| Playwright penuh tanpa `cv.spec.ts` | 52 lulus, 1 gagal (`education.spec.ts`: badge Kuning kini tampil di panel Need Review dan panel kategori, perubahan perilaku yang disengaja); spec disesuaikan, `education.spec.ts` + `history.spec.ts` diulang: 6 lulus |
+| `test-upgrade.ps1 -FromRef main` (`ats_upgrade_test`, dihapus sesudahnya) | Skema 22 ke 24, dirty=false, data utuh |
+| `historyseed -run uat500 -n 500` di `ats_e2e` | 500/500 sesuai (HIJAU 251, KUNING 167, MERAH 82; OPERATOR 168, STAFF 168, MT 164) dalam 1,3 detik; run ganda ditolak tanpa duplikasi akun. CSV di `.data/uat-histori-500.csv` (di luar git) |
+
+### Belum dikerjakan
+
+- Merge setelah 2-3 masuk `main` (rebase, cek nomor migrasi 0031/0032 terhadap Developer 1).
+- R-H4 temuan fisik (2-5), koreksi NIK berapproval UAT-16 (diusulkan 2-10), pemanfaatan talent pool (2-10).
+- QA Claude in Chrome untuk 2-2 belum dijalankan (bila diminta pemilik).
+- Penahanan tidak memblokir penjadwalan interview (bukan transisi); dicatat sebagai batas yang disengaja.
+
+---
+
+## Pengerjaan 20: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

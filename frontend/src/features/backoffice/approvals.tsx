@@ -12,7 +12,7 @@ type Queue = Schemas["ApprovalQueue"];
 type Item = Schemas["ApprovalQueueItem"];
 type Delegation = Schemas["ApprovalDelegationItem"];
 
-const kindLabel: Record<Item["kind"], string> = { application: "Lamaran", requisition: "PTK" };
+const kindLabel: Record<Item["kind"], string> = { application: "Lamaran", requisition: "PTK", history_review: "Need Review", objection: "Keberatan" };
 
 /** Status SLA berteks (bukan warna saja). now = jam server dari respons agar tidak bergantung jam perangkat. */
 function slaStatus(it: Item, now: string): { badge: string; text: string } {
@@ -78,8 +78,12 @@ function QueueRow({ it, now, onDone }: { it: Item; now: string; onDone: () => vo
         <span className="text-sm text-ink-2">{kindLabel[it.kind]}</span>
       </div>
       <p className="mt-1 font-semibold">
-        {it.kind === "application" ? (
-          <Link to={`/staf/lamaran/${it.id}`} className="text-primary hover:underline">
+        {it.kind === "application" || it.kind === "history_review" ? (
+          <Link to={`/staf/lamaran/${it.kind === "application" ? it.id : it.applicationId}`} className="text-primary hover:underline">
+            {it.subtitle} · {it.title}
+          </Link>
+        ) : it.kind === "objection" ? (
+          <Link to="/staf/keberatan" className="text-primary hover:underline">
             {it.subtitle} · {it.title}
           </Link>
         ) : (
@@ -144,7 +148,7 @@ function RequisitionDecision({ it, onDone }: { it: Item; onDone: () => void }) {
 
 // ---- Delegasi
 
-const scopeLabel: Record<Delegation["scopeKind"], string> = { all: "Lamaran dan PTK", application: "Persetujuan lamaran", requisition: "Persetujuan PTK" };
+const scopeLabel: Record<Delegation["scopeKind"], string> = { all: "Semua (lamaran, PTK, review histori)", application: "Persetujuan lamaran", requisition: "Persetujuan PTK", history_review: "Review histori (Need Review)" };
 const statusText: Record<Delegation["status"], string> = { scheduled: "Terjadwal", active: "Aktif", expired: "Berakhir", revoked: "Dicabut" };
 const statusBadge: Record<Delegation["status"], string> = { scheduled: "draft", active: "active", expired: "closed", revoked: "withdrawn" };
 

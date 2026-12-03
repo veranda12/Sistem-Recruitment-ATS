@@ -121,6 +121,10 @@ func (h *Handler) Apply(c *gin.Context) {
 			ActorUserID: &p.UserID, ActorKind: "candidate", InputSummary: []byte("{}"), RequestID: strp(platform.RequestID(c))}); err != nil {
 			return err
 		}
+		// Need Review (pekerjaan 2-2): Kuning/Merah membuka kasus yang menahan lamaran sampai diputus manusia.
+		if _, err := OpenHistoryReview(ctx, q, h.OrgID, app, job.Track, time.Now()); err != nil {
+			return err
+		}
 		if _, err := platform.Enqueue(ctx, q, h.OrgID, TopicApplicationSubmitted, "application", app.ID.String(),
 			gin.H{"applicationId": app.ID, "candidateId": p.UserID, "jobId": lj.ID}); err != nil {
 			return err
@@ -193,7 +197,13 @@ func (h *Handler) MyApplicationTimeline(c *gin.Context) {
 		st, _ := def.Stage(t.ToStage)
 		items = append(items, item{t.ToStage, st.Name, t.ToStatus, t.CreatedAt})
 	}
-	c.JSON(http.StatusOK, gin.H{"jobTitle": app.JobTitle, "status": app.Status, "stageName": app.StageName, "items": items, "version": app.Version})
+	hv, err := h.candidateHistoryView(ctx, app)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"jobTitle": app.JobTitle, "status": app.Status, "stageName": app.StageName, "items": items, "version": app.Version,
+		"inReview": hv["inReview"], "objections": hv["objections"], "canObject": hv["canObject"]})
 }
 
 type withdrawReq struct {
@@ -236,6 +246,9 @@ func (h *Handler) Withdraw(c *gin.Context) {
 			return err
 		}
 		if err := cancelOpenInterviews(c, q, h.OrgID, p.UserID, id, "Lamaran ditarik kandidat"); err != nil {
+			return err
+		}
+		if err := q.WithdrawHistoryReview(ctx, id); err != nil {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "candidate",
@@ -401,14 +414,35 @@ func (h *Handler) GetApplication(c *gin.Context) {
 			hidden++
 		}
 	}
-	// Kategori histori dihitung dari semua lamaran (scope tidak mengubah kategori), memakai cooldown track yang berlaku sekarang.
-	months := DefaultCooldownMonths
-	cooldownVer, err := platform.EffectiveSetting(ctx, h.Q, h.OrgID, "history.cooldown_months."+app.JobTrack, &months)
+	// Kategori histori terkini dihitung dari semua lamaran, no-show, dan data eks-karyawan (scope tidak mengubah kategori),
+	// memakai cooldown track yang berlaku sekarang. Kasus Need Review (snapshot saat melamar) disajikan terpisah.
+	facts, err := loadHistoryFacts(ctx, h.Q, h.OrgID, app.ID, app.CandidateUserID, app.JobTrack, time.Now())
 	if err != nil {
 		platform.Fail(c, err)
 		return
 	}
-	history := categorize(app.JobTrack, others, canSee, months, cooldownVer, time.Now())
+	appRes := auth.Resource{Unit: app.UnitID, Job: &app.JobID}
+	history := maskRestricted(evaluateHistory(facts, func(unit, job uuid.UUID) bool {
+		return p.Can(auth.PermApplicationsRead, auth.Resource{Unit: unit, Job: &job})
+	}), p.Can(auth.PermHistoryRestricted, appRes))
+	review, err := h.buildHistoryReview(ctx, p, app, facts)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	onHold := review != nil && review.Status == "open"
+	noShows, err := h.Q.ListApplicationNoShows(ctx, app.ID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	noShowOptions := []sqlc.NoShowCandidatesForApplicationRow{}
+	if p.Can(auth.PermApplicationsMove, appRes) {
+		if noShowOptions, err = h.Q.NoShowCandidatesForApplication(ctx, app.ID); err != nil {
+			platform.Fail(c, err)
+			return
+		}
+	}
 	def, err := workflow.LoadVersion(ctx, h.Q, app.WorkflowVersionID)
 	if err != nil {
 		platform.Fail(c, err)
@@ -455,7 +489,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 	res := auth.Resource{Unit: app.UnitID, Job: &app.JobID}
 	if app.Status == "active" {
 		cur, _ := def.Stage(app.StageKey)
-		if p.Can(auth.PermApplicationsMove, res) {
+		if p.Can(auth.PermApplicationsMove, res) && !onHold {
 			for _, e := range def.OutEdges(app.StageKey, "manual") {
 				actions = append(actions, actionDTO{Kind: "manual", To: e.To, Label: e.Label})
 			}
@@ -492,7 +526,8 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"stageEnteredAt": app.StageEnteredAt, "version": app.Version, "shortlisted": app.Shortlisted,
 		"candidate": gin.H{"id": app.CandidateUserID, "name": app.CandidateName, "email": app.CandidateEmail},
 		"snapshot":  json.RawMessage(snap.Profile), "snapshotAt": snap.CapturedAt,
-		"history": ts, "approvals": approvals, "approvalCapacities": capacities, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
+		"history": ts, "approvals": approvals, "approvalCapacities": capacities, "historyReview": review, "onHold": onHold,
+		"noShows": noShows, "noShowOptions": noShowOptions, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,

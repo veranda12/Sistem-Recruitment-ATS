@@ -54,6 +54,18 @@ func (q *Queries) ActiveApplicationsByVersionStage(ctx context.Context, workflow
 	return items, nil
 }
 
+const applicationOnHold = `-- name: ApplicationOnHold :one
+SELECT EXISTS (SELECT 1 FROM history_reviews WHERE application_id = $1 AND status = 'open')::bool
+`
+
+// Lamaran ditahan selama kasus Need Review (0031) masih terbuka.
+func (q *Queries) ApplicationOnHold(ctx context.Context, applicationID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, applicationOnHold, applicationID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countApprovals = `-- name: CountApprovals :one
 SELECT count(*) FILTER (WHERE decision = 'approve')::int AS approves,
        count(*) FILTER (WHERE decision = 'reject')::int AS rejects
