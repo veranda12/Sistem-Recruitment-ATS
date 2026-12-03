@@ -12,11 +12,95 @@ import (
 	"github.com/google/uuid"
 )
 
+const advanceAmendmentLevel = `-- name: AdvanceAmendmentLevel :one
+UPDATE requisition_amendments SET approval_level = approval_level + 1, level_entered_at = now(), version = version + 1, updated_at = now()
+WHERE id = $1 AND version = $2 AND status = 'submitted' AND approval_level < approval_levels
+RETURNING id, org_id, requisition_id, headcount_from, headcount_to, reason, status, requested_by, approval_levels, approval_level, level_entered_at, decided_at, version, created_at, updated_at
+`
+
+type AdvanceAmendmentLevelParams struct {
+	ID              uuid.UUID `json:"id"`
+	ExpectedVersion int32     `json:"expectedVersion"`
+}
+
+func (q *Queries) AdvanceAmendmentLevel(ctx context.Context, arg AdvanceAmendmentLevelParams) (RequisitionAmendment, error) {
+	row := q.db.QueryRow(ctx, advanceAmendmentLevel, arg.ID, arg.ExpectedVersion)
+	var i RequisitionAmendment
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.RequisitionID,
+		&i.HeadcountFrom,
+		&i.HeadcountTo,
+		&i.Reason,
+		&i.Status,
+		&i.RequestedBy,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+		&i.DecidedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const advanceRequisitionLevel = `-- name: AdvanceRequisitionLevel :one
+UPDATE requisitions SET approval_level = approval_level + 1, level_entered_at = now(), version = version + 1, updated_at = now()
+WHERE id = $1 AND version = $2 AND status = 'submitted' AND approval_level < approval_levels
+RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of, number, contract_months, job_description, qualifications, approval_levels, approval_level, level_entered_at
+`
+
+type AdvanceRequisitionLevelParams struct {
+	ID              uuid.UUID `json:"id"`
+	ExpectedVersion int32     `json:"expectedVersion"`
+}
+
+// Level sebelumnya disetujui; PTK tetap submitted dan SLA level berikutnya dihitung sejak sekarang.
+func (q *Queries) AdvanceRequisitionLevel(ctx context.Context, arg AdvanceRequisitionLevelParams) (Requisition, error) {
+	row := q.db.QueryRow(ctx, advanceRequisitionLevel, arg.ID, arg.ExpectedVersion)
+	var i Requisition
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.UnitID,
+		&i.LocationID,
+		&i.Title,
+		&i.Headcount,
+		&i.EmploymentType,
+		&i.Justification,
+		&i.Status,
+		&i.RequestedBy,
+		&i.HiringManagerID,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionNote,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Track,
+		&i.Line,
+		&i.TargetJoinDate,
+		&i.ReasonCategory,
+		&i.SubmittedAt,
+		&i.DecidedOnBehalfOf,
+		&i.Number,
+		&i.ContractMonths,
+		&i.JobDescription,
+		&i.Qualifications,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+	)
+	return i, err
+}
+
 const createRequisition = `-- name: CreateRequisition :one
 INSERT INTO requisitions (org_id, unit_id, location_id, title, headcount, employment_type, justification, requested_by, hiring_manager_id,
-                          track, line, target_join_date, reason_category)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of
+                          track, line, target_join_date, reason_category, contract_months, job_description, qualifications)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of, number, contract_months, job_description, qualifications, approval_levels, approval_level, level_entered_at
 `
 
 type CreateRequisitionParams struct {
@@ -33,6 +117,9 @@ type CreateRequisitionParams struct {
 	Line            *string    `json:"line"`
 	TargetJoinDate  *time.Time `json:"targetJoinDate"`
 	ReasonCategory  *string    `json:"reasonCategory"`
+	ContractMonths  *int32     `json:"contractMonths"`
+	JobDescription  string     `json:"jobDescription"`
+	Qualifications  string     `json:"qualifications"`
 }
 
 func (q *Queries) CreateRequisition(ctx context.Context, arg CreateRequisitionParams) (Requisition, error) {
@@ -50,6 +137,9 @@ func (q *Queries) CreateRequisition(ctx context.Context, arg CreateRequisitionPa
 		arg.Line,
 		arg.TargetJoinDate,
 		arg.ReasonCategory,
+		arg.ContractMonths,
+		arg.JobDescription,
+		arg.Qualifications,
 	)
 	var i Requisition
 	err := row.Scan(
@@ -76,12 +166,282 @@ func (q *Queries) CreateRequisition(ctx context.Context, arg CreateRequisitionPa
 		&i.ReasonCategory,
 		&i.SubmittedAt,
 		&i.DecidedOnBehalfOf,
+		&i.Number,
+		&i.ContractMonths,
+		&i.JobDescription,
+		&i.Qualifications,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
 	)
 	return i, err
 }
 
+const finishAmendment = `-- name: FinishAmendment :one
+UPDATE requisition_amendments SET status = $1, decided_at = now(), version = version + 1, updated_at = now()
+WHERE id = $2 AND version = $3 AND status = 'submitted'
+RETURNING id, org_id, requisition_id, headcount_from, headcount_to, reason, status, requested_by, approval_levels, approval_level, level_entered_at, decided_at, version, created_at, updated_at
+`
+
+type FinishAmendmentParams struct {
+	Status          string    `json:"status"`
+	ID              uuid.UUID `json:"id"`
+	ExpectedVersion int32     `json:"expectedVersion"`
+}
+
+func (q *Queries) FinishAmendment(ctx context.Context, arg FinishAmendmentParams) (RequisitionAmendment, error) {
+	row := q.db.QueryRow(ctx, finishAmendment, arg.Status, arg.ID, arg.ExpectedVersion)
+	var i RequisitionAmendment
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.RequisitionID,
+		&i.HeadcountFrom,
+		&i.HeadcountTo,
+		&i.Reason,
+		&i.Status,
+		&i.RequestedBy,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+		&i.DecidedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getRequisition = `-- name: GetRequisition :one
+SELECT id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of, number, contract_months, job_description, qualifications, approval_levels, approval_level, level_entered_at FROM requisitions WHERE id = $1
+`
+
+func (q *Queries) GetRequisition(ctx context.Context, id uuid.UUID) (Requisition, error) {
+	row := q.db.QueryRow(ctx, getRequisition, id)
+	var i Requisition
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.UnitID,
+		&i.LocationID,
+		&i.Title,
+		&i.Headcount,
+		&i.EmploymentType,
+		&i.Justification,
+		&i.Status,
+		&i.RequestedBy,
+		&i.HiringManagerID,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionNote,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Track,
+		&i.Line,
+		&i.TargetJoinDate,
+		&i.ReasonCategory,
+		&i.SubmittedAt,
+		&i.DecidedOnBehalfOf,
+		&i.Number,
+		&i.ContractMonths,
+		&i.JobDescription,
+		&i.Qualifications,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+	)
+	return i, err
+}
+
+const insertAmendment = `-- name: InsertAmendment :one
+INSERT INTO requisition_amendments (org_id, requisition_id, headcount_from, headcount_to, reason, requested_by, approval_levels)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, org_id, requisition_id, headcount_from, headcount_to, reason, status, requested_by, approval_levels, approval_level, level_entered_at, decided_at, version, created_at, updated_at
+`
+
+type InsertAmendmentParams struct {
+	OrgID          uuid.UUID `json:"orgId"`
+	RequisitionID  uuid.UUID `json:"requisitionId"`
+	HeadcountFrom  int32     `json:"headcountFrom"`
+	HeadcountTo    int32     `json:"headcountTo"`
+	Reason         string    `json:"reason"`
+	RequestedBy    uuid.UUID `json:"requestedBy"`
+	ApprovalLevels int16     `json:"approvalLevels"`
+}
+
+func (q *Queries) InsertAmendment(ctx context.Context, arg InsertAmendmentParams) (RequisitionAmendment, error) {
+	row := q.db.QueryRow(ctx, insertAmendment,
+		arg.OrgID,
+		arg.RequisitionID,
+		arg.HeadcountFrom,
+		arg.HeadcountTo,
+		arg.Reason,
+		arg.RequestedBy,
+		arg.ApprovalLevels,
+	)
+	var i RequisitionAmendment
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.RequisitionID,
+		&i.HeadcountFrom,
+		&i.HeadcountTo,
+		&i.Reason,
+		&i.Status,
+		&i.RequestedBy,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+		&i.DecidedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertRequisitionApproval = `-- name: InsertRequisitionApproval :exec
+INSERT INTO requisition_approvals (org_id, requisition_id, amendment_id, level, decision, decided_by, decided_on_behalf_of, note)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertRequisitionApprovalParams struct {
+	OrgID             uuid.UUID  `json:"orgId"`
+	RequisitionID     uuid.UUID  `json:"requisitionId"`
+	AmendmentID       *uuid.UUID `json:"amendmentId"`
+	Level             int16      `json:"level"`
+	Decision          string     `json:"decision"`
+	DecidedBy         uuid.UUID  `json:"decidedBy"`
+	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
+	Note              string     `json:"note"`
+}
+
+func (q *Queries) InsertRequisitionApproval(ctx context.Context, arg InsertRequisitionApprovalParams) error {
+	_, err := q.db.Exec(ctx, insertRequisitionApproval,
+		arg.OrgID,
+		arg.RequisitionID,
+		arg.AmendmentID,
+		arg.Level,
+		arg.Decision,
+		arg.DecidedBy,
+		arg.DecidedOnBehalfOf,
+		arg.Note,
+	)
+	return err
+}
+
+const listAmendments = `-- name: ListAmendments :many
+SELECT m.id, m.headcount_from, m.headcount_to, m.reason, m.status, m.approval_level, m.approval_levels, m.version,
+       m.requested_by, m.created_at, m.decided_at, rq.display_name AS requested_by_name
+FROM requisition_amendments m
+JOIN users rq ON rq.id = m.requested_by
+WHERE m.requisition_id = $1
+ORDER BY m.created_at DESC
+`
+
+type ListAmendmentsRow struct {
+	ID              uuid.UUID  `json:"id"`
+	HeadcountFrom   int32      `json:"headcountFrom"`
+	HeadcountTo     int32      `json:"headcountTo"`
+	Reason          string     `json:"reason"`
+	Status          string     `json:"status"`
+	ApprovalLevel   int16      `json:"approvalLevel"`
+	ApprovalLevels  int16      `json:"approvalLevels"`
+	Version         int32      `json:"version"`
+	RequestedBy     uuid.UUID  `json:"requestedBy"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	DecidedAt       *time.Time `json:"decidedAt"`
+	RequestedByName string     `json:"requestedByName"`
+}
+
+func (q *Queries) ListAmendments(ctx context.Context, requisitionID uuid.UUID) ([]ListAmendmentsRow, error) {
+	rows, err := q.db.Query(ctx, listAmendments, requisitionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAmendmentsRow{}
+	for rows.Next() {
+		var i ListAmendmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HeadcountFrom,
+			&i.HeadcountTo,
+			&i.Reason,
+			&i.Status,
+			&i.ApprovalLevel,
+			&i.ApprovalLevels,
+			&i.Version,
+			&i.RequestedBy,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.RequestedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRequisitionApprovals = `-- name: ListRequisitionApprovals :many
+SELECT a.id, a.amendment_id, a.level, a.decision, a.note, a.created_at, a.decided_by, u.display_name AS decided_by_name,
+       ob.display_name AS on_behalf_of_name
+FROM requisition_approvals a
+JOIN users u ON u.id = a.decided_by
+LEFT JOIN users ob ON ob.id = a.decided_on_behalf_of
+WHERE a.requisition_id = $1
+ORDER BY a.id
+`
+
+type ListRequisitionApprovalsRow struct {
+	ID             int64      `json:"id"`
+	AmendmentID    *uuid.UUID `json:"amendmentId"`
+	Level          int16      `json:"level"`
+	Decision       string     `json:"decision"`
+	Note           string     `json:"note"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	DecidedBy      uuid.UUID  `json:"decidedBy"`
+	DecidedByName  string     `json:"decidedByName"`
+	OnBehalfOfName *string    `json:"onBehalfOfName"`
+}
+
+func (q *Queries) ListRequisitionApprovals(ctx context.Context, requisitionID uuid.UUID) ([]ListRequisitionApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, listRequisitionApprovals, requisitionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRequisitionApprovalsRow{}
+	for rows.Next() {
+		var i ListRequisitionApprovalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AmendmentID,
+			&i.Level,
+			&i.Decision,
+			&i.Note,
+			&i.CreatedAt,
+			&i.DecidedBy,
+			&i.DecidedByName,
+			&i.OnBehalfOfName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRequisitions = `-- name: ListRequisitions :many
-SELECT r.id, r.org_id, r.unit_id, r.location_id, r.title, r.headcount, r.employment_type, r.justification, r.status, r.requested_by, r.hiring_manager_id, r.decided_by, r.decided_at, r.decision_note, r.version, r.created_at, r.updated_at, r.track, r.line, r.target_join_date, r.reason_category, r.submitted_at, r.decided_on_behalf_of, u.name AS unit_name, l.name AS location_name, rq.display_name AS requested_by_name, hm.display_name AS hiring_manager_name
+SELECT r.id, r.org_id, r.unit_id, r.location_id, r.title, r.headcount, r.employment_type, r.justification, r.status, r.requested_by, r.hiring_manager_id, r.decided_by, r.decided_at, r.decision_note, r.version, r.created_at, r.updated_at, r.track, r.line, r.target_join_date, r.reason_category, r.submitted_at, r.decided_on_behalf_of, r.number, r.contract_months, r.job_description, r.qualifications, r.approval_levels, r.approval_level, r.level_entered_at, u.name AS unit_name, l.name AS location_name, rq.display_name AS requested_by_name, hm.display_name AS hiring_manager_name
 FROM requisitions r
 JOIN units u ON u.id = r.unit_id
 JOIN locations l ON l.id = r.location_id
@@ -126,6 +486,13 @@ type ListRequisitionsRow struct {
 	ReasonCategory    *string    `json:"reasonCategory"`
 	SubmittedAt       *time.Time `json:"submittedAt"`
 	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
+	Number            string     `json:"number"`
+	ContractMonths    *int32     `json:"contractMonths"`
+	JobDescription    string     `json:"jobDescription"`
+	Qualifications    string     `json:"qualifications"`
+	ApprovalLevels    int16      `json:"approvalLevels"`
+	ApprovalLevel     int16      `json:"approvalLevel"`
+	LevelEnteredAt    *time.Time `json:"levelEnteredAt"`
 	UnitName          string     `json:"unitName"`
 	LocationName      string     `json:"locationName"`
 	RequestedByName   string     `json:"requestedByName"`
@@ -173,6 +540,13 @@ func (q *Queries) ListRequisitions(ctx context.Context, arg ListRequisitionsPara
 			&i.ReasonCategory,
 			&i.SubmittedAt,
 			&i.DecidedOnBehalfOf,
+			&i.Number,
+			&i.ContractMonths,
+			&i.JobDescription,
+			&i.Qualifications,
+			&i.ApprovalLevels,
+			&i.ApprovalLevel,
+			&i.LevelEnteredAt,
 			&i.UnitName,
 			&i.LocationName,
 			&i.RequestedByName,
@@ -188,8 +562,35 @@ func (q *Queries) ListRequisitions(ctx context.Context, arg ListRequisitionsPara
 	return items, nil
 }
 
+const lockAmendment = `-- name: LockAmendment :one
+SELECT id, org_id, requisition_id, headcount_from, headcount_to, reason, status, requested_by, approval_levels, approval_level, level_entered_at, decided_at, version, created_at, updated_at FROM requisition_amendments WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockAmendment(ctx context.Context, id uuid.UUID) (RequisitionAmendment, error) {
+	row := q.db.QueryRow(ctx, lockAmendment, id)
+	var i RequisitionAmendment
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.RequisitionID,
+		&i.HeadcountFrom,
+		&i.HeadcountTo,
+		&i.Reason,
+		&i.Status,
+		&i.RequestedBy,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+		&i.DecidedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockRequisition = `-- name: LockRequisition :one
-SELECT id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of FROM requisitions WHERE id = $1 FOR UPDATE
+SELECT id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of, number, contract_months, job_description, qualifications, approval_levels, approval_level, level_entered_at FROM requisitions WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockRequisition(ctx context.Context, id uuid.UUID) (Requisition, error) {
@@ -219,6 +620,63 @@ func (q *Queries) LockRequisition(ctx context.Context, id uuid.UUID) (Requisitio
 		&i.ReasonCategory,
 		&i.SubmittedAt,
 		&i.DecidedOnBehalfOf,
+		&i.Number,
+		&i.ContractMonths,
+		&i.JobDescription,
+		&i.Qualifications,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
+	)
+	return i, err
+}
+
+const setRequisitionHeadcount = `-- name: SetRequisitionHeadcount :one
+UPDATE requisitions SET headcount = $1, version = version + 1, updated_at = now()
+WHERE id = $2 AND status = 'approved'
+RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of, number, contract_months, job_description, qualifications, approval_levels, approval_level, level_entered_at
+`
+
+type SetRequisitionHeadcountParams struct {
+	Headcount int32     `json:"headcount"`
+	ID        uuid.UUID `json:"id"`
+}
+
+// Amandemen disetujui: headcount naik dan versi PTK naik (tampilan lama yang basi ditolak).
+func (q *Queries) SetRequisitionHeadcount(ctx context.Context, arg SetRequisitionHeadcountParams) (Requisition, error) {
+	row := q.db.QueryRow(ctx, setRequisitionHeadcount, arg.Headcount, arg.ID)
+	var i Requisition
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.UnitID,
+		&i.LocationID,
+		&i.Title,
+		&i.Headcount,
+		&i.EmploymentType,
+		&i.Justification,
+		&i.Status,
+		&i.RequestedBy,
+		&i.HiringManagerID,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionNote,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Track,
+		&i.Line,
+		&i.TargetJoinDate,
+		&i.ReasonCategory,
+		&i.SubmittedAt,
+		&i.DecidedOnBehalfOf,
+		&i.Number,
+		&i.ContractMonths,
+		&i.JobDescription,
+		&i.Qualifications,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
 	)
 	return i, err
 }
@@ -228,15 +686,19 @@ UPDATE requisitions SET status = $1, decided_by = CASE WHEN $1 IN ('approved', '
        decided_at = CASE WHEN $1 IN ('approved', 'rejected') THEN now() ELSE decided_at END,
        decided_on_behalf_of = CASE WHEN $1 IN ('approved', 'rejected') THEN $3::uuid ELSE decided_on_behalf_of END,
        submitted_at = CASE WHEN $1 = 'submitted' THEN now() ELSE submitted_at END,
-       decision_note = $4, version = version + 1, updated_at = now()
-WHERE id = $5 AND version = $6
-RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of
+       approval_levels = CASE WHEN $1 = 'submitted' THEN $4::smallint ELSE approval_levels END,
+       approval_level = CASE WHEN $1 = 'submitted' THEN 1 ELSE approval_level END,
+       level_entered_at = CASE WHEN $1 = 'submitted' THEN now() ELSE level_entered_at END,
+       decision_note = $5, version = version + 1, updated_at = now()
+WHERE id = $6 AND version = $7
+RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of, number, contract_months, job_description, qualifications, approval_levels, approval_level, level_entered_at
 `
 
 type SetRequisitionStatusParams struct {
 	Status            string     `json:"status"`
 	DecidedBy         *uuid.UUID `json:"decidedBy"`
 	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
+	ApprovalLevels    int16      `json:"approvalLevels"`
 	Note              string     `json:"note"`
 	ID                uuid.UUID  `json:"id"`
 	ExpectedVersion   int32      `json:"expectedVersion"`
@@ -247,6 +709,7 @@ func (q *Queries) SetRequisitionStatus(ctx context.Context, arg SetRequisitionSt
 		arg.Status,
 		arg.DecidedBy,
 		arg.DecidedOnBehalfOf,
+		arg.ApprovalLevels,
 		arg.Note,
 		arg.ID,
 		arg.ExpectedVersion,
@@ -276,6 +739,13 @@ func (q *Queries) SetRequisitionStatus(ctx context.Context, arg SetRequisitionSt
 		&i.ReasonCategory,
 		&i.SubmittedAt,
 		&i.DecidedOnBehalfOf,
+		&i.Number,
+		&i.ContractMonths,
+		&i.JobDescription,
+		&i.Qualifications,
+		&i.ApprovalLevels,
+		&i.ApprovalLevel,
+		&i.LevelEnteredAt,
 	)
 	return i, err
 }

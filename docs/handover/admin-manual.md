@@ -17,11 +17,12 @@ Produksi tidak memakai seed dan tidak memiliki sandi default. Prosedur (DBA + ca
 - *Nonaktifkan*: mencabut semua sesi.
 - *Reset MFA* (perangkat hilang): `POST /api/v1/admin/users/{id}/mfa-reset` dengan alasan verifikasi identitas; tidak untuk akun sendiri; mencabut sesi target. Tombol UI tersedia di halaman pengguna.
 - *Matriks peran dan izin* menampilkan izin tiap peran.
+- *Peran kustom untuk pejabat pemutus*: izin `history.review_restricted` (memutus Need Review Merah) dan `requisitions.approve_mgmt` (PTK dan amandemen level Manajemen) bawaannya hanya dimiliki Super Admin. Buat peran kustom (mis. HR Manager, Manajer Pabrik) berisi izin itu, beri ke pejabatnya per unit, dan tambahkan kunci peran tersebut ke `MFA_REQUIRED_ROLES` di `.env` (peran kustom tidak otomatis wajib MFA). Pemutus level 1 PTK tidak dapat memutus level 2 PTK yang sama.
 
 ## Pengaturan (`/staf/pengaturan`)
 
 - *Profil organisasi dan brand*: nama, nama tampilan portal, tagline, tentang, warna utama (#RRGGBB). Tampil di portal segera.
-- *Kebijakan*: retensi, batas idle staf, kesempatan ujian, batas akomodasi. Setiap perubahan butuh alasan, dapat diberi waktu berlaku, tercatat versi dan riwayatnya. Nilai "belum ditetapkan" menunggu keputusan pemilik kebijakan.
+- *Kebijakan*: retensi, batas idle staf, kesempatan ujian, batas akomodasi, SLA persetujuan, ambang PTK wajib Manajemen (`requisition.mgmt_min_headcount`, 0 = tanpa level Manajemen; berlaku untuk pengajuan berikutnya). Setiap perubahan butuh alasan, dapat diberi waktu berlaku, tercatat versi dan riwayatnya. Nilai "belum ditetapkan" menunggu keputusan pemilik kebijakan.
 - Master data unit/lokasi dinonaktifkan (bukan dihapus) agar histori tetap utuh: `POST /api/v1/admin/units|locations/{id}/active`.
 
 ## Interpretasi AI psikotes

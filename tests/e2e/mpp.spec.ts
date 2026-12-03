@@ -15,7 +15,7 @@ test("staf membuka laporan MPP, memfilter track MT, angka sesuai, ekspor dapat d
   const hr = await Api.login("hr.ops@arunika.example");
   const req = await hm.call("POST", "/requisitions", {
     unitCode: "OPS", locationCode: "KRW", title, headcount: 2, employmentType: "full_time",
-    justification: "Uji laporan MPP", track: "MT_S1_D4", reasonCategory: "penambahan",
+    justification: "Uji laporan MPP", track: "MT_S1_D4", jobDescription: "Mengoperasikan dan merawat peralatan sesuai SOP unit.", qualifications: "Minimal SMA/SMK sederajat.", contractMonths: 12, reasonCategory: "penambahan",
   });
   expect(req.status).toBe(201);
   expect((await hm.call("POST", `/requisitions/${req.body.id}/submit`, { version: 1 })).status).toBe(200);

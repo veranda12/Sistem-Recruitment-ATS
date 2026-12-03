@@ -734,6 +734,19 @@ type JobApplication struct {
 	DecisionNotifiedBy *uuid.UUID `json:"decisionNotifiedBy"`
 }
 
+type JobContentVersion struct {
+	ID         int64           `json:"id"`
+	OrgID      uuid.UUID       `json:"orgId"`
+	JobID      uuid.UUID       `json:"jobId"`
+	JobVersion int32           `json:"jobVersion"`
+	Kind       string          `json:"kind"`
+	Changes    json.RawMessage `json:"changes"`
+	Reason     string          `json:"reason"`
+	Notified   int32           `json:"notified"`
+	ChangedBy  uuid.UUID       `json:"changedBy"`
+	CreatedAt  time.Time       `json:"createdAt"`
+}
+
 type JobOpening struct {
 	ID             uuid.UUID  `json:"id"`
 	OrgID          uuid.UUID  `json:"orgId"`
@@ -912,6 +925,50 @@ type Requisition struct {
 	ReasonCategory    *string    `json:"reasonCategory"`
 	SubmittedAt       *time.Time `json:"submittedAt"`
 	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
+	Number            string     `json:"number"`
+	ContractMonths    *int32     `json:"contractMonths"`
+	JobDescription    string     `json:"jobDescription"`
+	Qualifications    string     `json:"qualifications"`
+	ApprovalLevels    int16      `json:"approvalLevels"`
+	ApprovalLevel     int16      `json:"approvalLevel"`
+	LevelEnteredAt    *time.Time `json:"levelEnteredAt"`
+}
+
+type RequisitionAmendment struct {
+	ID             uuid.UUID  `json:"id"`
+	OrgID          uuid.UUID  `json:"orgId"`
+	RequisitionID  uuid.UUID  `json:"requisitionId"`
+	HeadcountFrom  int32      `json:"headcountFrom"`
+	HeadcountTo    int32      `json:"headcountTo"`
+	Reason         string     `json:"reason"`
+	Status         string     `json:"status"`
+	RequestedBy    uuid.UUID  `json:"requestedBy"`
+	ApprovalLevels int16      `json:"approvalLevels"`
+	ApprovalLevel  int16      `json:"approvalLevel"`
+	LevelEnteredAt time.Time  `json:"levelEnteredAt"`
+	DecidedAt      *time.Time `json:"decidedAt"`
+	Version        int32      `json:"version"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+}
+
+type RequisitionApproval struct {
+	ID                int64      `json:"id"`
+	OrgID             uuid.UUID  `json:"orgId"`
+	RequisitionID     uuid.UUID  `json:"requisitionId"`
+	AmendmentID       *uuid.UUID `json:"amendmentId"`
+	Level             int16      `json:"level"`
+	Decision          string     `json:"decision"`
+	DecidedBy         uuid.UUID  `json:"decidedBy"`
+	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
+	Note              string     `json:"note"`
+	CreatedAt         time.Time  `json:"createdAt"`
+}
+
+type RequisitionCounter struct {
+	OrgID  uuid.UUID `json:"orgId"`
+	Year   int32     `json:"year"`
+	LastNo int32     `json:"lastNo"`
 }
 
 type Role struct {

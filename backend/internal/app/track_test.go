@@ -29,17 +29,23 @@ func expectFieldErr(t *testing.T, r resp, field, what string) {
 	}
 }
 
-// requisitionDisetujui: requisition OPS dibuat HM, diajukan, lalu disetujui HR unit OPS.
+// requisitionDisetujui: requisition OPS dibuat HM, diajukan, lalu disetujui HR unit OPS. Kebutuhan >= 10 (bawaan
+// requisition.mgmt_min_headcount) juga melewati level Manajemen, diputus Super Admin.
 func requisitionDisetujui(t *testing.T, e *env, track string, headcount int) string {
 	t.Helper()
 	hm := e.client().mustLogin("hm.ops@arunika.example")
 	r := hm.do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": "Permintaan uji " + track,
-		"headcount": headcount, "employmentType": "contract", "justification": "Uji track", "track": track, "reasonCategory": "penambahan"})
+		"headcount": headcount, "employmentType": "contract", "justification": "Uji track", "track": track, "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"})
 	expect(t, r, 201, "buat requisition "+track)
 	id := idOf(r, "id")
 	expect(t, hm.do("POST", "/requisitions/"+id+"/submit", map[string]any{"version": 1}), 200, "ajukan requisition")
 	hr := e.client().mustLogin("hr.ops@arunika.example")
-	expect(t, hr.do("POST", "/requisitions/"+id+"/approve", map[string]any{"version": 2, "note": "Sesuai anggaran"}), 200, "setujui requisition")
+	r = hr.do("POST", "/requisitions/"+id+"/approve", map[string]any{"version": 2, "note": "Sesuai anggaran"})
+	expect(t, r, 200, "setujui requisition")
+	if r.Body["status"] == "submitted" {
+		admin := e.client().mustLogin("admin@arunika.example")
+		expect(t, admin.do("POST", "/requisitions/"+id+"/approve", map[string]any{"version": 3, "note": "Disetujui Manajemen"}), 200, "setujui level Manajemen")
+	}
 	return id
 }
 
@@ -68,7 +74,7 @@ func TestTrackRequisitionCreateRead(t *testing.T) {
 	dibuat := map[string]string{}
 	for _, track := range []string{"OPERATOR", "STAFF", "MT_S1_D4"} {
 		r := hm.do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": "Permintaan uji " + track,
-			"headcount": 1, "employmentType": "contract", "track": track, "reasonCategory": "penggantian"})
+			"headcount": 1, "employmentType": "contract", "track": track, "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penggantian"})
 		expect(t, r, 201, "buat requisition "+track)
 		if r.Body["track"] != track {
 			t.Fatalf("track di respons %v, ingin %s", r.Body["track"], track)
@@ -99,7 +105,7 @@ func TestTrackValidation(t *testing.T) {
 	hr := e.client().mustLogin("hr.ops@arunika.example")
 	for i, track := range []string{"MANAGER", "", "staff"} {
 		expectFieldErr(t, hm.do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": "Permintaan uji track",
-			"headcount": 1, "employmentType": "contract", "track": track, "reasonCategory": "penambahan"}), "track", "requisition track "+track)
+			"headcount": 1, "employmentType": "contract", "track": track, "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"}), "track", "requisition track "+track)
 		expectFieldErr(t, lowonganUji(hr, fmt.Sprintf("track-uji-%d", i), map[string]any{"track": track}), "track", "lowongan track "+track)
 	}
 }
@@ -169,7 +175,7 @@ func TestRequisitionTargetJoinDate(t *testing.T) {
 	besok := now.AddDate(0, 0, 1).Format("2006-01-02")
 	buat := func(target any) string {
 		body := map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": "Permintaan tanggal target", "headcount": 1,
-			"employmentType": "contract", "track": "STAFF", "reasonCategory": "penambahan"}
+			"employmentType": "contract", "track": "STAFF", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"}
 		if target != nil {
 			body["targetJoinDate"] = target
 		}
@@ -193,7 +199,8 @@ func TestReasonCategoryEnum(t *testing.T) {
 	hm := e.client().mustLogin("hm.ops@arunika.example")
 	body := func(reason any) map[string]any {
 		m := map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": "Permintaan alasan", "headcount": 1,
-			"employmentType": "contract", "track": "STAFF"}
+			"employmentType": "contract", "track": "STAFF", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.",
+			"qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12}
 		if reason != nil {
 			m["reasonCategory"] = reason
 		}
@@ -294,7 +301,7 @@ func TestTrackScopeNotFound(t *testing.T) {
 	expect(t, hrTI.do("PATCH", "/staff/jobs/"+jobID, map[string]any{"expectedVersion": 1, "quota": 2}), 404, "ubah kuota di luar scope")
 	expect(t, hrTI.do("POST", "/requisitions/"+reqID+"/approve", map[string]any{"version": 3}), 404, "setujui di luar scope")
 	draf := idOf(e.client().mustLogin("hm.ops@arunika.example").do("POST", "/requisitions", map[string]any{"unitCode": "OPS", "locationCode": "KRW",
-		"title": "Permintaan di luar scope", "headcount": 1, "employmentType": "contract", "track": "STAFF", "reasonCategory": "penambahan"}), "id")
+		"title": "Permintaan di luar scope", "headcount": 1, "employmentType": "contract", "track": "STAFF", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"}), "id")
 	expect(t, rekrut.do("POST", "/requisitions/"+draf+"/submit", map[string]any{"version": 1}), 404, "ajukan di luar scope")
 }
 
@@ -393,7 +400,7 @@ func TestRequisitionLineTrimSebelumBatas(t *testing.T) {
 	e := newEnv(t)
 	hm := e.client().mustLogin("hm.ops@arunika.example")
 	dasar := map[string]any{"unitCode": "OPS", "locationCode": "KRW", "title": "Permintaan line uji", "headcount": 1,
-		"employmentType": "contract", "track": "STAFF", "reasonCategory": "penambahan"}
+		"employmentType": "contract", "track": "STAFF", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"}
 	dengan := func(line string) map[string]any {
 		m := map[string]any{}
 		for k, v := range dasar {
@@ -414,7 +421,7 @@ func TestRequisitionLineTrimSebelumBatas(t *testing.T) {
 // reqUnitUji: body POST /requisitions untuk unit tertentu, dengan track dan alasan yang wajib diisi.
 func reqUnitUji(kode, judul string) map[string]any {
 	return map[string]any{"unitCode": kode, "locationCode": "KRW", "title": judul, "headcount": 1, "employmentType": "contract",
-		"track": "STAFF", "reasonCategory": "penambahan"}
+		"track": "STAFF", "jobDescription": "Mengoperasikan dan merawat peralatan sesuai SOP unit.", "qualifications": "Minimal SMA/SMK sederajat.", "contractMonths": 12, "reasonCategory": "penambahan"}
 }
 
 // idRequisitionUnit: id requisition yang dikembalikan GET /requisitions dengan unitCode tertentu.

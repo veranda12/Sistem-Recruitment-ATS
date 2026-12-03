@@ -44,6 +44,7 @@ const (
 	PermHistoryRestricted   = "history.review_restricted"
 	PermHistoryManage       = "history.manage"
 	PermObjectionsHandle    = "objections.handle"
+	PermRequisitionsMgmt    = "requisitions.approve_mgmt"
 )
 
 var PermissionCatalog = map[string]string{
@@ -69,6 +70,7 @@ var PermissionCatalog = map[string]string{
 	PermHistoryRestricted:   "Memutus kasus Restricted Review Merah",
 	PermHistoryManage:       "Mengelola data eks-karyawan untuk histori",
 	PermObjectionsHandle:    "Menangani keberatan kandidat",
+	PermRequisitionsMgmt:    "Menyetujui PTK dan amandemen di level Manajemen",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.

@@ -41,7 +41,9 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 - *Permintaan tenaga kerja*: setujui/tolak (tidak untuk permintaan sendiri).
 - *Persetujuan*: antrean lamaran dan PTK yang menunggu keputusan Anda beserta batas waktunya (SLA, bawaan 2x24 jam). PTK diputus langsung dari antrean. Tab *Tereskalasi* memuat persetujuan di unit Anda yang lewat batas waktu: hubungi penyetujunya, atau buat delegasi atas nama penyetuju yang berhalangan. Sistem tidak pernah meloloskan atau menolak otomatis.
 - *Delegasi*: saat cuti, serahkan kewenangan persetujuan Anda kepada rekan (lingkup lamaran, PTK, atau keduanya, opsional satu unit, paling lama 90 hari, wajib alasan). Penerima memutus atas nama Anda dan tercatat di audit. Cabut kapan saja; berlaku seketika.
-- *Pengaturan*: SLA persetujuan lamaran dan PTK (jam). SLA per tahap persetujuan diatur di editor workflow. SLA Need Review Kuning/Merah (jam) dan tenggat keberatan (hari).
+- *Pengaturan*: SLA persetujuan lamaran dan PTK (jam). SLA per tahap persetujuan diatur di editor workflow. Ambang kebutuhan PTK yang wajib disetujui Manajemen.
+- *Permintaan tenaga kerja*: putuskan level 1 (HR) dari *Rincian* atau antrean *Persetujuan*; PTK berlevel dua tetap menunggu Manajemen setelah Anda setujui. Amandemen tambahan kebutuhan diputus dengan cara yang sama; Anda tidak dapat memutus pengajuan Anda sendiri.
+- *Lowongan* > *JD dan kualifikasi*: ubah deskripsi dan kualifikasi. Untuk lowongan yang sudah tayang alasan wajib diisi, perubahan tercatat di *Riwayat perubahan*, dan pelamar yang masih berjalan menerima pemberitahuan. Perubahan kuota lowongan tayang dikabarkan ke hiring manager PTK. SLA Need Review Kuning/Merah (jam) dan tenggat keberatan (hari).
 - *Need Review* (detail lamaran dan antrean *Persetujuan*): lamaran Kuning ditahan sampai Anda memilih *Lanjutkan seleksi* atau *Tolak lamaran* dengan alasan (minimal 10 karakter: dasar, bukti, relevansi jabatan). Kasus Merah (disiplin eks-karyawan) hanya dapat diputus pemegang izin Restricted Review; rinciannya disamarkan untuk Anda.
 - *Data eks-karyawan*: tambah satu per satu atau *Impor CSV* (pratinjau dulu; baris galat dilewati; impor ulang aman). Disiplin terverifikasi wajib catatan dan rujukan bukti. *Arsipkan* data yang salah (tidak dihapus).
 - *Keberatan kandidat*: *Mulai tinjau*, lalu *Selesaikan* dengan keputusan dan tanggapan untuk kandidat. *Buka kembali lamaran* hanya tersedia untuk penolakan otomatis atau lewat review histori, maksimal 30 hari, dan lowongan masih terbit.
@@ -59,7 +61,8 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 ## Hiring Manager
 
 - Melihat lamaran lowongan yang ditugaskan, mengisi *penilaian interview* bila menjadi interviewer, *Setujui / Tidak setujui* pada tahap Persetujuan (tidak dapat menyetujui lamaran yang ia pindahkan sendiri ke tahap tersebut).
-- Mengajukan *permintaan tenaga kerja*.
+- Mengajukan *permintaan tenaga kerja* (PTK): isi jenis hubungan kerja (PKWTT tetap atau PKWT dengan lama kontrak), *Job description*, dan *Kualifikasi*; simpan draft, lalu *Ajukan untuk persetujuan*. Nomor PTK (PTK/tahun/urut) diberikan otomatis. PTK berkebutuhan besar (bawaan 10 orang ke atas) disetujui HR lalu Manajemen.
+- Bila kebutuhan bertambah setelah PTK disetujui, buka *Rincian* lalu *Ajukan tambahan kebutuhan* dengan alasan; kuota lowongan baru dapat dinaikkan setelah tambahan itu disetujui.
 - Menu *Persetujuan* memuat lamaran yang menunggu keputusan Anda. Email pengingat dikirim bila lewat batas waktu. Saat cuti, buat *Delegasi* agar rekan dapat memutus atas nama Anda; di dialog persetujuan penerima memilih *Memutus sebagai* bila memegang lebih dari satu kewenangan.
 
 ## Examiner

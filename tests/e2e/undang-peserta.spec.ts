@@ -12,7 +12,7 @@ test("pelamar di tahap Tes Kompetensi (workflow track) muncul di dialog Undang p
   const kode = Date.now();
   const hm = await Api.login("hm.ops@arunika.example");
   const ptk = await hm.call("POST", "/requisitions", {
-    unitCode: "OPS", locationCode: "KRW", title: `Permintaan undang ${kode}`, headcount: 2, employmentType: "contract", track: "STAFF", reasonCategory: "penambahan",
+    unitCode: "OPS", locationCode: "KRW", title: `Permintaan undang ${kode}`, headcount: 2, employmentType: "contract", track: "STAFF", jobDescription: "Mengoperasikan dan merawat peralatan sesuai SOP unit.", qualifications: "Minimal SMA/SMK sederajat.", contractMonths: 12, reasonCategory: "penambahan",
   });
   expect(ptk.status).toBe(201);
   expect((await hm.call("POST", `/requisitions/${ptk.body.id}/submit`, { version: ptk.body.version })).status).toBe(200);

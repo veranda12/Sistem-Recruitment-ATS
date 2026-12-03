@@ -1623,7 +1623,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Ubah kuota lowongan (jobs.manage; hanya kuota). Di luar scope 404; lowongan closed 422; expectedVersion basi 409. Dicatat di audit (job.quota_update). Kuota yang sama dengan nilai saat ini mengembalikan 200 tanpa menaikkan versi dan tanpa audit. */
+        /** Ubah kuota lowongan (jobs.manage; hanya kuota). Di luar scope 404; lowongan closed 422; expectedVersion basi 409. Dicatat di audit (job.quota_update). Kuota yang sama dengan nilai saat ini mengembalikan 200 tanpa menaikkan versi dan tanpa audit. Total kuota lowongan aktif dalam satu PTK tidak boleh melebihi headcount (422 quota); tambah headcount lewat amandemen PTK. Lowongan tayang - versi dicatat (job_content_versions kind quota) dan hiring manager PTK diberi tahu (job.quota_changed). */
         patch: {
             parameters: {
                 query?: never;
@@ -1664,6 +1664,103 @@ export interface paths {
                 422: components["responses"]["Error"];
             };
         };
+        trace?: never;
+    };
+    "/staff/jobs/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** JD/kualifikasi terkini dan riwayat perubahan lowongan tayang, terbaru dulu (jobs.read dalam scope; di luar scope 404) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            description: string;
+                            requirements: string;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "closed";
+                            versions: components["schemas"]["JobContentVersion"][];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        /** Ubah JD (description) dan kualifikasi (requirements) lowongan draft/published (jobs.manage). Lowongan tayang - alasan wajib, versi dicatat, pelamar aktif diberi tahu (job.content_changed). Tanpa perubahan = 200 tanpa menaikkan versi. Di luar scope 404; closed 409 invalid_status. */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedVersion: number;
+                        description: string;
+                        requirements: string;
+                        /** @description Wajib 10 sampai 2000 karakter bila lowongan sudah tayang */
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            job: {
+                                [key: string]: unknown;
+                            };
+                            /** @description Jumlah pelamar aktif yang diberi tahu */
+                            notified: number;
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description stale_version | invalid_status */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/applications": {
@@ -5986,6 +6083,10 @@ export interface paths {
                         title: string;
                         headcount: number;
                         employmentType: components["schemas"]["EmploymentType"];
+                        /** @description Wajib untuk PKWT (employmentType contract); diabaikan untuk jenis lain */
+                        contractMonths?: number | null;
+                        jobDescription: string;
+                        qualifications: string;
                         justification?: string;
                         track: components["schemas"]["Track"];
                         line?: string;
@@ -5999,12 +6100,170 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Dibuat */
+                /** @description Dibuat; nomor PTK diberikan database (PTK/<tahun>/<urut>) */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rincian PTK - jejak keputusan per level, amandemen, kapasitas memutus level berjalan. Hanya pemohon, hiring manager, atau requisitions.read di unit (selain itu 404). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RequisitionDetail"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajukan amandemen penambahan headcount PTK yang disetujui (pemohon, hiring manager, atau jobs.manage di unit). Satu amandemen terbuka per PTK. Level wajib dihitung dari headcount baru. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Harus lebih besar dari headcount saat ini */
+                        headcountTo: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Diajukan */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | amendment_open */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisition-amendments/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** approve/reject di level berjalan (level 1 requisitions.approve, level 2 requisitions.approve_mgmt; bukan pengaju, bukan pemutus level sebelumnya), cancel oleh pengaju. Persetujuan level terakhir menaikkan headcount PTK. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                    action: "approve" | "reject" | "cancel";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @description Wajib minimal 5 karakter untuk reject */
+                        note?: string;
+                        /** Format: uuid */
+                        onBehalfOf?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | self_approval | same_approver | stale_version | requisition_changed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
                 };
                 422: components["responses"]["Error"];
             };
@@ -6024,7 +6283,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** submit/cancel (pemohon), approve/reject (requisitions.approve di unit; pemohon tidak boleh menyetujui sendiri) */
+        /** submit/cancel (pemohon), approve/reject di level berjalan (level 1 requisitions.approve, level 2 requisitions.approve_mgmt bila headcount >= requisition.mgmt_min_headcount saat diajukan; pemohon dan pemutus level sebelumnya tidak boleh memutus). Approve di level yang belum terakhir mengembalikan PTK tetap submitted dengan approvalLevel naik. */
         post: {
             parameters: {
                 query?: never;
@@ -6067,7 +6326,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorBody"];
                     };
                 };
-                /** @description invalid_status | self_approval | stale_version */
+                /** @description invalid_status | self_approval | same_approver | stale_version */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7870,12 +8129,17 @@ export interface components {
         };
         ApprovalQueueItem: {
             /** @enum {string} */
-            kind: "application" | "requisition" | "history_review" | "objection";
+            kind: "application" | "requisition" | "requisition_amendment" | "history_review" | "objection";
             /**
              * Format: uuid
              * @description Lamaran terkait (history_review
              */
             applicationId?: string;
+            /**
+             * Format: uuid
+             * @description PTK induk (requisition_amendment)
+             */
+            requisitionId?: string;
             /** Format: uuid */
             id: string;
             version: number;
@@ -7896,6 +8160,92 @@ export interface components {
             /** @description Sudah tercatat lewat SLA dan dieskalasi */
             breached: boolean;
             capacities: components["schemas"]["ApprovalCapacity"][];
+        };
+        RequisitionApproval: {
+            /** @enum {integer} */
+            level: 1 | 2;
+            /** @enum {string} */
+            levelName: "HR" | "Manajemen";
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            note: string;
+            decidedByName: string;
+            onBehalfOfName: string | null;
+            /**
+             * Format: uuid
+             * @description null = keputusan atas PTK; terisi = atas amandemen
+             */
+            amendmentId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RequisitionAmendment: {
+            /** Format: uuid */
+            id: string;
+            headcountFrom: number;
+            headcountTo: number;
+            reason: string;
+            /** @enum {string} */
+            status: "submitted" | "approved" | "rejected" | "cancelled";
+            approvalLevel: number;
+            approvalLevels: number;
+            version: number;
+            requestedByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            canCancel: boolean;
+            capacities: components["schemas"]["ApprovalCapacity"][];
+        };
+        Requisition: {
+            /** Format: uuid */
+            id: string;
+            /** @description PTK/<tahun>/<urut>, diberikan database */
+            number: string;
+            title: string;
+            headcount: number;
+            employmentType: components["schemas"]["EmploymentType"];
+            /** @description Lama kontrak PKWT (bulan) */
+            contractMonths: number | null;
+            jobDescription: string;
+            qualifications: string;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "approved" | "rejected" | "cancelled";
+            track: components["schemas"]["Track"];
+            /** @description Level yang sedang menunggu keputusan */
+            approvalLevel: number;
+            /** @description Jumlah level wajib */
+            approvalLevels: number;
+            version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        RequisitionDetail: {
+            requisition: components["schemas"]["Requisition"];
+            approvals: components["schemas"]["RequisitionApproval"][];
+            amendments: components["schemas"]["RequisitionAmendment"][];
+            /** @description Kapasitas principal memutus level berjalan PTK */
+            capacities: components["schemas"]["ApprovalCapacity"][];
+            stageName: string;
+            canAmend: boolean;
+        };
+        JobContentVersion: {
+            jobVersion: number;
+            /** @enum {string} */
+            kind: "content" | "quota";
+            /** @description {field: {from, to}} untuk description, requirements, atau quota */
+            changes: {
+                [key: string]: {
+                    from: unknown;
+                    to: unknown;
+                };
+            };
+            reason: string;
+            notified: number;
+            changedByName: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         ApprovalQueue: {
             items: components["schemas"]["ApprovalQueueItem"][];

@@ -25,7 +25,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 17 | Kunci di daftar bank soal tampil dengan teks opsi (opsi diacak per peserta) | Selesai dan diuji di `fix/kunci-bank-teks-opsi`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-03 | Claude (Developer 1) |
 | 18 | Pekerjaan 2-3 (Developer 2): SLA approval, pengingat dan eskalasi, delegasi kewenangan | Selesai dan diuji (QA Chrome 620/620). Di-commit dan di-push di `feat/2-3-sla-eskalasi`, belum di-merge ke `main`. Migrasi `0030` | 2026-12-01 | Claude (untuk Developer 2) |
 | 19 | Pekerjaan 2-2 (Developer 2): histori NIK lanjutan, Need Review Kuning/Merah, no-show, keberatan, UAT 500 NIK | Selesai dan diuji. Di-commit dan di-push di `feat/2-2-histori-need-review` (di atas 2-3), belum di-merge ke `main`. Migrasi `0031` | 2026-12-01 | Claude (untuk Developer 2) |
-| 20 | (belum diisi) | | | |
+| 20 | Pekerjaan 2-4 (Developer 2): PTK lanjutan, nomor PTK, PKWT/PKWTT, JD + kualifikasi, approval HR lalu Manajemen, amandemen headcount, versi dan notifikasi lowongan | Selesai dan diuji. Di-commit dan di-push di `feat/2-4-ptk-lanjutan` (di atas 2-2), belum di-merge ke `main`. Migrasi `0032` | 2026-12-01 | Claude (untuk Developer 2) |
+| 21 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -33,7 +34,7 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 - Isi minimal: status, file baru dan yang diubah, migrasi atau endpoint baru, hasil verifikasi yang benar-benar dijalankan, keputusan atau deviasi, dan yang belum selesai.
 - Tambahkan barisnya di indeks. Jangan mengubah atau menghapus bagian pengerjaan lain.
 - Jangan tulis kata sandi, DSN, atau kunci ke file ini.
-- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2); migrasi berikutnya `0032`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
+- Sebelum menulis migrasi, cek `backend/db/migrations`. Per 2026-12-02 `feat/1-assessment` menambah `0023` sampai `0029` ke `main`. Rantai Developer 2 disusun ulang di atas `main` dengan nomor baru: `0030` (2-3), `0031` (2-2), `0032` (2-4); migrasi berikutnya `0033`. Ikuti aturan nomor migrasi di `docs/PEMBAGIAN-KERJA-1.md` / `-2.md` bagian 2 (nomor dipastikan saat merge).
 
 ---
 
@@ -1314,6 +1315,76 @@ Selesai dan diuji di branch `feat/2-2-histori-need-review`, **bertumpuk di atas 
 
 ---
 
-## Pengerjaan 20: (belum diisi)
+## Pengerjaan 20: Pekerjaan 2-4, PTK lanjutan (2026-12-01, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-4-ptk-lanjutan`, **bertumpuk di atas `feat/2-2-histori-need-review`** (yang bertumpuk di atas 2-3), migrasi `0032_ptk_lanjutan`; migrasi berikutnya `0033`. Urutan merge: 2-3, 2-2, lalu 2-4. Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-4; BRD 3.1; sisa Paket 1 B5 (kuota melebihi headcount), B6 (notifikasi kuota), B7 (nomor PTK, PKWT/PKWTT, JD berversi, approval bertingkat). B8 (kerapian `PATCH` vs publish/close) sengaja tidak disentuh. Di-commit dan di-push ke `feat/2-4-ptk-lanjutan` atas persetujuan pemilik (2026-12-01); belum di-merge ke `main`.
+
+### Keputusan bisnis (disetujui pemilik)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| P1 | Approval bertingkat | Dua level tetap: HR (`requisitions.approve`) lalu Manajemen (`requisitions.approve_mgmt`, bawaan Super Admin, pelanggan menetapkan lewat peran kustom); Manajemen wajib bila kebutuhan >= `requisition.mgmt_min_headcount` (bawaan 10; 0 = tidak dipakai) |
+| P2 | Nomor PTK | Otomatis `PTK/<tahun>/<urut>` per organisasi per tahun |
+| P3 | Kuota melebihi headcount | Lewat amandemen PTK (tambah headcount + approval ulang), bukan pengecualian per lowongan; aturan kuota <= headcount tetap |
+| P4 | Notifikasi | Perubahan JD/kualifikasi lowongan tayang ke pelamar aktif; perubahan kuota hanya ke hiring manager PTK |
+
+### Keputusan desain
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Nomor dari database | Trigger `requisition_assign_number` + baris `requisition_counters` (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`): unik dan berurutan di bawah konkurensi, binary lama pun mendapat nomor; backfill PTK lama menurut `created_at` dalam zona waktu organisasi |
+| D2 | Level dibekukan saat diajukan | `approval_levels` diisi saat submit dari pengaturan yang berlaku; mengubah ambang tidak mengubah pengajuan berjalan |
+| D3 | Empat mata | Pemohon/pengaju tidak memutus atau diwakili; pemutus level sebelumnya untuk subjek yang sama tidak memutus level berikutnya, langsung maupun atas nama orang itu (409 `same_approver`) |
+| D4 | Jejak per level | `requisition_approvals` (append-only, `forbid_mutation`) untuk PTK dan amandemen; keputusan PTK lama disalin sebagai level 1. Kolom `decided_by`/`decision_note` di `requisitions` tetap diisi saat keputusan akhir (kompatibel dengan laporan lama) |
+| D5 | SLA per level | `level_entered_at` = mulai level berjalan; `DueRequisitions` memakai `coalesce(level_entered_at, submitted_at)`, sehingga breach lama (level 1, `entry_ref` = epoch `submitted_at`) tidak tercatat ulang; pengingat ke pemegang izin level berjalan + delegate; amandemen memakai mesin yang sama (`subject_type = requisition_amendment`) |
+| D6 | Amandemen | Tabel terpisah, hanya menambah headcount, satu terbuka per PTK (indeks unik parsial), urutan kunci PTK lalu amandemen (sama dengan ubah kuota lowongan), keputusan akhir memeriksa headcount belum berubah (409 `requisition_changed`) |
+| D7 | Konten lowongan | Endpoint terpisah `GET|PUT /staff/jobs/{id}/content` (deskripsi + syarat), bukan memperluas `PATCH` kuota; versi hanya untuk lowongan tayang (draft tidak berdampak ke kandidat); notifikasi satu event outbox per lamaran aktif dengan template `job_content_changed`; placeholder baru `{{kuota}}` untuk `job_quota_changed` |
+| D8 | Field wajib | JD (20-8000), kualifikasi (10-8000), dan lama kontrak PKWT (1-60 bulan) wajib saat **membuat** PTK baru; PTK lama tanpa isian tetap dapat diajukan. Antrean menampilkan nomor PTK di judul |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/db/migrations/0032_ptk_lanjutan.up.sql` | Baru | Nomor PTK + trigger, kolom PTK, `requisition_amendments`, `requisition_approvals`, `job_content_versions`, CHECK breach, izin `requisitions.approve_mgmt` |
+| `backend/db/queries/requisitions.sql`, `approvals.sql`, `recruitment.sql`, `backend/db/sqlc/*` | Diubah / generate | Insert PTK, submit membekukan level, naik level, jejak, amandemen, SLA/antrean per level, ubah JD lowongan, versi, pelamar aktif |
+| `backend/internal/recruitment/ptk.go` (+ `ptk_test.go`), `jobcontent.go` | Baru | Level dan empat mata, rincian PTK, amandemen, antrean dan breach PTK/amandemen; ubah JD lowongan + riwayat + notifikasi |
+| `backend/internal/recruitment/requisitions.go`, `approvals.go`, `jobs.go` | Diubah | Field PTK baru, keputusan per level, antrean memakai izin per level, kuota tayang berversi + kabar HM |
+| `backend/internal/auth/authz.go`, `app/router.go`, `settings/handler.go`, `notify/{handlers,templates}.go` | Diubah | Izin, rute (approve/reject tanpa middleware izin tunggal; penyaring kasar di handler), pengaturan ambang, dua template |
+| `backend/internal/app/ptk_lanjutan_test.go` | Baru | 5 test integrasi |
+| `backend/internal/app/{track,interviews,mpp_report,approval_sla}_test.go` | Diubah | Body PTK memuat JD/kualifikasi/lama kontrak; helper `requisitionDisetujui` menyetujui level Manajemen bila perlu |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | 5 endpoint baru, schema `Requisition`, `RequisitionDetail`, `RequisitionApproval`, `RequisitionAmendment`, `JobContentVersion`, kind antrean `requisition_amendment` |
+| `frontend/src/features/backoffice/requisitions.tsx`, `jobContent.tsx` | Baru | Halaman PTK (dipindah dari `interviews.tsx`) dengan rincian dan amandemen; dialog JD dan kualifikasi lowongan |
+| `frontend/src/features/backoffice/{interviews,approvals,jobs,routes}.tsx` | Diubah | Pemindahan halaman PTK, antrean amandemen, prefill JD dari PTK, menu untuk pemegang izin Manajemen |
+| `tests/e2e/ptk.spec.ts` | Baru | 4 E2E |
+| `tests/e2e/{track,approval,mpp}.spec.ts` | Diubah | Field wajib PTK; label antrean kini memuat nomor PTK |
+| `docs/product/{modules,authorization,assumptions}.md`, `docs/architecture/erd.md`, `docs/handover/{user-guide,admin-manual,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Termasuk panduan peran kustom pemutus Merah/Manajemen + MFA di `admin-manual.md` (juga untuk 2-2) dan UAT 32-35 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `TestApprovalLevels` | lulus |
+| Integrasi DB riil `TestRequisitionNumberAndFields` (20 insert paralel, nomor unik dan penghitung sesuai), `TestRequisitionTwoLevelApproval`, `TestRequisitionLevelSLA`, `TestRequisitionAmendment`, `TestJobContentVersioning` | 5 lulus |
+| Seluruh `go test` DB riil | lulus (test lama disesuaikan dengan field wajib baru) |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus; `sqlc diff` manual exit 0 |
+| Playwright penuh tanpa `cv.spec.ts` | 57 lulus (sesudah dua perbaikan harness: label antrean bernomor di `approval.spec.ts`, dialog ditutup sebelum logout di `ptk.spec.ts`) |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 ke 25, dirty=false, data utuh |
+| Backfill 0032 dengan data (DB sementara skema 24 berisi 4 PTK 2025/2026, dihapus sesudahnya) | Nomor `PTK/2025/0001-0002`, `PTK/2026/0001-0002` menurut urutan dibuat; 2 keputusan lama tersalin sebagai level 1; penghitung 2025=2, 2026=2; insert berikutnya `PTK/2026/0003` |
+
+### Rollback
+
+Binary lama di skema 25 tetap jalan (kolom baru berdefault, nomor dari trigger, query sqlc lama memakai daftar kolom eksplisit). Batasnya: binary lama memutus PTK dua level dalam satu langkah (level Manajemen terlewati) dan menghitung SLA dari `submitted_at`; amandemen dan versi lowongan tidak terlihat. Bila rollback dilakukan, putus ulang PTK berlevel dua secara manual.
+
+### Belum dikerjakan
+
+- Merge berurutan 2-3, 2-2, 2-4 (cek nomor migrasi terhadap Developer 1); informasikan ke Deni bahwa PTK baru wajib JD, kualifikasi, dan lama kontrak PKWT (test `track_test.go`/`track.spec.ts` sudah disesuaikan).
+- Matriks kewenangan PTK yang lebih rumit (level per anggaran/unit), edit draft PTK (saat ini draft dibuat sekali; batalkan lalu buat ulang), pengurangan headcount.
+- QA Claude in Chrome untuk 2-2 dan 2-4 (bila diminta pemilik).
+
+---
+
+## Pengerjaan 21: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

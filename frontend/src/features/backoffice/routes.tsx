@@ -14,7 +14,7 @@ import { PsikotesResultPage } from "./psikotesResult";
 import { BatteryPage } from "./battery";
 import { ReportsPage } from "./reports";
 import { SecurityPage } from "./security";
-import { RequisitionsPage } from "./interviews";
+import { RequisitionsPage } from "./requisitions";
 import { JobsPage } from "./jobs";
 import { AnnouncementsPage } from "./announcements";
 import { ApprovalsPage, DelegationsPage } from "./approvals";
@@ -31,10 +31,10 @@ const items: NavItem[] = [
   { to: "/staf/lowongan", label: "Lowongan", perm: "jobs.read" },
   { to: "/staf/pengumuman", label: "Pengumuman", perm: "announcements.manage" },
   { to: "/staf/permintaan", label: "Permintaan tenaga kerja", perm: "requisitions.read" },
-  { to: "/staf/persetujuan", label: "Persetujuan", perm: ["approvals.decide", "requisitions.approve", "approvals.escalation", "history.review", "history.review_restricted", "objections.handle"] },
+  { to: "/staf/persetujuan", label: "Persetujuan", perm: ["approvals.decide", "requisitions.approve", "requisitions.approve_mgmt", "approvals.escalation", "history.review", "history.review_restricted", "objections.handle"] },
   { to: "/staf/keberatan", label: "Keberatan kandidat", perm: "objections.handle" },
   { to: "/staf/eks-karyawan", label: "Data eks-karyawan", perm: "history.manage" },
-  { to: "/staf/delegasi", label: "Delegasi", perm: ["approvals.decide", "requisitions.approve", "approvals.delegate_manage"] },
+  { to: "/staf/delegasi", label: "Delegasi", perm: ["approvals.decide", "requisitions.approve", "requisitions.approve_mgmt", "approvals.delegate_manage"] },
   { to: "/staf/workflow", label: "Workflow", perm: "workflows.read" },
   { to: "/staf/ujian", label: "Ujian", perm: "exams.manage" },
   { to: "/staf/bank-soal", label: "Bank soal", perm: "exams.manage" },

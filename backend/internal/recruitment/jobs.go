@@ -542,6 +542,15 @@ func (h *Handler) UpdateJobQuota(c *gin.Context) {
 		if err != nil {
 			return err
 		}
+		if j.Status == "published" {
+			// Pekerjaan 2-4: perubahan kuota lowongan tayang berversi dan dikabarkan ke hiring manager PTK.
+			if err := recordJobVersion(ctx, q, h.OrgID, out, "quota", map[string]fieldChange{"quota": {j.Quota, req.Quota}}, "", 0, p.UserID); err != nil {
+				return err
+			}
+			if err := notifyQuotaChange(ctx, q, h.OrgID, out, j.Quota, req.Quota, p.UserID); err != nil {
+				return err
+			}
+		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "job.quota_update",
 			TargetType: "job", TargetID: id.String(), ScopeUnit: &j.UnitID, RequestID: platform.RequestID(c),
 			Detail: map[string]any{"track": j.Track, "quotaFrom": j.Quota, "quotaTo": req.Quota}})

@@ -204,3 +204,25 @@ FROM transition_history t
 LEFT JOIN users u ON u.id = t.actor_user_id
 WHERE t.application_id = $1
 ORDER BY t.id;
+
+-- name: UpdateJobText :one
+-- Pekerjaan 2-4: ubah JD (deskripsi) dan kualifikasi (syarat) lowongan draft/published dengan versi.
+UPDATE job_openings SET description = @description, requirements = @requirements, version = version + 1, updated_at = now()
+WHERE id = @id AND version = @expected_version AND status IN ('draft', 'published')
+RETURNING *;
+
+-- name: InsertJobContentVersion :exec
+INSERT INTO job_content_versions (org_id, job_id, job_version, kind, changes, reason, notified, changed_by)
+VALUES (@org_id, @job_id, @job_version, @kind, @changes, @reason, @notified, @changed_by);
+
+-- name: ListJobContentVersions :many
+SELECT v.id, v.job_version, v.kind, v.changes, v.reason, v.notified, v.created_at, u.display_name AS changed_by_name
+FROM job_content_versions v
+JOIN users u ON u.id = v.changed_by
+WHERE v.job_id = $1
+ORDER BY v.id DESC
+LIMIT 100;
+
+-- name: ActiveApplicationIDsForJob :many
+-- Pelamar yang masih berjalan pada lowongan (penerima pemberitahuan perubahan JD/kualifikasi).
+SELECT id FROM job_applications WHERE job_id = $1 AND status = 'active' ORDER BY id;

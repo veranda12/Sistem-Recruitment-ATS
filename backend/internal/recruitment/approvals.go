@@ -395,7 +395,7 @@ func (h *Handler) RevokeDelegation(c *gin.Context) {
 // ---- Antrean persetujuan
 
 type queueItem struct {
-	Kind       string        `json:"kind"` // application | requisition | history_review | objection
+	Kind       string        `json:"kind"` // application | requisition | requisition_amendment | history_review | objection
 	ID         uuid.UUID     `json:"id"`
 	Version    int32         `json:"version"`
 	Title      string        `json:"title"`
@@ -409,6 +409,8 @@ type queueItem struct {
 	Capacities []capacityDTO `json:"capacities"`
 	// ApplicationID: lamaran terkait untuk kasus Need Review dan keberatan (tautan ke detail).
 	ApplicationID *uuid.UUID `json:"applicationId,omitempty"`
+	// RequisitionID: PTK induk untuk amandemen headcount (pekerjaan 2-4).
+	RequisitionID *uuid.UUID `json:"requisitionId,omitempty"`
 }
 
 // appQueueItems: lamaran di tahap approval dalam scope; onlyActionable = hanya yang masih bisa diputus principal.
@@ -470,16 +472,23 @@ func (h *Handler) reqQueueItems(ctx context.Context, p *auth.Principal, s auth.S
 			continue
 		}
 		caps := []capacityDTO{}
-		if r.RequestedBy != p.UserID {
-			caps = approvalCapacities(p, auth.PermRequisitionsApprove, auth.Resource{Unit: r.UnitID}, nil, func(u uuid.UUID) bool { return u == r.RequestedBy })
+		if onlyActionable {
+			full, err := h.Q.GetRequisition(ctx, r.ID)
+			if err != nil {
+				return nil, err
+			}
+			if caps, _, err = ptkCaps(ctx, h.Q, p, full, r.RequestedBy, r.ApprovalLevel, nil); err != nil {
+				return nil, err
+			}
+			if len(caps) == 0 {
+				continue
+			}
 		}
-		if onlyActionable && len(caps) == 0 {
-			continue
-		}
-		it := queueItem{Kind: "requisition", ID: r.ID, Version: r.Version, Title: r.Title, Subtitle: r.RequestedByName,
-			UnitName: r.UnitName, StageName: "Persetujuan PTK", EnteredAt: r.EnteredAt, Breached: r.Breached, Capacities: caps}
-		if r.SubmittedAt != nil {
-			due := r.SubmittedAt.Add(time.Duration(hours) * time.Hour)
+		it := queueItem{Kind: "requisition", ID: r.ID, Version: r.Version, Title: r.Number + " " + r.Title, Subtitle: r.RequestedByName,
+			UnitName: r.UnitName, StageName: levelStageName(r.ApprovalLevel, r.ApprovalLevels), EnteredAt: r.EnteredAt, Breached: r.Breached,
+			Capacities: caps}
+		if r.SlaFrom != nil {
+			due := r.SlaFrom.Add(time.Duration(hours) * time.Hour)
 			it.DueAt, it.SLAHours = &due, &hours
 		}
 		out = append(out, it)
@@ -581,12 +590,18 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
-	reqs, err := h.reqQueueItems(ctx, p, p.Scope(auth.PermRequisitionsApprove), reqH, true, false)
+	ptkScope := mergeScopes(p.Scope(auth.PermRequisitionsApprove), p.Scope(auth.PermRequisitionsMgmt))
+	reqs, err := h.reqQueueItems(ctx, p, ptkScope, reqH, true, false)
 	if err != nil {
 		platform.Fail(c, err)
 		return
 	}
-	items = append(items, reqs...)
+	ams, err := h.amendmentQueueItems(ctx, p, ptkScope, reqH, true, false)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	items = append(append(items, reqs...), ams...)
 	reviews, err := h.reviewQueueItems(ctx, p, mergeScopes(p.Scope(auth.PermHistoryReview), p.Scope(auth.PermHistoryRestricted)), true, false)
 	if err != nil {
 		platform.Fail(c, err)
@@ -612,6 +627,12 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 			platform.Fail(c, err)
 			return
 		}
+		am, err := h.amendmentQueueItems(ctx, p, es, reqH, false, true)
+		if err != nil {
+			platform.Fail(c, err)
+			return
+		}
+		r = append(r, am...)
 		rv, err := h.reviewQueueItems(ctx, p, es, false, true)
 		if err != nil {
 			platform.Fail(c, err)
@@ -742,6 +763,22 @@ func SweepApprovalSLA(ctx context.Context, pool *pgxpool.Pool, orgID uuid.UUID, 
 			slog.Error("pencatatan lewat SLA PTK gagal", "requisition_id", d.ID.String(), "err", err.Error())
 		}
 	}
+	ams, err := q.DueAmendments(ctx, sqlc.DueAmendmentsParams{OrgID: orgID, SlaHours: int32(reqH), AsOf: asOf, Lim: 100})
+	if err != nil {
+		return n, err
+	}
+	for _, d := range ams {
+		err := platform.WithTx(ctx, pool, func(tx pgx.Tx) error {
+			done, err := breachAmendment(ctx, sqlc.New(tx), orgID, org.Timezone, reqH, d)
+			if done {
+				n++
+			}
+			return err
+		})
+		if err != nil {
+			slog.Error("pencatatan lewat SLA amandemen PTK gagal", "amendment_id", d.ID.String(), "err", err.Error())
+		}
+	}
 	return n, nil
 }
 
@@ -813,49 +850,6 @@ func breachApplication(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, tz
 		TargetType: "application", TargetID: d.ID.String(), ScopeUnit: &d.UnitID,
 		Detail: map[string]any{"stage": d.StageKey, "entryRef": d.EntryRef, "dueAt": due, "slaHours": d.SlaHours,
 			"reminders": len(approvers), "escalations": len(esc)}})
-}
-
-func breachRequisition(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, tz string, hours int, d sqlc.DueRequisitionsRow) (bool, error) {
-	r, err := q.LockRequisition(ctx, d.ID)
-	if err != nil {
-		return false, err
-	}
-	if r.Status != "submitted" || r.SubmittedAt == nil || !r.SubmittedAt.Equal(d.SubmittedAt) {
-		return false, nil
-	}
-	due := d.SubmittedAt.Add(time.Duration(hours) * time.Hour)
-	id, err := q.InsertSLABreach(ctx, sqlc.InsertSLABreachParams{OrgID: orgID, SubjectType: "requisition", SubjectID: d.ID, EntryRef: d.EntryRef,
-		UnitID: d.UnitID, DueAt: due, SlaHours: int32(hours)})
-	if platform.IsNoRows(err) || (err == nil && id == 0) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	approvers, err := usersWith(ctx, q, orgID, auth.PermRequisitionsApprove, nil, d.UnitID, nil)
-	if err != nil {
-		return false, err
-	}
-	approvers = slices.DeleteFunc(approvers, func(u sqlc.ListUsersWithPermissionRow) bool { return u.ID == d.RequestedBy })
-	approvers, err = withDelegates(ctx, q, approvers, "requisition", d.UnitID)
-	if err != nil {
-		return false, err
-	}
-	approvers = slices.DeleteFunc(approvers, func(u sqlc.ListUsersWithPermissionRow) bool { return u.ID == d.RequestedBy })
-	esc, err := usersWith(ctx, q, orgID, auth.PermApprovalsEscalation, nil, d.UnitID, nil)
-	if err != nil {
-		return false, err
-	}
-	vars := map[string]string{"judul": "PTK " + d.Title, "tahap": "Persetujuan PTK", "waktu": whenLabel(due, tz)}
-	if err := enqueueSLANotices(ctx, q, orgID, "requisition", d.ID.String(), slaNotice{approvers, esc}, vars); err != nil {
-		return false, err
-	}
-	if len(esc) == 0 {
-		slog.Warn("lewat SLA tanpa penerima eskalasi", "requisition_id", d.ID.String())
-	}
-	return true, platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: orgID, ActorKind: "system", Action: "approval.sla_breached",
-		TargetType: "requisition", TargetID: d.ID.String(), ScopeUnit: &d.UnitID,
-		Detail: map[string]any{"entryRef": d.EntryRef, "dueAt": due, "slaHours": hours, "reminders": len(approvers), "escalations": len(esc)}})
 }
 
 // sweepReviewsAndObjections: lewat SLA untuk kasus Need Review (Kuning/Merah) dan keberatan kandidat (pekerjaan 2-2).
