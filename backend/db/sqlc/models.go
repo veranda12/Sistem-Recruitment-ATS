@@ -56,6 +56,8 @@ type Announcement struct {
 	WithdrawReason string     `json:"withdrawReason"`
 	CreatedAt      time.Time  `json:"createdAt"`
 	UpdatedAt      time.Time  `json:"updatedAt"`
+	NotifiedAt     *time.Time `json:"notifiedAt"`
+	NotifiedCount  *int32     `json:"notifiedCount"`
 }
 
 type ApplicationSnapshot struct {
@@ -255,6 +257,16 @@ type Certification struct {
 	IssuedPrecision string     `json:"issuedPrecision"`
 }
 
+type ConsentEvent struct {
+	ID        int64     `json:"id"`
+	UserID    uuid.UUID `json:"userId"`
+	Purpose   string    `json:"purpose"`
+	Granted   bool      `json:"granted"`
+	Version   string    `json:"version"`
+	Source    string    `json:"source"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type ContractTemplate struct {
 	ID          uuid.UUID `json:"id"`
 	OrgID       uuid.UUID `json:"orgId"`
@@ -377,6 +389,28 @@ type CvSuggestionEvidence struct {
 	EvidenceID   uuid.UUID `json:"evidenceId"`
 }
 
+type DataSubjectRequest struct {
+	ID                 uuid.UUID  `json:"id"`
+	OrgID              uuid.UUID  `json:"orgId"`
+	UserID             uuid.UUID  `json:"userId"`
+	Kind               string     `json:"kind"`
+	Detail             string     `json:"detail"`
+	Channel            string     `json:"channel"`
+	VerificationMethod string     `json:"verificationMethod"`
+	VerificationNote   string     `json:"verificationNote"`
+	CreatedBy          uuid.UUID  `json:"createdBy"`
+	Status             string     `json:"status"`
+	Outcome            *string    `json:"outcome"`
+	Response           string     `json:"response"`
+	HandledBy          *uuid.UUID `json:"handledBy"`
+	DueAt              time.Time  `json:"dueAt"`
+	ClosedAt           *time.Time `json:"closedAt"`
+	ExportUntil        *time.Time `json:"exportUntil"`
+	Version            int32      `json:"version"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	UpdatedAt          time.Time  `json:"updatedAt"`
+}
+
 type Document struct {
 	ID          uuid.UUID  `json:"id"`
 	OrgID       uuid.UUID  `json:"orgId"`
@@ -406,19 +440,38 @@ type Education struct {
 }
 
 type EmailDelivery struct {
-	ID          uuid.UUID  `json:"id"`
-	OrgID       uuid.UUID  `json:"orgId"`
-	EventID     uuid.UUID  `json:"eventId"`
-	TemplateKey string     `json:"templateKey"`
-	ToUserID    *uuid.UUID `json:"toUserId"`
-	ToAddress   string     `json:"toAddress"`
-	Status      string     `json:"status"`
-	Attempts    int32      `json:"attempts"`
-	LastError   *string    `json:"lastError"`
-	ProviderID  *string    `json:"providerId"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	SentAt      *time.Time `json:"sentAt"`
-	Channel     string     `json:"channel"`
+	ID               uuid.UUID  `json:"id"`
+	OrgID            uuid.UUID  `json:"orgId"`
+	EventID          uuid.UUID  `json:"eventId"`
+	TemplateKey      string     `json:"templateKey"`
+	ToUserID         *uuid.UUID `json:"toUserId"`
+	ToAddress        string     `json:"toAddress"`
+	Status           string     `json:"status"`
+	Attempts         int32      `json:"attempts"`
+	LastError        *string    `json:"lastError"`
+	ProviderID       *string    `json:"providerId"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	SentAt           *time.Time `json:"sentAt"`
+	Channel          string     `json:"channel"`
+	ProviderStatus   *string    `json:"providerStatus"`
+	ProviderStatusAt *time.Time `json:"providerStatusAt"`
+	BounceCode       *string    `json:"bounceCode"`
+	ResendOf         *uuid.UUID `json:"resendOf"`
+	ResentBy         *uuid.UUID `json:"resentBy"`
+}
+
+type EmailDeliveryEvent struct {
+	ID         int64      `json:"id"`
+	OrgID      uuid.UUID  `json:"orgId"`
+	DeliveryID uuid.UUID  `json:"deliveryId"`
+	Kind       string     `json:"kind"`
+	Code       *string    `json:"code"`
+	Source     string     `json:"source"`
+	ExternalID *string    `json:"externalId"`
+	ClientID   *uuid.UUID `json:"clientId"`
+	RecordedBy *uuid.UUID `json:"recordedBy"`
+	OccurredAt time.Time  `json:"occurredAt"`
+	ReceivedAt time.Time  `json:"receivedAt"`
 }
 
 type EmailToken struct {
@@ -760,6 +813,7 @@ type IntegrationClient struct {
 	LastUsedAt *time.Time `json:"lastUsedAt"`
 	RevokedBy  *uuid.UUID `json:"revokedBy"`
 	RevokedAt  *time.Time `json:"revokedAt"`
+	Purpose    string     `json:"purpose"`
 }
 
 type Interview struct {
@@ -930,6 +984,32 @@ type MfaRecoveryCode struct {
 	CodeDigest []byte     `json:"codeDigest"`
 	UsedAt     *time.Time `json:"usedAt"`
 	CreatedAt  time.Time  `json:"createdAt"`
+}
+
+type NikCorrection struct {
+	ID                 uuid.UUID       `json:"id"`
+	OrgID              uuid.UUID       `json:"orgId"`
+	UserID             uuid.UUID       `json:"userId"`
+	ApplicationID      *uuid.UUID      `json:"applicationId"`
+	UnitID             *uuid.UUID      `json:"unitId"`
+	OldLast4           string          `json:"oldLast4"`
+	NewLast4           string          `json:"newLast4"`
+	NewNikCiphertext   []byte          `json:"-"`
+	NewNikNonce        []byte          `json:"-"`
+	NewKeyVersion      *int32          `json:"-"`
+	NewBlindIndex      []byte          `json:"-"`
+	NewBlindKeyVersion *int32          `json:"-"`
+	Reason             string          `json:"reason"`
+	EvidenceNote       string          `json:"evidenceNote"`
+	RequestedBy        uuid.UUID       `json:"requestedBy"`
+	Status             string          `json:"status"`
+	DecidedBy          *uuid.UUID      `json:"decidedBy"`
+	DecisionNote       string          `json:"decisionNote"`
+	DecidedAt          *time.Time      `json:"decidedAt"`
+	Reconciliation     json.RawMessage `json:"reconciliation"`
+	Version            int32           `json:"version"`
+	CreatedAt          time.Time       `json:"createdAt"`
+	UpdatedAt          time.Time       `json:"updatedAt"`
 }
 
 type NoShowRecord struct {
@@ -1268,6 +1348,15 @@ type TalentPoolConsent struct {
 	CreatedAt      time.Time `json:"createdAt"`
 }
 
+type TalentPoolInvitation struct {
+	ID        uuid.UUID `json:"id"`
+	OrgID     uuid.UUID `json:"orgId"`
+	UserID    uuid.UUID `json:"userId"`
+	JobID     uuid.UUID `json:"jobId"`
+	InvitedBy uuid.UUID `json:"invitedBy"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type TransitionHistory struct {
 	ID                int64           `json:"id"`
 	OrgID             uuid.UUID       `json:"orgId"`
@@ -1316,6 +1405,8 @@ type User struct {
 	AnonymizedAt      *time.Time `json:"anonymizedAt"`
 	LegalHoldAt       *time.Time `json:"legalHoldAt"`
 	LegalHoldReason   string     `json:"legalHoldReason"`
+	FrozenAt          *time.Time `json:"frozenAt"`
+	FrozenReason      string     `json:"frozenReason"`
 }
 
 type Workflow struct {

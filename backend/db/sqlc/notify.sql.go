@@ -154,25 +154,30 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 }
 
 const listDeliveries = `-- name: ListDeliveries :many
-SELECT d.id, d.org_id, d.event_id, d.template_key, d.to_user_id, d.to_address, d.status, d.attempts, d.last_error, d.provider_id, d.created_at, d.sent_at, d.channel, u.display_name AS to_name FROM email_deliveries d LEFT JOIN users u ON u.id = d.to_user_id
+SELECT d.id, d.org_id, d.event_id, d.template_key, d.to_user_id, d.to_address, d.status, d.attempts, d.last_error, d.provider_id, d.created_at, d.sent_at, d.channel, d.provider_status, d.provider_status_at, d.bounce_code, d.resend_of, d.resent_by, u.display_name AS to_name FROM email_deliveries d LEFT JOIN users u ON u.id = d.to_user_id
 ORDER BY d.created_at DESC LIMIT 200
 `
 
 type ListDeliveriesRow struct {
-	ID          uuid.UUID  `json:"id"`
-	OrgID       uuid.UUID  `json:"orgId"`
-	EventID     uuid.UUID  `json:"eventId"`
-	TemplateKey string     `json:"templateKey"`
-	ToUserID    *uuid.UUID `json:"toUserId"`
-	ToAddress   string     `json:"toAddress"`
-	Status      string     `json:"status"`
-	Attempts    int32      `json:"attempts"`
-	LastError   *string    `json:"lastError"`
-	ProviderID  *string    `json:"providerId"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	SentAt      *time.Time `json:"sentAt"`
-	Channel     string     `json:"channel"`
-	ToName      *string    `json:"toName"`
+	ID               uuid.UUID  `json:"id"`
+	OrgID            uuid.UUID  `json:"orgId"`
+	EventID          uuid.UUID  `json:"eventId"`
+	TemplateKey      string     `json:"templateKey"`
+	ToUserID         *uuid.UUID `json:"toUserId"`
+	ToAddress        string     `json:"toAddress"`
+	Status           string     `json:"status"`
+	Attempts         int32      `json:"attempts"`
+	LastError        *string    `json:"lastError"`
+	ProviderID       *string    `json:"providerId"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	SentAt           *time.Time `json:"sentAt"`
+	Channel          string     `json:"channel"`
+	ProviderStatus   *string    `json:"providerStatus"`
+	ProviderStatusAt *time.Time `json:"providerStatusAt"`
+	BounceCode       *string    `json:"bounceCode"`
+	ResendOf         *uuid.UUID `json:"resendOf"`
+	ResentBy         *uuid.UUID `json:"resentBy"`
+	ToName           *string    `json:"toName"`
 }
 
 func (q *Queries) ListDeliveries(ctx context.Context) ([]ListDeliveriesRow, error) {
@@ -198,6 +203,11 @@ func (q *Queries) ListDeliveries(ctx context.Context) ([]ListDeliveriesRow, erro
 			&i.CreatedAt,
 			&i.SentAt,
 			&i.Channel,
+			&i.ProviderStatus,
+			&i.ProviderStatusAt,
+			&i.BounceCode,
+			&i.ResendOf,
+			&i.ResentBy,
 			&i.ToName,
 		); err != nil {
 			return nil, err

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Menjalankan seluruh pemeriksaan: gofmt, go vet, drift sqlc, go test (DB riil), typecheck, lint, Vitest, build, Playwright.
+  Menjalankan seluruh pemeriksaan: pindai rahasia, gofmt, go vet, drift sqlc, go test (DB riil), typecheck, lint, Vitest, build, Playwright.
 .PARAMETER TestDatabaseUrl
   Database khusus test (akan DIHAPUS isinya). Nama wajib berakhiran _test.
 .EXAMPLE
@@ -18,6 +18,7 @@ function Run([string]$name, [string]$file, [string[]]$a, [string]$dir) {
     $script:results[$name] = if ($p.ExitCode -eq 0) { 'lulus' } else { "GAGAL ($($p.ExitCode))" }
 }
 
+Run 'pindai rahasia (berkas ter-track)' 'node' @('ops/tools/secret-scan.mjs') $Root
 Write-Step 'gofmt'
 $unformatted = & gofmt -l $backend
 $results['gofmt'] = if ($unformatted) { "GAGAL: $unformatted" } else { 'lulus' }

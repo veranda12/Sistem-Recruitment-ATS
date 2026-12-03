@@ -15,7 +15,7 @@ import (
 const createAnnouncement = `-- name: CreateAnnouncement :one
 INSERT INTO announcements (org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, created_by, updated_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at
+RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at, notified_at, notified_count
 `
 
 type CreateAnnouncementParams struct {
@@ -62,6 +62,8 @@ func (q *Queries) CreateAnnouncement(ctx context.Context, arg CreateAnnouncement
 		&i.WithdrawReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotifiedAt,
+		&i.NotifiedCount,
 	)
 	return i, err
 }
@@ -276,7 +278,7 @@ func (q *Queries) ListPublicAnnouncements(ctx context.Context, arg ListPublicAnn
 }
 
 const listStaffAnnouncements = `-- name: ListStaffAnnouncements :many
-SELECT a.id, a.org_id, a.title, a.body, a.target_type, a.target_track, a.target_job_id, a.visible_from, a.visible_until, a.status, a.version, a.created_by, a.updated_by, a.published_at, a.withdrawn_at, a.withdraw_reason, a.created_at, a.updated_at, j.title AS job_title, j.slug AS job_slug, j.unit_id AS job_unit_id, u.display_name AS updated_by_name
+SELECT a.id, a.org_id, a.title, a.body, a.target_type, a.target_track, a.target_job_id, a.visible_from, a.visible_until, a.status, a.version, a.created_by, a.updated_by, a.published_at, a.withdrawn_at, a.withdraw_reason, a.created_at, a.updated_at, a.notified_at, a.notified_count, j.title AS job_title, j.slug AS job_slug, j.unit_id AS job_unit_id, u.display_name AS updated_by_name
 FROM announcements a
 LEFT JOIN job_openings j ON j.id = a.target_job_id
 JOIN users u ON u.id = a.updated_by
@@ -304,6 +306,8 @@ type ListStaffAnnouncementsRow struct {
 	WithdrawReason string     `json:"withdrawReason"`
 	CreatedAt      time.Time  `json:"createdAt"`
 	UpdatedAt      time.Time  `json:"updatedAt"`
+	NotifiedAt     *time.Time `json:"notifiedAt"`
+	NotifiedCount  *int32     `json:"notifiedCount"`
 	JobTitle       *string    `json:"jobTitle"`
 	JobSlug        *string    `json:"jobSlug"`
 	JobUnitID      *uuid.UUID `json:"jobUnitId"`
@@ -338,6 +342,8 @@ func (q *Queries) ListStaffAnnouncements(ctx context.Context, orgID uuid.UUID) (
 			&i.WithdrawReason,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NotifiedAt,
+			&i.NotifiedCount,
 			&i.JobTitle,
 			&i.JobSlug,
 			&i.JobUnitID,
@@ -354,7 +360,7 @@ func (q *Queries) ListStaffAnnouncements(ctx context.Context, orgID uuid.UUID) (
 }
 
 const lockAnnouncement = `-- name: LockAnnouncement :one
-SELECT id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at FROM announcements WHERE id = $1 AND org_id = $2 FOR UPDATE
+SELECT id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at, notified_at, notified_count FROM announcements WHERE id = $1 AND org_id = $2 FOR UPDATE
 `
 
 type LockAnnouncementParams struct {
@@ -384,6 +390,8 @@ func (q *Queries) LockAnnouncement(ctx context.Context, arg LockAnnouncementPara
 		&i.WithdrawReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotifiedAt,
+		&i.NotifiedCount,
 	)
 	return i, err
 }
@@ -401,7 +409,7 @@ func (q *Queries) LockUserForConsent(ctx context.Context, id uuid.UUID) (uuid.UU
 const publishAnnouncement = `-- name: PublishAnnouncement :one
 UPDATE announcements SET status = 'published', published_at = now(), updated_by = $3, version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $2 AND status = 'draft'
-RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at
+RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at, notified_at, notified_count
 `
 
 type PublishAnnouncementParams struct {
@@ -432,6 +440,8 @@ func (q *Queries) PublishAnnouncement(ctx context.Context, arg PublishAnnounceme
 		&i.WithdrawReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotifiedAt,
+		&i.NotifiedCount,
 	)
 	return i, err
 }
@@ -441,7 +451,7 @@ UPDATE announcements
 SET title = $3, body = $4, target_type = $5, target_track = $6, target_job_id = $7, visible_from = $8, visible_until = $9,
     updated_by = $10, version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $2 AND status <> 'withdrawn'
-RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at
+RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at, notified_at, notified_count
 `
 
 type UpdateAnnouncementParams struct {
@@ -490,6 +500,8 @@ func (q *Queries) UpdateAnnouncement(ctx context.Context, arg UpdateAnnouncement
 		&i.WithdrawReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotifiedAt,
+		&i.NotifiedCount,
 	)
 	return i, err
 }
@@ -498,7 +510,7 @@ const withdrawAnnouncement = `-- name: WithdrawAnnouncement :one
 UPDATE announcements
 SET status = 'withdrawn', withdrawn_at = now(), withdraw_reason = $3, updated_by = $4, version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $2 AND status <> 'withdrawn'
-RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at
+RETURNING id, org_id, title, body, target_type, target_track, target_job_id, visible_from, visible_until, status, version, created_by, updated_by, published_at, withdrawn_at, withdraw_reason, created_at, updated_at, notified_at, notified_count
 `
 
 type WithdrawAnnouncementParams struct {
@@ -535,6 +547,8 @@ func (q *Queries) WithdrawAnnouncement(ctx context.Context, arg WithdrawAnnounce
 		&i.WithdrawReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotifiedAt,
+		&i.NotifiedCount,
 	)
 	return i, err
 }

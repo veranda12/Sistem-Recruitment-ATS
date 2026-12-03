@@ -4,7 +4,7 @@
 
 | Tool | Teruji | Catatan |
 |---|---|---|
-| Go | 1.24.5 | `go version`. `go.mod` meminta 1.26; Go 1.24/1.25 mengunduh toolchain itu otomatis (`GOTOOLCHAIN=auto`) |
+| Go | 1.24.5 | `go version`. `go.mod` meminta `go 1.26.0` dengan `toolchain go1.26.11` (patch keamanan, lihat `docs/handover/vapt-readiness.md` INT-01); Go yang lebih lama mengunduh go1.26.11 otomatis saat build pertama (`GOTOOLCHAIN=auto`). Mesin build tanpa internet: pasang go1.26.11 langsung |
 | Node.js / npm | 24.22.1 / 11.19.1 | Minimal 20.19 |
 | PostgreSQL | 17.5 (installer EDB) | Tambahkan `C:\Program Files\PostgreSQL\17\bin` ke PATH |
 | sqlc | 1.29.0 | Hanya untuk mengubah query. Unduh `sqlc_1.29.0_windows_amd64.zip` |

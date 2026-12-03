@@ -54,7 +54,8 @@ func NewRouter(d Deps) *gin.Engine {
 		Cache: recruitment.NewPublicCache(d.Cfg.RedisURL, d.Limiter.Global)}
 	wf := &workflow.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID}
 	inbox := &notify.InboxHandler{Q: q}
-	prefs := &notify.PreferencesHandler{Q: q, OrgID: d.OrgID, WhatsAppEnabled: d.Cfg.WhatsAppMode != "off"}
+	priv := &privacy.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir}
+	prefs := &notify.PreferencesHandler{Pool: d.Pool, Q: q, OrgID: d.OrgID, WhatsAppEnabled: d.Cfg.WhatsAppMode != "off"}
 	ex := &exam.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, PinKey: d.Cfg.SessionKey, Limiter: d.Limiter, RateLimitScale: d.Cfg.RateLimitScale, ObjectDir: d.Cfg.ObjectDir,
 		AIConfigured: d.Cfg.AIOllamaURL != "", AIModel: d.Cfg.AIOllamaModel}
 	docs := &documents.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir, SigningKey: d.Cfg.SessionKey}
@@ -85,6 +86,8 @@ func NewRouter(d Deps) *gin.Engine {
 	r.GET("/readyz", ready)
 
 	ip := func(c *gin.Context) string { return c.ClientIP() }
+	// Kunci per akun untuk aksi yang diajukan dari belakang NAT bersama (kantor, pabrik, lokasi ujian).
+	account := func(c *gin.Context) string { return auth.Current(c).UserID.String() }
 	scale := max(d.Cfg.RateLimitScale, 1)
 	rl := func(name string, perMin int, key func(*gin.Context) string) gin.HandlerFunc {
 		return d.Limiter.RateLimit(name, perMin*scale, time.Minute, key)
@@ -130,6 +133,10 @@ func NewRouter(d Deps) *gin.Engine {
 	me.GET("/announcements", rec.MyAnnouncements)
 	me.GET("/talent-pool", rec.GetTalentPool)
 	me.PUT("/talent-pool", rec.PutTalentPool)
+	me.GET("/privacy", priv.MyPrivacy)
+	me.POST("/data-requests", rl("data_request", 10, account), priv.SubmitMyRequest)
+	me.POST("/data-requests/:id/cancel", priv.CancelMyRequest)
+	me.GET("/data-requests/:id/export", rl("data_export", 10, account), priv.MyExport)
 	me.GET("/documents", docs.Mine)
 	me.POST("/documents", d.Limiter.RateLimit("upload", 20*max(d.Cfg.RateLimitScale, 1), time.Minute, ip), docs.Upload)
 	me.DELETE("/documents/:id", docs.Delete)
@@ -173,11 +180,20 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.PUT("/staff/announcements/:id", auth.RequireAnyPerm(auth.PermAnnouncementsManage), rec.UpdateAnnouncement)
 	staff.POST("/staff/announcements/:id/publish", auth.RequireAnyPerm(auth.PermAnnouncementsManage), rec.AnnouncementStatus("publish"))
 	staff.POST("/staff/announcements/:id/withdraw", auth.RequireAnyPerm(auth.PermAnnouncementsManage), rec.AnnouncementStatus("withdraw"))
+	staff.GET("/staff/talent-pool", auth.RequireAnyPerm(auth.PermTalentPoolUse), rec.SearchTalentPool)
+	staff.POST("/staff/talent-pool/:userId/invitations", auth.RequireAnyPerm(auth.PermTalentPoolUse), rec.InviteFromTalentPool)
 	staff.GET("/applications", auth.RequireAnyPerm(auth.PermApplicationsRead), rec.ListApplications)
 	staff.GET("/applications/:id", auth.RequireAnyPerm(auth.PermApplicationsRead), rec.GetApplication)
 	staff.POST("/applications/:id/transitions", auth.RequireAnyPerm(auth.PermApplicationsMove), rec.Transition)
 	staff.POST("/applications/:id/approvals", auth.RequireAnyPerm(auth.PermApprovalsDecide), rec.Approve)
 	staff.POST("/applications/:id/reveal-identity", auth.RequireAnyPerm(auth.PermIdentityReveal), rec.RevealIdentity)
+	staff.GET("/applications/:id/nik-corrections", rec.ListNikCorrections)
+	staff.POST("/applications/:id/nik-corrections", auth.RequireAnyPerm(auth.PermIdentityCorrect), rec.RequestNikCorrection)
+	staff.GET("/candidates/:id/nik-corrections", rec.ListCandidateNikCorrections)
+	staff.POST("/candidates/:id/nik-corrections", auth.RequireAnyPerm(auth.PermIdentityCorrect), rec.RequestCandidateNikCorrection)
+	staff.POST("/nik-corrections/:id/approve", auth.RequireAnyPerm(auth.PermIdentityApprove), rec.ApproveNikCorrection)
+	staff.POST("/nik-corrections/:id/reject", auth.RequireAnyPerm(auth.PermIdentityApprove), rec.RejectNikCorrection)
+	staff.POST("/nik-corrections/:id/cancel", auth.RequireAnyPerm(auth.PermIdentityCorrect), rec.CancelNikCorrection)
 	staff.POST("/applications/:id/interviews", auth.RequireAnyPerm(auth.PermApplicationsMove), rec.ScheduleInterview)
 	staff.POST("/applications/:id/decision-notice", auth.RequireAnyPerm(auth.PermApplicationsMove), rec.DecisionNotice)
 	staff.GET("/staff/jobs/:id/board", auth.RequireAnyPerm(auth.PermApplicationsRead), rec.JobBoard)
@@ -270,6 +286,10 @@ func NewRouter(d Deps) *gin.Engine {
 		rl("hris_api", 120, recruitment.IntegrationClientKey), interactive)
 	integ.GET("/items", rec.PullHRISItems)
 	integ.POST("/items/:ref/result", rec.PushHRISResult)
+	// Webhook status penyedia email (2-10c): token atse_ terpisah dari HRIS, tanpa PII, limiter per klien.
+	api.POST("/integrations/email-events", rec.EmailEventsAuth(), rl("email_events", 600, recruitment.IntegrationClientKey), interactive, rec.ReceiveEmailEvents)
+	staff.GET("/applications/:id/deliveries", rec.ListApplicationDeliveries)
+	staff.POST("/applications/:id/deliveries/:deliveryId/resend", auth.RequireAnyPerm(auth.PermDeliveriesResend), rec.ResendApplicationDelivery)
 
 	staff.GET("/workflows", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.List)
 	staff.GET("/workflows/:id", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.Get)
@@ -346,17 +366,30 @@ func NewRouter(d Deps) *gin.Engine {
 	admin.PUT("/organization", auth.RequireAnyPerm(auth.PermSettingsManage), adm.PutOrganization)
 	admin.POST("/units/:id/active", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SetMasterActive("unit"))
 	admin.POST("/locations/:id/active", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SetMasterActive("location"))
-	priv := &privacy.Handler{Pool: d.Pool, Q: q, OrgID: d.OrgID, ObjectDir: d.Cfg.ObjectDir}
 	admin.GET("/privacy/candidates", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Find)
 	admin.GET("/privacy/candidates/:id/export", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Export)
 	admin.POST("/privacy/candidates/:id/anonymize", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Anonymize)
 	admin.POST("/privacy/candidates/:id/legal-hold", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.LegalHold)
 	admin.GET("/privacy/retention", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Retention)
+	admin.GET("/privacy/candidates/:id", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.CandidateDetail)
+	admin.POST("/privacy/candidates/:id/requests", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.RecordRequest)
+	admin.POST("/privacy/candidates/:id/freeze", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Freeze)
+	admin.GET("/privacy/requests", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.ListRequests)
+	admin.POST("/privacy/requests/:id/start", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.StartRequest)
+	admin.POST("/privacy/requests/:id/complete", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.CompleteRequest)
+	admin.POST("/privacy/requests/:id/reject", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.RejectRequest)
 	admin.GET("/message-templates", auth.RequireAnyPerm(auth.PermSettingsManage), adm.ListTemplates)
 	admin.GET("/message-templates/:key/:channel/versions", auth.RequireAnyPerm(auth.PermSettingsManage), adm.TemplateVersions)
 	admin.PUT("/message-templates/:key/:channel", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SaveTemplate)
 	admin.POST("/message-templates/:key/:channel/preview", auth.RequireAnyPerm(auth.PermSettingsManage), adm.PreviewTemplate)
 	admin.GET("/deliveries", auth.RequireAnyPerm(auth.PermSettingsManage), adm.Deliveries)
+	admin.GET("/deliveries/summary", auth.RequireAnyPerm(auth.PermSettingsManage), adm.DeliverySummary)
+	admin.GET("/deliveries/:id/events", auth.RequireAnyPerm(auth.PermSettingsManage), adm.DeliveryEvents)
+	admin.POST("/deliveries/:id/events", auth.RequireAnyPerm(auth.PermSettingsManage), adm.RecordDeliveryEvent)
+	admin.POST("/deliveries/:id/resend", auth.RequireAnyPerm(auth.PermSettingsManage), adm.ResendDelivery)
+	admin.GET("/email-event-clients", rec.ListEmailEventClients)
+	admin.POST("/email-event-clients", rec.CreateEmailEventClient)
+	admin.POST("/email-event-clients/:id/revoke", rec.RevokeIntegrationClient)
 	admin.POST("/outbox/:id/replay", auth.RequireAnyPerm(auth.PermSettingsManage), adm.Replay)
 
 	r.NoRoute(func(c *gin.Context) { platform.Fail(c, platform.ErrNotFound("Alamat tidak ditemukan.")) })

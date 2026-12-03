@@ -102,6 +102,14 @@ export function PublicLayout() {
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-ink-2">
           {org.data?.name ?? ""} · Data pribadi diproses sesuai pemberitahuan privasi yang Anda setujui saat mendaftar.
+          {session?.user.kind === "candidate" ? (
+            <>
+              {" "}
+              <Link className="inline-flex min-h-11 items-center text-primary underline" to="/akun/privasi">
+                Privasi dan data saya
+              </Link>
+            </>
+          ) : null}
         </div>
       </footer>
     </div>

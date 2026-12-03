@@ -17,6 +17,7 @@ import { SecurityPage } from "./security";
 import { RequisitionsPage } from "./requisitions";
 import { JobsPage } from "./jobs";
 import { AnnouncementsPage } from "./announcements";
+import { TalentPoolPage } from "./talentPool";
 import { ApprovalsPage, DelegationsPage } from "./approvals";
 import { FormerEmployeesPage, ObjectionsPage } from "./history";
 import { McuClinicsPage } from "./mcu";
@@ -33,6 +34,7 @@ const items: NavItem[] = [
   { to: "/staf/kalender", label: "Kalender interview", perm: "applications.read" },
   { to: "/staf/lowongan", label: "Lowongan", perm: "jobs.read" },
   { to: "/staf/pengumuman", label: "Pengumuman", perm: "announcements.manage" },
+  { to: "/staf/talent-pool", label: "Talent pool", perm: "talentpool.use" },
   { to: "/staf/permintaan", label: "Permintaan tenaga kerja", perm: "requisitions.read" },
   { to: "/staf/persetujuan", label: "Persetujuan", perm: ["approvals.decide", "requisitions.approve", "requisitions.approve_mgmt", "approvals.escalation", "history.review", "history.review_restricted", "objections.handle", "offers.approve"] },
   { to: "/staf/keberatan", label: "Keberatan kandidat", perm: "objections.handle" },
@@ -129,6 +131,7 @@ export default function BackofficeRoutes() {
             <Route path="privasi" element={<PrivacyPage />} />
             <Route path="lowongan" element={<JobsPage />} />
             <Route path="pengumuman" element={<AnnouncementsPage />} />
+            <Route path="talent-pool" element={<TalentPoolPage />} />
             <Route path="permintaan" element={<RequisitionsPage />} />
             <Route path="persetujuan" element={<ApprovalsPage />} />
             <Route path="delegasi" element={<DelegationsPage />} />

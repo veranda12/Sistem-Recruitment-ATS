@@ -86,7 +86,7 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 
 	stmts := []string{
 		`UPDATE users SET email = 'anonim-' || id::text || '@anonim.invalid', display_name = '` + AnonName + `', password_hash = '!dianonimkan',
-		        status = 'disabled', email_verified_at = NULL, anonymized_at = now(), updated_at = now(), version = version + 1 WHERE id = $1`,
+		        status = 'disabled', email_verified_at = NULL, anonymized_at = now(), frozen_reason = '', updated_at = now(), version = version + 1 WHERE id = $1`,
 		`DELETE FROM sessions WHERE user_id = $1`,
 		`DELETE FROM email_tokens WHERE user_id = $1`,
 		`UPDATE candidate_profiles SET full_name = '` + AnonName + `', phone = '', birth_date = NULL, city = '', address = '', summary = '',
@@ -100,10 +100,29 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		`DELETE FROM candidate_projects WHERE user_id = $1`,
 		`DELETE FROM identity_claims WHERE claimant_user_id = $1`,
 		`DELETE FROM candidate_identities WHERE user_id = $1`,
+		// Koreksi NIK (2-10): yang menunggu dibatalkan, NIK terenkripsi dan 4 digit dihapus; status, pengaju, pemutus tetap.
+		`UPDATE nik_corrections SET status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END,
+		        new_nik_ciphertext = NULL, new_nik_nonce = NULL, new_key_version = NULL, new_blind_index = NULL, new_blind_key_version = NULL,
+		        old_last4 = '', new_last4 = '', reason = '[dihapus]', evidence_note = '[dihapus]',
+		        decision_note = CASE WHEN decision_note = '' THEN '' ELSE '[dihapus]' END, version = version + 1, updated_at = now()
+		 WHERE user_id = $1`,
 		`UPDATE documents SET file_name = 'dihapus', deleted_at = coalesce(deleted_at, now()) WHERE owner_user_id = $1`,
 		`DELETE FROM cv_parse_runs WHERE candidate_user_id = $1`,
 		`DELETE FROM notifications WHERE user_id = $1`,
 		`UPDATE email_deliveries SET to_address = 'anonim' WHERE to_user_id = $1`,
+		// Permintaan hak subjek data (2-10): yang masih terbuka ditutup (penghapusan = dipenuhi), isi permintaan dan catatan
+		// verifikasi dihapus; jenis, status, tanggal, dan tanggapan tetap sebagai bukti pemenuhan.
+		`UPDATE data_subject_requests SET
+		        status = CASE WHEN kind = 'erasure' THEN 'completed' ELSE 'rejected' END,
+		        outcome = CASE WHEN kind = 'erasure' THEN 'fulfilled' ELSE 'refused' END,
+		        response = CASE WHEN kind = 'erasure' THEN 'Data kandidat dianonimkan.' ELSE 'Ditutup karena data kandidat dianonimkan.' END,
+		        closed_at = now(), version = version + 1, updated_at = now()
+		 WHERE user_id = $1 AND status IN ('submitted', 'in_progress')`,
+		`UPDATE data_subject_requests SET detail = '[dihapus]', verification_note = '', export_until = NULL WHERE user_id = $1`,
+		// Consent log append-only: persetujuan WhatsApp yang masih aktif dicabut otomatis.
+		`INSERT INTO consent_events (user_id, purpose, granted, version, source)
+		 SELECT $1, 'whatsapp', false, c.version, 'erasure'
+		 FROM (SELECT granted, version FROM consent_events WHERE user_id = $1 AND purpose = 'whatsapp' ORDER BY id DESC LIMIT 1) c WHERE c.granted`,
 		// Talent pool: riwayat persetujuan append-only (tanpa data pribadi) tetap ada; bila sedang setuju, dicabut otomatis.
 		`INSERT INTO talent_pool_consents (user_id, opted_in, consent_version, source)
 		 SELECT $1, false, c.consent_version, 'erasure'

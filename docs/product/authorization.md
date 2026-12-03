@@ -12,6 +12,10 @@ Deny-by-default di service dan di query. Hak akses = gabungan *grant* (permissio
 | approvals.decide | ya | - | - | ya | - | - |
 | identity.reveal (khusus) | ya | ya | - | - | - | - |
 | pii.export (khusus) | ya | ya | - | - | - | - |
+| talentpool.use (cari talent pool, undang melamar lowongan dalam scope; migrasi 0039) | ya | ya | ya | - | - | - |
+| deliveries.resend (kirim ulang email ke kandidat dalam scope; migrasi 0038) | ya | ya | - | - | - | - |
+| identity.correct (mengajukan koreksi NIK; migrasi 0037) | ya | ya | - | - | - | - |
+| identity.correct_approve (memutus koreksi NIK, bukan pengaju; migrasi 0037) | ya | - (tetapkan lewat peran kustom HR Manager) | - | - | - | - |
 | workflows.read / manage / publish (khusus) | ya | ya | - | - | - | - |
 | exams.manage / exams.grade | ya | manage | - | - | ya / ya | - |
 | exams.proctor (PIN sesi; migrasi 0019) | ya | ya | - | - | - | - |
@@ -41,6 +45,9 @@ Scope seed: HR Admin per unit (OPS, TI); Recruiter OPS per unit, Recruiter TI pe
 | HM hanya requisition dan keputusan miliknya | Grant lowongan; requisition terlihat bila unit dalam scope atau pemohon/HM = dirinya | `TestRequisitionApprovalAndJob`, `TestCandidateToRecruiterSlice` |
 | Examiner tidak mendapat NIK/identitas | Tidak punya `applications.read`; review esai memakai kode peserta | `TestExamProtocolOnRealDB` |
 | Reveal NIK | `identity.reveal` + alasan >= 10 karakter + audit | `TestCandidateToRecruiterSlice` |
+| Talent pool staf | Daftar `talentpool.use` scope apa pun (anggota pool tingkat organisasi, data terbatas); undangan ke lowongan di luar scope 422 `jobId`; kandidat bukan anggota 404; examiner/kandidat 403 | `TestTalentPoolStaffSearchAndInvite` |
+| Status dan kirim ulang email | Riwayat email lamaran `applications.read` dalam scope (tanpa isi dan alamat); kirim ulang `deliveries.resend` dalam scope lamaran, email kandidat lain lewat lamaran itu 404; Komunikasi `settings.manage`; webhook hanya token `atse_` (token HRIS 401) | `TestEmailDeliveryStatusAndResend` |
+| Koreksi NIK | Ajukan `identity.correct`, putus `identity.correct_approve` dalam scope lamaran (di luar scope 404, tanpa izin 403); jalur tanpa lamaran hanya scope organisasi; pemutus bukan pengaju (CHECK DB) | `TestNikCorrectionFourEyes` |
 | Self-approval | Penyetuju bukan pelaku yang memindahkan ke tahap persetujuan; requisition tidak disetujui pemohon | `TestApprovalGuardsOnRealDB`, `TestRequisitionApprovalAndJob` |
 | Delegasi approval | Grant pemberi (`approvals.decide` + `applications.read`, `requisitions.approve` + `requisitions.read`) dimuat untuk penerima selama periode aktif, ditandai atas nama; tanpa delegasi berantai; pencabutan langsung berlaku. Membuat delegasi atas nama orang lain butuh `approvals.delegate_manage` (organisasi, atau unit bila delegasi ber-unit) dan tidak boleh ke diri sendiri. Delegasi tidak memberi `identity.reveal` | `TestDelegationOnBehalfApproval`, `TestDelegationGuards`, `TestRequisitionDelegationAndSLA` |
 | Eskalasi SLA | Pemegang `approvals.escalation` menerima email dan tab *Tereskalasi* untuk scope-nya; tidak otomatis berhak memutus (aturan peran dan kuorum workflow tetap) | `TestApplicationSLASweep` |

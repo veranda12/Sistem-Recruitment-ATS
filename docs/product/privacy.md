@@ -31,6 +31,8 @@ Versi yang disetujui kandidat dicatat per pendaftaran (`audit_logs.detail.privac
 
 Terpisah dari registrasi, pemberitahuan privasi, dan lamaran; bawaan tidak setuju. Setiap perubahan menambah satu baris riwayat append-only (waktu, nilai, versi teks, sumber). Teks persetujuan dan versinya didefinisikan di `recruitment.TalentPoolConsentText` dan `TalentPoolConsentVersion` (saat ini `2026-11-v1`); **teks final adalah *keputusan* pelanggan**, dan setiap perubahan teks wajib menaikkan versinya. Ekspor data memuat seluruh riwayat; anonimisasi mencabut persetujuan otomatis (`source = 'erasure'`) tanpa menghapus riwayat, karena riwayat itu tidak memuat data pribadi selain ID akun.
 
+Pemakaian oleh staf (2-10d): pemegang `talentpool.use` hanya melihat nama, kota, jenjang tertinggi, dan ringkasan lamaran anggota pool, lalu mengundang lewat sistem (email ke alamat akun; staf tidak melihat email/telepon). Setiap pencarian dan undangan diaudit. Pencabutan persetujuan langsung mengeluarkan kandidat dari daftar dan membatalkan undangan yang belum terkirim; undangan yang sudah tercatat (`talent_pool_invitations`) tetap sebagai bukti kontak tanpa data pribadi selain ID.
+
 ## Retensi (usulan, *keputusan*)
 
 | Kategori | Usulan | Pengaturan |
@@ -50,12 +52,40 @@ Retensi otomatis **tersedia tetapi mati secara bawaan** dan menunggu keputusan n
 - **Eksekusi:** setiap anonimisasi berjalan dalam satu transaksi per kandidat, dengan audit `privacy.retention_anonymize` (pelaku `system`).
 - **Kategori lain:** lamaran yang sudah diputuskan tetap disimpan tanpa identitas setelah kandidatnya dianonimkan. Penghapusan baris lamaran itu sendiri tidak dilakukan.
 
-## Permintaan subjek data (akses, koreksi, penghapusan)
+## Consent log
 
-1. Kandidat mengajukan lewat kanal resmi pelanggan; verifikasi pemohon minimal: login ke akun + konfirmasi melalui email terdaftar. Untuk koreksi NIK atau akun tanpa akses email: verifikasi manual oleh HR dengan dokumen, dicatat alasan di audit.
-2. **Akses**: profil, lamaran, timeline, notifikasi tersedia di akun. Salinan lengkap: **Privasi data** -> cari email persis -> **Unduh data (JSON)**. Isinya akun, profil, riwayat, dokumen (metadata), lamaran, riwayat tahap, ujian dan nilai, interview, pemberitahuan, serta riwayat persetujuan talent pool. Ekspor tidak memuat rahasia (hash sandi, token, NIK terenkripsi); NIK hanya 4 digit terakhir. Setiap ekspor diaudit (`privacy.export`).
-3. **Koreksi**: profil dapat diubah kandidat (snapshot lamaran lama tidak berubah, sebagai bukti proses). Koreksi NIK lewat jalur klaim manual (`identity_claims`), tanpa merge otomatis.
-4. **Penghapusan**: **Privasi data** -> **Anonimkan data**. Wajib mengisi dasar penghapusan dan mengetik ulang email kandidat.
+Satu tampilan riwayat persetujuan per kandidat (BRD 7.5), di portal kandidat (**Privasi dan data saya**) dan di back office (**Privasi data** -> kandidat -> **Permintaan dan persetujuan**). Sumbernya dua tabel append-only (trigger `forbid_mutation`):
+
+| Tujuan | Tabel | Kapan baris ditambah | Versi teks |
+|---|---|---|---|
+| Pemberitahuan privasi | `consent_events` (`privacy_notice`) | Saat registrasi | `PrivacyNoticeVersion` |
+| Pemberitahuan WhatsApp | `consent_events` (`whatsapp`) | Saat kandidat mengubah pilihan (nilai sama tidak menambah baris); dicabut otomatis saat anonimisasi (`source = 'erasure'`) | `notify.WhatsAppConsentVersion` (`2026-11-v1`) |
+| Talent pool | `talent_pool_consents` | Lihat bagian di atas | `TalentPoolConsentVersion` |
+
+Migrasi `0036` mengisi riwayat lama dari audit registrasi dan `candidate_profiles.whatsapp_opt_in_at` (`source = 'backfill'`). Status terkini = baris terbaru per tujuan.
+
+## Permintaan hak subjek data (akses, koreksi, penghapusan, pembatasan)
+
+Setiap permintaan adalah satu baris `data_subject_requests` yang mencatat permintaan, verifikasi, respons, dan hasil (BRD 7.5, UAT-21). Satu permintaan terbuka per jenis per kandidat (indeks unik parsial).
+
+| Langkah | Pelaku | Catatan |
+|---|---|---|
+| Ajukan dari portal | Kandidat (**Privasi dan data saya**) | Email akun wajib terverifikasi (409 `email_unverified`); verifikasi = sesi akun berverifikasi email (`account_session`). Batas 10 per menit per akun |
+| Catat dari kanal lain (surat, email resmi, datang langsung) | Pemegang `privacy.manage` | Catatan verifikasi pemohon wajib (min 10 karakter), metode `manual_document` |
+| Batalkan | Kandidat | Hanya selama status `submitted` |
+| Mulai proses | Petugas | `expectedVersion`; petugas tercatat sebagai penangan |
+| Penuhi / tolak | Petugas | Tanggapan untuk kandidat wajib (10..4000 karakter); kandidat menerima email `data_request_closed` berisi tautan ke halaman privasi (isi tanggapan hanya di portal) |
+
+Tenggat = waktu pengajuan + `privacy.dsar_due_hours` (bawaan 72 jam, rentang 24..720, *keputusan* Legal). Antrean back office mengurutkan permintaan terbuka menurut tenggat dan menandai yang terlambat. Audit: `privacy.request_submitted|recorded|cancelled|started|completed|rejected`.
+
+1. Kandidat mengajukan dari portal, atau petugas mencatat permintaan dari kanal resmi pelanggan sesudah memverifikasi pemohon dengan dokumen. Koreksi NIK selalu lewat petugas (alur empat mata di butir 3).
+2. **Akses**: profil, lamaran, timeline, notifikasi tersedia di akun. Permintaan akses yang dipenuhi membuka tombol **Unduh salinan data** di portal kandidat selama 7 hari (`export_until`, audit `privacy.export` dengan `self: true`); kandidat lain mendapat 404. Petugas tetap dapat mengunduh: **Privasi data** -> cari email persis -> **Unduh data (JSON)**. Isinya akun, profil, riwayat, dokumen (metadata), lamaran, riwayat tahap, ujian dan nilai, interview, pemberitahuan, riwayat persetujuan talent pool, consent log (`persetujuan`), dan permintaan hak subjek data (`permintaan_data`). Ekspor tidak memuat rahasia (hash sandi, token, NIK terenkripsi); NIK hanya 4 digit terakhir. Setiap ekspor diaudit (`privacy.export`).
+3. **Koreksi**: profil dapat diubah kandidat (snapshot lamaran lama tidak berubah, sebagai bukti proses). **Koreksi NIK** (2-10 bagian b, UAT-16) berapproval empat mata:
+   - Diajukan pemegang `identity.correct` (bawaan HR Admin per unit) dari **detail lamaran** sesudah memeriksa KTP/KK asli: NIK baru, alasan (10..1000 karakter), dokumen yang diperiksa (10..500). Akun tanpa lamaran (NIK bentrok saat daftar sehingga identitas tertahan sebagai klaim) dikoreksi dari **Privasi data** -> kandidat, hanya oleh pemegang scope seluruh organisasi.
+   - Diputus pemegang `identity.correct_approve` yang **bukan pengaju** (CHECK DB `decided_by <> requested_by`) di antrean **Persetujuan**. Bawaan hanya Super Admin; pelanggan dapat membuat peran kustom (mis. HR Manager).
+   - Selama menunggu, NIK baru disimpan terenkripsi di `nik_corrections`; setelah diputus atau dibatalkan, ciphertext dan blind index dihapus dari baris itu dan hanya 4 digit terakhir lama/baru yang tersisa. NIK yang sudah dipakai akun lain ditolak (`nik_in_use`) dan diselesaikan lewat verifikasi identitas manual (`identity_claims`), tanpa merge otomatis.
+   - Saat disetujui: NIK akun diganti (status `verified`), **snapshot lamaran tidak diubah** (histori tetap NIK lama), klaim identitas terbuka diselesaikan, dan bila NIK baru cocok data eks-karyawan, lamaran aktif yang belum punya kasus dievaluasi ulang (Need Review). Kandidat menerima email `nik_corrected` tanpa nilai NIK. Audit `identity.correction_requested|approved|rejected|cancelled` tanpa nilai NIK.
+4. **Penghapusan**: permintaan penghapusan hanya bisa **dipenuhi seluruhnya** (bukan sebagian); **Penuhi dan anonimkan** menjalankan anonimisasi di transaksi yang sama dengan penutupan permintaan, wajib mengetik ulang email kandidat, dan tidak mengirim email (alamatnya sudah dihapus). Bila ditolak (lamaran aktif, legal hold), petugas menolak permintaan dengan alasan. Jalur langsung **Privasi data** -> **Anonimkan data** tetap ada untuk penghapusan atas dasar lain (wajib dasar penghapusan + ketik ulang email). Anonimisasi menutup permintaan terbuka lain milik kandidat (penghapusan = dipenuhi, lainnya = ditolak), mengganti uraiannya dengan `[dihapus]`, dan mencabut persetujuan WhatsApp.
 
    **Ditolak bila:**
    - kandidat masih punya lamaran aktif (tolak atau tarik dulu);
@@ -73,7 +103,8 @@ Retensi otomatis **tersedia tetapi mati secara bawaan** dan menunggu keputusan n
 
    Snapshot lamaran dan pengiriman ujian hanya boleh diubah oleh transaksi yang menandai `ats.privacy_erasure`; penghapusan barisnya tetap ditolak trigger.
 5. **Legal hold**: dipasang atau dilepas di halaman yang sama dengan alasan. Selama aktif, legal hold mencegah anonimisasi manual maupun retensi otomatis.
-6. Bukti eksekusi: entri audit `privacy.*` dengan pelaku, alasan, request ID.
+6. **Pembatasan dan pembekuan akun** (K-06): **Bekukan akun** untuk akun yang disalahgunakan (dipakai orang lain, pemalsuan identitas). Alasan wajib (10..500 karakter); sesi kandidat dicabut (`revoke_reason = 'account_frozen'`), login ditolak sampai **Aktifkan kembali akun**. Data tidak dihapus dan lamaran tidak berubah. Audit `privacy.account_frozen|unfrozen`. Permintaan pembatasan pemrosesan dicatat dan ditanggapi sebagai permintaan `restriction`; tindakan teknisnya (bekukan akun, legal hold, cabut persetujuan) dipilih petugas.
+7. Bukti eksekusi: baris `data_subject_requests` (permintaan, verifikasi, tanggapan, hasil, penangan, waktu) dan entri audit `privacy.*` dengan pelaku, alasan, request ID.
 
 Izin `privacy.manage` bawaannya hanya dimiliki Super Admin. Endpoint menolak pemegang izin ini bila scope-nya terbatas pada unit atau lowongan, karena data kandidat bersifat lintas unit. Organisasi dapat memberikannya lewat peran kustom dengan scope seluruh organisasi.
 
@@ -87,6 +118,7 @@ Data yang dihapus masih ada di backup sampai kedaluwarsa retensi backup. Saat re
 - Teks persetujuan talent pool final dan masa simpan data talent pool.
 - Masa retensi per kategori, legal hold, dan masa simpan backup.
 - Siapa pejabat/fungsi pelindung data pribadi dan kanal permintaan subjek data.
+- Tenggat tanggapan permintaan subjek data (`privacy.dsar_due_hours`, bawaan 72 jam) dan teks final versi persetujuan WhatsApp.
 - Apakah NIK diperlukan sama sekali untuk tahap rekrutmen awal (minimisasi data).
 - Kebijakan pemberitahuan nilai ujian kepada kandidat.
 - Prosedur pemberitahuan insiden kebocoran (waktu, pihak yang dihubungi).

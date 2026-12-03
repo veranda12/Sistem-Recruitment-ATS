@@ -31,7 +31,12 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
 | 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
 | 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
-| 26 | (belum diisi) | | | |
+| 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan`. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
+| 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `73b7a15` dan di-push. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
+| 28 | Pekerjaan 2-10 (Developer 2) bagian c: status penyedia email, kirim ulang per kandidat, ringkasan per template | Selesai dan lulus gerbang (Playwright 81, upgrade 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `e55b33f` dan di-push. Migrasi `0038`; berikutnya `0039` | 2026-12-02 | Claude (Developer 2) |
+| 29 | Pekerjaan 2-10 (Developer 2) bagian d: talent pool untuk staf (cari + undang melamar), pengumuman lewat email/WhatsApp | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `2df792c` dan di-push. Migrasi `0039`; berikutnya `0040` | 2026-12-02 | Claude (Developer 2) |
+| 30 | Pekerjaan 2-10 (Developer 2) bagian e: SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT, patch dependency | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Tanpa migrasi; berikutnya `0040` | 2026-12-03 | Claude (Developer 2) |
+| 31 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1761,6 +1766,281 @@ Branch tugas (sudah ditimpa di `origin`): ambil hash lama dari bundle cadangan (
 
 ---
 
-## Pengerjaan 26: (belum diisi)
+## Pengerjaan 26: Pekerjaan 2-10 bagian a, hak subjek data, consent log, pembekuan akun (2026-12-02, Claude untuk Developer 2)
+
+_Bagian ini juga menjadi tempat pencatatan 2-10 bagian b sampai e; nomor pengerjaan berikutnya disambung di bawahnya._
+
+### Status
+
+Bagian a selesai dan lulus gerbang, di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas `feat/2-8-rule-engine` `56124b9`; persetujuan pemilik 2026-12-02). Bagian b di Pengerjaan 27. Migrasi `0036_hak_subjek_data`; migrasi berikutnya `0037`. Pekerjaan 2-9 belum dikerjakan; urutan 2-10 sebelum 2-9 adalah keputusan pemilik (2026-12-02).
+
+### Rencana 2-10 (satu commit per bagian)
+
+| Bagian | Isi | Migrasi |
+|---|---|---|
+| a | Permintaan hak subjek data (DSAR), consent log, pembekuan akun (BRD 7.5, UAT-21, K-06) | `0036` |
+| b | Koreksi NIK berapproval empat mata (UAT-16, K-06; tertunda dari 2-2) | `0037` |
+| c | Status pengiriman email (bounce/complaint/deferred), kirim ulang per kandidat, ringkasan per template (BRD 2.5, K-09) | `0038` |
+| d | Talent pool dapat dicari staf + undang melamar; pengumuman dikirim lewat email/WhatsApp (UAT-11/32/34) | `0039` |
+| e | SBOM (CycloneDX) dan dokumen kesiapan VAPT (K-27) | tanpa |
+
+### Keputusan desain bagian a
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| P1 | Permintaan = baris `data_subject_requests` dengan status `submitted -> in_progress -> completed/rejected` (+ `cancelled` oleh kandidat), satu terbuka per jenis (indeks unik parsial) | BRD 7.5 meminta jejak permintaan, verifikasi, respons, hasil dalam satu tempat; indeks unik mencegah dobel klik dan balapan tanpa lock tambahan |
+| P2 | Verifikasi portal = sesi akun yang emailnya terverifikasi (`email_unverified` 409); jalur petugas wajib catatan verifikasi dokumen | Pemohon harus terbukti pemilik data; akun tanpa email terverifikasi bisa dibuat siapa saja dengan NIK orang lain |
+| P3 | Tenggat `privacy.dsar_due_hours` (bawaan 72, 24..720) lewat registry pengaturan berversi | Nilai hukumnya keputusan Legal; dibekukan per permintaan saat diajukan (`due_at`) agar perubahan pengaturan tidak menggeser tenggat yang sudah berjalan |
+| P4 | Penghapusan hanya `fulfilled`, anonimisasi di transaksi yang sama dengan penutupan | Tidak ada status "dipenuhi tapi data masih ada"; gagal (lamaran aktif, legal hold) = 409 dan petugas menolak beralasan |
+| P5 | Akses dipenuhi = unduhan mandiri 7 hari (`export_until`), memakai `privacy.Export` yang sama dengan petugas | Salinan tidak dikirim lewat email (lampiran PII); satu sumber isi ekspor |
+| P6 | Email penutupan hanya berisi judul + tautan, tanggapan dibaca di portal | Tanggapan bisa memuat data pribadi; email bukan kanal aman |
+| P7 | Consent log = `consent_events` append-only untuk pemberitahuan privasi dan WhatsApp, digabung dengan `talent_pool_consents` yang sudah ada (UNION di query) | Tidak memindahkan tabel yang sudah dipakai binary lama; backfill dari audit registrasi dan `whatsapp_opt_in_at` tanpa mengarang persetujuan yang tidak berbukti |
+| P8 | Pembekuan = `users.frozen_at` + cabut sesi; login ditolak | K-06 minta akun yang disalahgunakan bisa dihentikan tanpa menghapus data; kolom nullable, binary lama tetap jalan |
+| P9 | Batas laju pengajuan dan unduhan 10/menit **per akun**, bukan per IP | Kandidat di pabrik/kantor/lokasi tes berbagi IP NAT; batas per IP 5/menit gagal di test integrasi sendiri |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0036_hak_subjek_data.up.sql` |
+| SQL | `backend/db/queries/privacy.sql` -> `db/sqlc/privacy.sql.go` |
+| Backend | `internal/privacy/requests.go` (baru), `privacy.go` (anonimisasi menutup permintaan terbuka, mencabut WA), `export.go` (bagian `persetujuan`, `permintaan_data`), `handler.go`; `notify/preferences.go` (consent WA dalam transaksi), `notify/handlers.go` + `templates.go` (template `data_request_closed`); `recruitment/candidates.go` (consent pemberitahuan saat daftar); `settings/handler.go`; `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: 4 endpoint `/me`, 6 endpoint `/admin/privacy`, skema `DataSubjectRequest*`, `ConsentRecord` |
+| Frontend | `features/candidate/privacy.tsx` (`/akun/privasi`), `features/backoffice/privacyRequests.tsx` (antrean + detail), `lib/privacyLabels.ts`, tautan di `PublicLayout.tsx` dan bagian Talent pool |
+| Tes | `internal/app/data_subject_test.go` (`TestDataSubjectRequests`), `tests/e2e/privacy.spec.ts` (tes kedua) |
+| Dokumen | `docs/product/privacy.md`, `modules.md`, `assumptions.md`, `docs/handover/user-guide.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestDataSubjectRequests` (DB riil `ats_test`) | Lulus: email belum terverifikasi 409, duplikat 409, validasi 422, consent log 1/2/1 baris, HR berscope unit 403, versi basi 409, batal setelah diproses 409, unduhan 409 -> 200 -> 404 untuk kandidat lain, email `data_request_closed` terkirim, catatan manual tanpa verifikasi 422, tanda terlambat, penghapusan 422/409/ditolak lalu dipenuhi (anonim, uraian `[dihapus]`, permintaan lain ditolak, consent WA dicabut), consent log menolak UPDATE, pembekuan (sesi 401, login ditolak, 409 dua kali, aktif kembali, 409 akun anonim), 9 aksi audit ada |
+| `check-all.ps1 -SkipE2E` | 9/10 di putaran pertama (gofmt berkas test); sesudah `gofmt -w`: `gofmt -l` kosong. go vet, go test DB riil, build, typecheck + kontrak, lint, Vitest, build frontend lulus |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 79 lulus (6,2 menit) |
+| `test-upgrade.ps1 -FromRef origin/main` | Skema 29 -> 36, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4). Backfill consent di DB itu 0 baris: kandidat seed dibuat tanpa audit registrasi, jadi tidak ada persetujuan yang dikarang |
+
+### Catatan
+
+- Kandidat tanpa bukti registrasi di audit (data seed, impor lama) tampil "Belum pernah disetujui" untuk pemberitahuan privasi. Itu benar secara bukti; bila pelanggan punya bukti di luar sistem, dicatat manual oleh petugas, bukan diisi otomatis.
+- Jalur langsung **Anonimkan data** dan **Unduh data (JSON)** di back office tetap ada (penghapusan atas dasar lain, misalnya retensi atau perintah hukum).
+- Belum: uji manual UAT-21 oleh pemilik di peramban; teks final versi persetujuan WhatsApp dan tenggat 72 jam menunggu Legal (`assumptions.md`).
+
+---
+
+## Pengerjaan 27: Pekerjaan 2-10 bagian b, koreksi NIK berapproval empat mata (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang, di-commit `73b7a15` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas bagian a `2d908bd`). Migrasi `0037_koreksi_nik`; migrasi berikutnya `0038`. Menutup UAT-16 yang tertunda dari 2-2.
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| N1 | Koreksi = baris `nik_corrections` `pending -> approved/rejected/cancelled`, satu `pending` per kandidat (indeks unik parsial), `expectedVersion` | Pola sama dengan amandemen PTK dan offer; indeks unik menutup dobel klik tanpa lock tambahan |
+| N2 | Empat mata dijaga dua lapis: 409 `same_approver` di handler dan CHECK DB `decided_by <> requested_by` | Test membuktikan UPDATE langsung yang melanggar ditolak database |
+| N3 | NIK baru terenkripsi (kunci yang sama dengan `candidate_identities`) hanya selama `pending`; setelah diputus/dibatalkan ciphertext dan blind index dihapus, tersisa 4 digit terakhir lama/baru | Minimisasi: tabel koreksi bukan salinan kedua data identitas. CHECK `nik_corrections_sealed_pending` memaksanya |
+| N4 | Snapshot lamaran tidak diubah | Snapshot adalah bukti proses saat melamar; NIK berlaku dibaca dari `candidate_identities` (reveal dan profil) |
+| N5 | NIK milik akun lain ditolak `nik_in_use` saat mengajukan **dan** dicek lagi saat menyetujui (plus tangkap unique violation) | Tidak ada merge akun otomatis; dua akun ber-NIK sama = kasus verifikasi identitas manual (`identity_claims`) |
+| N6 | Jalur tanpa lamaran `/candidates/{id}/nik-corrections`, hanya scope seluruh organisasi; `application_id`/`unit_id` nullable (CHECK keduanya NULL bersamaan) | Akun yang NIK-nya bentrok saat daftar tidak punya identitas, sehingga apply 409 `identity_pending` dan tidak punya lamaran untuk dijadikan scope. Tanpa unit, hanya pemegang scope organisasi yang wajar memutus |
+| N7 | Disetujui = identitas diganti (atau dibuat bila belum ada) berstatus `verified`, klaim terbuka diselesaikan, evaluasi histori ulang (`OpenHistoryReview`) untuk lamaran aktif tanpa kasus bila NIK baru cocok eks-karyawan yang berbeda dari kecocokan lama; ringkasan di `reconciliation` | Koreksi NIK tidak boleh menjadi jalan menghindari pemeriksaan histori eks-karyawan |
+| N8 | `identity.correct` bawaan HR Admin (per unit); `identity.correct_approve` bawaan hanya Super Admin (trigger 0015), pelanggan memberikannya lewat peran kustom HR Manager | Sama dengan pola `hris.approve` dan `history.review_restricted` |
+| N9 | Email `nik_corrected` tanpa nilai NIK; audit `identity.correction_*` tanpa nilai NIK, hanya id koreksi, id lamaran, rekonsiliasi | Email dan audit bukan kanal untuk identifier pribadi |
+| N10 | Anonimisasi membatalkan koreksi menunggu dan mengosongkan alasan, bukti, 4 digit | Alasan dan bukti bisa memuat data pribadi |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0037_koreksi_nik.up.sql` |
+| SQL | `backend/db/queries/nik_corrections.sql` -> `db/sqlc/nik_corrections.sql.go`; `sqlc.yaml` (`json:"-"` untuk lima kolom rahasia) |
+| Backend | `internal/recruitment/nikcorrection.go` (baru), `approvals.go` (item antrean `nik_correction`), `auth/authz.go` (dua izin), `app/seed.go`, `app/router.go`, `notify/handlers.go` + `templates.go` (`nik_corrected`), `privacy/privacy.go` (anonimisasi) |
+| Kontrak | `contracts/openapi.yaml`: 7 operasi, skema `NikCorrection*`, `NikReconciliation`, `NikQueueDetail`, `kind: nik_correction` |
+| Frontend | `features/backoffice/nikCorrections.tsx` (baru, dipakai detail lamaran dan detail kandidat di Privasi data), `approvals.tsx` (`NikDecision`) |
+| Tes | `internal/app/nik_correction_test.go` (`TestNikCorrectionFourEyes`), `tests/e2e/nik-correction.spec.ts` |
+| Dokumen | `docs/product/privacy.md`, `modules.md`, `assumptions.md`, `authorization.md`, `docs/architecture/erd.md`, `docs/handover/user-guide.md`, `admin-manual.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestNikCorrectionFourEyes` (DB riil `ats_test`) | Lulus: recruiter 403; validasi NIK/alasan/bukti 422; NIK sama 422; NIK akun lain 409; pending ganda 409; item hanya di antrean pemutus yang sah (bukan pengaju, bukan HR berscope unit); HR memutus 403; versi basi 409; tolak tanpa catatan 422; setuju -> identitas `5199` `verified`, snapshot tetap `5101`, reveal NIK baru, kolom rahasia baris koreksi kosong, email `nik_corrected` terkirim; putus dua kali 409; pengaju memutus 409 `same_approver`; UPDATE langsung melanggar CHECK; rekonsiliasi eks-karyawan membuka Need Review (1 dari 1 lamaran); akun klaim (apply 409 `identity_pending`) dikoreksi lewat jalur kandidat, HR berscope unit 404, disetujui peran kustom HR Manager, klaim selesai, lalu bisa melamar; anonimisasi mengosongkan baris koreksi; audit tanpa nilai NIK |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (sqlc diff dijalankan terpisah) |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 80 lulus (5,9 menit), termasuk `nik-correction.spec.ts` |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Catatan
+
+- Kandidat tidak dapat mengajukan koreksi NIK sendiri dari portal (BRD: koreksi NIK lewat petugas sesudah memeriksa dokumen asli). Permintaan koreksi dari portal (bagian a) tetap jalan masuknya; petugas lalu mengajukan koreksi NIK dari detail lamaran.
+- Belum: uji manual UAT-16 oleh pemilik di peramban; siapa pemutus di pelanggan (Super Admin atau peran kustom HR Manager) dicatat di `assumptions.md`.
+
+---
+
+## Pengerjaan 28: Pekerjaan 2-10 bagian c, status penyedia email, kirim ulang, ringkasan per template (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang, di-commit `e55b33f` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas bagian b `73b7a15`). Migrasi `0038_status_email`; migrasi berikutnya `0039`. Menutup BRD 2.5 (status delivery, retry per kandidat), K-02 (kirim ulang per kandidat), K-09 (laporan delivery/bounce/complaint), UAT-11 (status tampak, retry berfungsi, histori tercatat).
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| C1 | `status` (hasil kirim ATS) dipisah dari `provider_status` (laporan penyedia), kolom baru nullable | Expand-only; binary lama tetap membaca `status` yang sama dan logika dedup/ambigu worker tidak berubah |
+| C2 | `provider_status` hanya naik peringkat (deferred < delivered < bounced < complaint), rincian di `email_delivery_events` append-only dengan dedup `external_id` | Webhook datang tidak berurutan dan bisa dikirim ulang penyedia; histori UAT-11 lengkap |
+| C3 | Webhook memakai `integration_clients` + kolom `purpose` dan prefiks token `atse_` | Tanpa rahasia baru di `.env`; token HRIS (berisi akses PII) tidak bisa mengirim event email dan sebaliknya; binary lama (rollback) hanya menerima `atsh_` sehingga token email tidak pernah membuka API HRIS |
+| C4 | Format event umum; adaptor format asli penyedia dibuat saat penyedia dipilih | Penyedia belum diputuskan pelanggan; pemetaan awal SES/Mailgun/Brevo di `docs/operations/email-deliverability.md`, ditandai wajib dicek ulang |
+| C5 | Kode bounce hanya disimpan bila berpola tanpa spasi dan `@`; dari teks diagnostik hanya kode SMTP diperluas | Teks diagnostik penyedia memuat alamat email penerima; tabel event append-only tidak boleh menyimpan PII yang tidak bisa dianonimkan |
+| C6 | Catat status manual (Super Admin) | Instalasi SMTP biasa tidak punya webhook; bounce datang sebagai DSN ke kotak pengirim |
+| C7 | Kirim ulang = event outbox `notify.resend`, worker menjalankan ulang handler event asal dengan ID baru dan penanda konteks sehingga hanya template itu yang dikirim; inbox dan WhatsApp tidak digandakan; alamat = email akun saat ini; baris baru `resend_of`/`resent_by` | Tidak menyimpan isi email (bisa memuat tautan/data pribadi); satu jalur render; dedup `processed_events` tetap berlaku |
+| C8 | Ditolak: template tautan sekali pakai, `pending`, kirim ulang sudah diantre, `complaint`, akun anonim | Tautan lama sudah tidak berlaku; mengirim ke pelapor spam merusak reputasi domain |
+| C9 | `deliveries.resend` (HR Admin per unit) untuk email kandidat dari detail lamaran; Komunikasi (`settings.manage`) untuk semua | "Retry per kandidat" BRD 2.5 dikerjakan HR, bukan hanya Super Admin |
+| C10 | Ringkasan per template + kanal dengan periode 7/30/90 hari (`days` 1..365) | K-09 meminta laporan delivery/bounce/complaint terukur per batch |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0038_status_email.up.sql` |
+| SQL | `backend/db/queries/email_status.sql` (baru), `hris.sql` (daftar klien per tujuan) |
+| Backend | `internal/notify/status.go` (baru: event penyedia, kirim ulang, nama template), `notify/handlers.go` (topik `notify.resend`, penanda konteks), `recruitment/email_status.go` (baru: webhook, riwayat + kirim ulang per lamaran), `recruitment/hris_integration.go` (klien per tujuan, `EmailEventsAuth`), `settings/email_status.go` (baru: ringkasan, rincian, catat manual, kirim ulang), `auth/authz.go`, `app/seed.go`, `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: 9 operasi, skema `CandidateDelivery`, `DeliverySummaryItem`, `DeliveryEvent`, skema keamanan `emailEventsToken`/`emailEventsBasic` |
+| Frontend | `features/backoffice/deliveries.tsx` (baru), `admin.tsx` (Komunikasi), `applications.tsx`, `hris.tsx` (`ClientsSection` berparameter, dipakai ulang) |
+| Tes | `internal/app/email_status_test.go` (`TestEmailDeliveryStatusAndResend`), `tests/e2e/email-status.spec.ts` |
+| Dokumen | `docs/operations/email-deliverability.md` (baru), `docs/product/modules.md`, `assumptions.md`, `authorization.md`, `docs/architecture/erd.md`, `docs/handover/user-guide.md`, `admin-manual.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestEmailDeliveryStatusAndResend` (DB riil `ats_test`) | Lulus: HR membuat token 403; token HRIS ke webhook 401 dan token email ke API HRIS 401; tanpa token 401; satu event tidak sah = 422 tanpa baris tercatat; delivered diterima; Basic auth; deferred terlambat tidak menurunkan status; duplikat dan `messageId` asing dihitung; bounce dari teks diagnostik tersimpan `5.1.1` tanpa alamat; riwayat email tanpa alamat, `canResend` HR true/recruiter false; recruiter kirim ulang 403; template verifikasi 409; email kandidat lain lewat lamaran ini 404; kirim ulang 202, ganda 409, sesudah worker baris baru `sent` ke alamat saat ini tanpa inbox ganda; kirim ulang dari baris kirim ulang merender event asal; catat manual HR 403, kode berisi spasi/@ 422, complaint menghentikan kirim ulang (409); rincian 4 event; ringkasan per template; UPDATE event ditolak; audit ada. `TestHRIS*` tetap lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (sqlc diff dijalankan terpisah) |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 81 lulus (6,3 menit), termasuk `email-status.spec.ts` (token dibuat lewat UI, webhook bounce, status tampil di Komunikasi dan detail lamaran, HR kirim ulang) dan `hris.spec.ts` (komponen token dipakai ulang) |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Catatan
+
+- Adaptor format asli penyedia belum dibuat (penyedia belum dipilih). Sampai itu, webhook butuh relay kecil yang memetakan format penyedia ke format umum; pemetaan awal di dokumen operasional.
+- Fallback SMS/WhatsApp untuk pengingat H-1 (K-02) tetap opsional dan di luar bagian ini; WhatsApp yang ada tidak dikirim ulang dari tombol ini.
+- Belum: uji manual UAT-11 oleh pemilik dengan penyedia nyata; SPF/DKIM/DMARC dikerjakan TI pelanggan.
+
+---
+
+## Pengerjaan 29: Pekerjaan 2-10 bagian d, talent pool untuk staf dan pengumuman lewat email/WhatsApp (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang, di-commit `2df792c` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas bagian c `e55b33f`). Migrasi `0039_talent_pool_pengumuman`; migrasi berikutnya `0040`. Menutup sisa BRD 7.5 dan UAT-23 (talent pool dapat dimanfaatkan, tetap atas persetujuan terpisah) dan BRD 2.1/2.5 (pengumuman dikirim lewat email sebagai kanal utama).
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| D1 | Daftar talent pool terlihat oleh `talentpool.use` berscope apa pun; undangan hanya ke lowongan dalam scope | Teks persetujuan `2026-11-v1` menyebut "tim rekrutmen organisasi ini", jadi pool adalah objek tingkat organisasi; lowongan tetap dijaga scope |
+| D2 | Data tampil minimal (nama, kota, jenjang, ringkasan lamaran), tanpa NIK/email/telepon; kontak hanya lewat undangan sistem | Minimisasi data; undangan tercatat dan email berasal dari alamat akun |
+| D3 | `talentpool.use` untuk HR Admin dan Recruiter | Recruiter yang paling sering mencari kandidat; pelanggan dapat mencabutnya dari peran |
+| D4 | Pencarian diaudit (filter + jumlah hasil, tanpa nama), undangan diaudit | Akses ke data pribadi dapat ditelusuri tanpa menulis data pribadi ke audit |
+| D5 | Persetujuan, lowongan, dan status akun diperiksa ulang di worker sebelum kirim | Mencabut persetujuan atau menutup lowongan sesudah undangan diantre tidak menghasilkan pesan |
+| D6 | Satu undangan per kandidat per lowongan (`UNIQUE`), append-only | Mencegah spam ke kandidat; bukti kontak tidak dapat diubah |
+| D7 | Pengumuman dikirim hanya ke kandidat dengan lamaran **berjalan** pada sasaran, dipilih saat terbit (`notify`), sekali | Mengirim ke semua akun terdaftar butuh persetujuan pemasaran terpisah; hubungan lamaran yang berjalan adalah dasar pemrosesan yang jelas |
+| D8 | Satu event outbox per penerima lewat satu `INSERT ... SELECT` di transaksi terbit, `available_at = max(now, visible_from)` | Atomik dengan terbit; retry dan dedup per penerima memakai jalur worker yang ada; pengumuman terjadwal tidak terkirim lebih awal |
+| D9 | Worker melewati pengumuman yang ditarik/kedaluwarsa | Penarikan menghentikan pesan yang belum terkirim; email yang sudah terkirim tidak dapat ditarik (dinyatakan di UI) |
+| D10 | Template `announcement` memakai placeholder baru `{{isi}}`; WhatsApp hanya ringkas + tautan | Isi panjang tidak cocok untuk WhatsApp; teks tetap polos |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0039_talent_pool_pengumuman.up.sql` |
+| SQL | `backend/db/queries/talentpool_staff.sql` (baru) |
+| Backend | `internal/recruitment/talentpool_staff.go` (baru), `recruitment/announcements.go` (`notify` saat terbit), `internal/notify/broadcast.go` (baru), `notify/handlers.go` (template, `candidateNotice`), `notify/whatsapp.go`, `notify/templates.go`, `auth/authz.go`, `app/seed.go`, `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: 2 operasi baru, `notify` pada terbit, skema `TalentPoolMember`, `TalentPoolInvitation`, `Announcement.notifiedAt/notifiedCount` |
+| Frontend | `features/backoffice/talentPool.tsx` (baru), `announcements.tsx` (dialog terbit), `routes.tsx` (menu Talent pool) |
+| Tes | `internal/app/talentpool_broadcast_test.go` (`TestTalentPoolStaffSearchAndInvite`, `TestAnnouncementEmailBroadcast`), `tests/e2e/talent-pool.spec.ts`, `announcement.spec.ts` (dialog terbit) |
+| Dokumen | `docs/product/modules.md`, `assumptions.md`, `authorization.md`, `privacy.md`, `docs/architecture/erd.md`, `docs/handover/user-guide.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestTalentPoolStaffSearchAndInvite` (DB riil `ats_test`) | Lulus: examiner dan kandidat 403; anggota = opt-in terakhir (yang mencabut dan yang tidak pernah setuju tidak tampil); hasil tanpa email/NIK/telepon; lamaran terakhir dan jenjang benar; filter track, jenjang, kata kunci; `%` diperlakukan harfiah; validasi track/jenjang 422; undangan ke lowongan unit lain 422, lowongan ditutup 409 `job_not_open`, sudah melamar 409, bukan anggota 404, ganda 409; recruiter TI hanya ke lowongannya; persetujuan dicabut sebelum worker = undangan tidak terkirim; email + inbox undangan; `invitedJobIds`; audit cari dan undang; UPDATE undangan ditolak |
+| `TestAnnouncementEmailBroadcast` | Lulus: sasaran lowongan hanya pelamar aktif (yang menarik lamaran dan pelamar lowongan lain tidak), `notifiedCount` = jumlah pelamar aktif, inbox memuat isi; sasaran track; tanpa `notify` tidak diantre; terjadwal tertahan sampai waktu tampil; ditarik sebelum worker tidak terkirim; audit memuat jumlah penerima |
+| Test lama pengumuman/talent pool/status email | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`, `TestTalentPoolConsent`, `TestEmailDeliveryStatusAndResend` tetap lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (2026-12-03, run ulang); run pertama gagal di TestDefaultTemplatesValid karena SampleVars belum memuat placeholder isi, sudah diperbaiki |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 82 lulus (6,4 menit), termasuk `talent-pool.spec.ts` (cari, undang, email undangan terkirim; pengumuman lowongan dengan kirim email sampai ke pelamar) |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Catatan
+
+- Email yang sudah terkirim tidak dapat ditarik; penarikan hanya menghentikan pesan yang belum terkirim.
+- Pengumuman ke seluruh akun terdaftar (bukan pelamar aktif) sengaja tidak disediakan; butuh dasar persetujuan pemasaran yang diputuskan pelanggan.
+- Belum: uji manual UAT-23 oleh pemilik; masa simpan data talent pool menunggu keputusan pelanggan (`privacy.md`).
+
+---
+
+## Pengerjaan 30: Pekerjaan 2-10 bagian e, SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT (2026-12-03, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian d (`2df792c`), **belum di-commit**. Tanpa migrasi; migrasi berikutnya tetap `0040`. Bagian terakhir Pekerjaan 2-10. Menutup BRD 7.3 (dependency scanning, secret management, patching, kesiapan VAPT), K-29 (SBOM), K-30 (kriteria VAPT dan defect closure), K-31 (pengungkapan seluruh komponen dan lisensi).
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| E1 | SBOM CycloneDX 1.5 dibuat oleh `ops/tools/dependency-inventory.mjs` yang sudah ada, dari daftar komponen yang sama dengan `dependencies.md` | Satu sumber, Markdown dan SBOM tidak bisa berbeda; tanpa biner tambahan (`syft`, `cyclonedx-gomod`) yang harus diunduh dan dipelihara |
+| E2 | Komponen Go = `go list -deps` target linux/amd64 dengan CGO mati (sama dengan `build-release.sh`), termasuk `std`; hash dari `go.sum` (h1), hash npm dari `integrity` lockfile | SBOM menggambarkan yang benar-benar terhubung ke artefak rilis, bukan seluruh grafik modul |
+| E3 | Setiap tarball rilis memuat `sbom.cdx.json` miliknya (`build-release.sh`); salinan di `docs/handover/` adalah potret saat serah terima | Pelanggan dan penguji VAPT menerima SBOM yang cocok dengan biner yang dijalankan |
+| E4 | Pemindai rahasia sendiri (`ops/tools/secret-scan.mjs`, 13 pola berkeyakinan tinggi, `--history`, `--self-test`) dipasang di `check-all.ps1` | `gitleaks` tidak ada di mesin ini; pola sempit tanpa positif palsu lebih berguna sebagai gerbang daripada pola umum yang bising. Keluaran hanya lokasi + panjang + 8 hex SHA-256, nilai tidak pernah tercetak |
+| E5 | DSN ke database lokal sekali pakai (`localhost`, nama berakhiran `_test/_e2e/_load/_dev`) = peringatan, bukan gagal | Rahasia dev yang tidak berlaku di server mana pun, berkasnya milik Developer 1; tetap terlihat dan masuk register (INT-10) |
+| E6 | Semua kerentanan Go yang terjangkau dan semua temuan npm produksi ditutup sekarang dengan versi perbaikan minimum: `toolchain go1.26.11` (tetap seri 1.26), pgx v5.9.2, x/net v0.62.0 (ikut x/crypto v0.58.0), react-router 7.18.7 | K-30: Critical/High wajib ditutup sebelum go-live; kenaikan patch/minor dibuktikan gerbang penuh. `go get` per modul, bukan `go mod tidy` (mengubah `asynq // indirect`) |
+| E7 | Alat pengembangan: yang bisa diperbaiki dalam seri yang sama dinaikkan (vite 6.4.6, vitest 3.2.7, `npm audit fix` untuk cross-spawn); yang butuh major (vitest 5, Playwright 1.65, Tailwind/tar, typescript-eslint) masuk register INT-06 sampai INT-08 dengan target sebelum go-live | Tidak ikut artefak rilis; mengubah alat bersama tanpa kesepakatan Developer 1 berisiko memecah E2E/Vitest kedua developer |
+| E8 | `govulncheck` dan `npm audit` tidak dimasukkan ke `check-all.ps1`, tetapi wajib sebelum setiap rilis dan sebelum VAPT (kriteria masuk) | Keduanya butuh internet dan hasilnya berubah setiap hari mengikuti basis data kerentanan; check-all harus deterministik dan bisa offline |
+| E9 | Inventaris memuat komponen yang dipasang terpisah (PostgreSQL, Nginx, Valkey/Redis, ClamAV, Poppler, Tesseract, LibreOffice, Ollama, SMTP, WhatsApp) | K-31 meminta seluruh runtime/service diungkap. Redis 8 (dipakai skrip dev) berlisensi RSALv2/SSPLv1/AGPLv3; disarankan Valkey (BSD-3-Clause) untuk produksi, diserahkan ke Legal |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Alat | `ops/tools/dependency-inventory.mjs` (SBOM + komponen eksternal), `ops/tools/secret-scan.mjs` (baru) |
+| Gerbang dan rilis | `ops/windows/check-all.ps1` (pindai rahasia), `ops/linux/build-release.sh` (SBOM di tarball) |
+| Dependency | `backend/go.mod`, `backend/go.sum`, `frontend/package.json`, `frontend/package-lock.json` |
+| Dokumen | `docs/handover/vapt-readiness.md` (ditulis ulang: aturan main, lingkup termasuk API bertoken, akun uji seed, checklist 2-x, kriteria masuk/keluar K-30, target perbaikan per severity, register, pindai internal, cara mengulang), `docs/handover/sbom.cdx.json` (baru), `docs/handover/dependencies.md` (dibangkitkan ulang), `known-issues.md`, `handover.md`, `docs/security/asvs-mapping.md` (A06), `docs/operations/windows-dev.md`, `README.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-03)
+
+| Gerbang | Hasil |
+|---|---|
+| `govulncheck` v1.10.0 (DB 2026-11-24), GOOS=linux dan windows | Sebelum: 34 kerentanan terjangkau (33 melibatkan stdlib go1.26.0, 7 x/net, 1 pgx). Sesudah: 0 terjangkau, 0 di paket yang diimpor, 1 di modul yang tidak diimpor (x/crypto GO-2026-5932, perbaikan belum dirilis) |
+| `npm audit --omit=dev` | Sebelum 1 High (react-router), sesudah 0 |
+| `npm audit` (semua) | 16 menjadi 13 (2 Critical, 3 High, 8 Moderate), seluruhnya alat pengembangan, ditriase INT-06 sampai INT-08 |
+| `secret-scan.mjs --self-test` | Lulus: 13 aturan terdeteksi, 6 placeholder diabaikan, DSN lokal = peringatan |
+| `secret-scan.mjs` dan `--history` (82 commit, semua ref) | Bersih; 3 peringatan DSN lokal (INT-10). Dua temuan awal adalah placeholder (`user:pass` di komentar, `sandi-aplikasi-16-karakter` di panduan; dicocokkan lewat hash, nilai tidak dicetak) |
+| SBOM | 91 komponen (Go 42 termasuk `std` go1.26.11, npm 49), semua berlisensi SPDX, 90 berhash; mode `--sbom` untuk rilis tidak menyentuh dokumen |
+| Frontend sesudah kenaikan | typecheck, lint, Vitest 66/66, build lulus |
+| `check-all.ps1 -SkipE2E` (termasuk pindai rahasia) | 11/11 lulus (termasuk pindai rahasia) |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 82 lulus (6,3 menit; run pertama 81 lulus + 1 gagal: test pertama suite, admin.spec.ts, email verifikasi melewati batas tunggu 15 detik saat stack baru menyala; spec itu diulang sendiri 3 kali lulus, lalu suite penuh diulang dan lulus semua) dengan pgx v5.9.2, go1.26.11, react-router 7.18.7 |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Untuk Developer 1
+
+- `backend/go.mod` kini memuat `toolchain go1.26.11`: build pertama mengunduh toolchain itu otomatis (sekitar 70 MB); mesin tanpa internet memasang go1.26.11 langsung.
+- `react-router` 7.18.7, `vite` 6.4.6, `vitest` 3.2.7 berlaku juga untuk modul ujian; seluruh spec ujian ada di Playwright penuh yang lulus.
+- Usulan paket pembaruan alat pengembangan bersama sebelum go-live (INT-06 sampai INT-08): vitest 5, Playwright 1.65 (unduh ulang browser), Tailwind 4 terbaru, typescript-eslint 8.74. Juga INT-10: nilai bawaan DSN di `frontend/playwright.config.ts` dan `tests/load/run-load.ps1` diganti variabel wajib. Keduanya menunggu kesepakatan karena mengubah alur kerja bersama.
+
+### Catatan
+
+- SBOM belum divalidasi dengan validator skema resmi CycloneDX (tidak terpasang); skrip memeriksa struktur minimal (purl unik dan berformat, versi terisi). Validasi resmi: `cyclonedx validate --input-file sbom.cdx.json` di mesin pelanggan.
+- Hasil pindai kerentanan berlaku untuk tanggal pindai; pindai diulang tiap rilis (`vapt-readiness.md` bagian 9).
+- Belum: VAPT oleh pihak ketiga (butuh staging, Pekerjaan 2-1).
+
+---
+
+## Pengerjaan 31: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

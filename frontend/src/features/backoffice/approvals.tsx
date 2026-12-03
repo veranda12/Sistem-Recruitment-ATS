@@ -19,6 +19,7 @@ const kindLabel: Record<Item["kind"], string> = {
   history_review: "Need Review",
   objection: "Keberatan",
   offer: "Offering",
+  nik_correction: "Koreksi NIK",
 };
 
 /** Status SLA berteks (bukan warna saja). now = jam server dari respons agar tidak bergantung jam perangkat. */
@@ -85,7 +86,7 @@ function QueueRow({ it, now, onDone }: { it: Item; now: string; onDone: () => vo
         <span className="text-sm text-ink-2">{kindLabel[it.kind]}</span>
       </div>
       <p className="mt-1 font-semibold">
-        {it.kind === "application" || it.kind === "history_review" || it.kind === "offer" ? (
+        {it.kind === "application" || it.kind === "history_review" || it.kind === "offer" || (it.kind === "nik_correction" && it.applicationId) ? (
           <Link to={`/staf/lamaran/${it.kind === "application" ? it.id : it.applicationId}`} className="text-primary hover:underline">
             {it.subtitle} · {it.title}
           </Link>
@@ -104,7 +105,52 @@ function QueueRow({ it, now, onDone }: { it: Item; now: string; onDone: () => vo
       </p>
       {delegated.length > 0 ? <p className="mt-1 text-sm">Dapat Anda putuskan atas nama: {delegated.map((c) => c.name).join(", ")} (delegasi)</p> : null}
       {(it.kind === "requisition" || it.kind === "requisition_amendment") && it.capacities.length > 0 ? <RequisitionDecision it={it} onDone={onDone} /> : null}
+      {it.kind === "nik_correction" && it.nikCorrection ? <NikDecision it={it} d={it.nikCorrection} onDone={onDone} /> : null}
     </li>
+  );
+}
+
+/** Koreksi NIK (2-10b): diputus orang lain selain pengaju. NIK lengkap tidak pernah dikirim ke peramban. */
+function NikDecision({ it, d, onDone }: { it: Item; d: Schemas["NikQueueDetail"]; onDone: () => void }) {
+  const toast = useToast();
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const act = async (action: "approve" | "reject") => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const out = await post<{ reconciliation: Schemas["NikReconciliation"] }>(`/nik-corrections/${it.id}/${action}`, { expectedVersion: it.version, note });
+      const opened = out.reconciliation.reviewsOpened ?? 0;
+      toast(
+        "success",
+        action === "reject" ? "Koreksi NIK ditolak." : opened > 0 ? `Koreksi NIK disetujui. NIK baru cocok data eks-karyawan; ${opened} lamaran masuk Need Review.` : "Koreksi NIK disetujui.",
+      );
+      onDone();
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <p className="text-sm">
+        NIK {d.oldNikMasked} menjadi <span className="font-semibold">{d.newNikMasked}</span> · diajukan {d.requestedByName}
+      </p>
+      <p className="text-sm">Alasan: {d.reason}</p>
+      <p className="text-sm">Bukti diperiksa: {d.evidenceNote}</p>
+      {err ? <Alert tone="danger">{Object.values(err.fieldErrors)[0] ?? err.message}</Alert> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input aria-label={`Catatan keputusan untuk ${it.title}`} className="max-w-xs" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan (wajib bila menolak)" />
+        <Button variant="primary" busy={busy} onClick={() => act("approve")}>
+          Setujui koreksi
+        </Button>
+        <Button busy={busy} onClick={() => act("reject")}>
+          Tolak
+        </Button>
+      </div>
+    </div>
   );
 }
 

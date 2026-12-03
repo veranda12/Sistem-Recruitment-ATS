@@ -4,6 +4,8 @@ import { fmtDateTime } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
+import { DeliveryActions, DeliverySummarySection, ProviderStatus, sendStatusLabel } from "./deliveries";
+import { ClientsSection } from "./hris";
 
 type Assignment = { id: string; roleKey: string; roleName: string; unitName: string | null; jobTitle: string | null };
 type User = { id: string; email: string; displayName: string; status: string; lastActivity: string; assignments: Assignment[] };
@@ -437,14 +439,26 @@ export function AuditPage() {
   );
 }
 
-type Delivery = { id: string; channel: string; templateKey: string; toName: string | null; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null };
+type Delivery = {
+  id: string;
+  channel: string;
+  templateKey: string;
+  toName: string | null;
+  status: string;
+  providerStatus: string | null;
+  bounceCode: string | null;
+  resendOf: string | null;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+};
 type Dead = { id: string; topic: string; attempts: number; lastError: string | null; createdAt: string };
 
 export function CommsPage() {
   const q = useQuery<{ deliveries: Delivery[]; dead: Dead[]; outbox: { pending: number; dead: number; oldestPendingSeconds: number } }>("/admin/deliveries");
   const toast = useToast();
   const { can } = useSession();
-  const status: Record<string, string> = { pending: "Menunggu", sent: "Terkirim", failed: "Gagal, akan dicoba lagi", ambiguous: "Perlu rekonsiliasi" };
   return (
     <div className="max-w-6xl">
       <PageHeader title="Komunikasi dan antrean" actions={<Button onClick={q.reload}>Perbarui</Button>} />
@@ -484,6 +498,7 @@ export function CommsPage() {
                 </ul>
               </section>
             ) : null}
+            <DeliverySummarySection />
             <h2 className="mb-2 text-[18px]">Riwayat pengiriman email</h2>
             {q.data.deliveries.length === 0 ? (
               <p className="text-ink-2">Belum ada pengiriman.</p>
@@ -495,8 +510,10 @@ export function CommsPage() {
                       <th scope="col" className="py-2 pr-3">Waktu</th>
                       <th scope="col" className="py-2 pr-3">Penerima</th>
                       <th scope="col" className="py-2 pr-3">Template</th>
-                      <th scope="col" className="py-2 pr-3">Status</th>
-                      <th scope="col" className="py-2">Keterangan</th>
+                      <th scope="col" className="py-2 pr-3">Hasil kirim</th>
+                      <th scope="col" className="py-2 pr-3">Status penyedia</th>
+                      <th scope="col" className="py-2 pr-3">Keterangan</th>
+                      <th scope="col" className="py-2">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -508,16 +525,36 @@ export function CommsPage() {
                           {d.templateKey}
                           {d.channel === "whatsapp" ? <span className="ml-1 text-[13px] text-ink-2">(WhatsApp)</span> : null}
                         </td>
-                        <td className="py-2 pr-3">{status[d.status] ?? d.status}</td>
-                        <td className="py-2">
+                        <td className="py-2 pr-3">{sendStatusLabel[d.status] ?? d.status}</td>
+                        <td className="py-2 pr-3">{d.channel === "email" ? <ProviderStatus status={d.providerStatus} code={d.bounceCode} /> : "-"}</td>
+                        <td className="py-2 pr-3">
                           {d.attempts} percobaan{d.lastError ? ` · ${d.lastError}` : ""}
+                          {d.resendOf ? " · kirim ulang" : ""}
                         </td>
+                        <td className="py-2">{can("settings.manage") ? <DeliveryActions d={d} onDone={q.reload} /> : null}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
+            {can("credentials.manage") ? (
+              <div className="mt-8">
+                <ClientsSection
+                  path="/admin/email-event-clients"
+                  headingId="h-token-email"
+                  title="Token webhook status email"
+                  intro={
+                    <>
+                      Penyedia email (atau relay) mengirim status ke <code>POST /api/v1/integrations/email-events</code> dengan header{" "}
+                      <code>Authorization: Bearer</code> atau Basic (sandi = token). Format dan pemetaan per penyedia: dokumen operasional. Token hanya tampil sekali.
+                    </>
+                  }
+                  nameHint="Mis. Webhook penyedia email produksi."
+                  revokeNote="Webhook yang memakai token ini langsung ditolak. Tidak dapat dibatalkan; buat token baru bila perlu."
+                />
+              </div>
+            ) : null}
           </>
         ) : null}
       </PageState>

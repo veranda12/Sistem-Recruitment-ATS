@@ -440,6 +440,8 @@ var Specs = map[string]settingSpec{
 	"history.review_sla_hours.MERAH":  {"SLA Restricted Review Merah (jam)", intRange(1, 720)},
 	// Tenggat penanganan keberatan kandidat (BRD 4.5), bawaan 14 hari.
 	"objection.sla_days": {"Tenggat penanganan keberatan kandidat (hari)", intRange(1, 30)},
+	// Tenggat penanganan permintaan hak subjek data (BRD 7.5), bawaan 72 jam (privacy.DefaultDueHours). *Keputusan* Legal.
+	"privacy.dsar_due_hours": {"Tenggat penanganan permintaan hak subjek data (jam)", intRange(24, 720)},
 }
 
 // GET /admin/settings

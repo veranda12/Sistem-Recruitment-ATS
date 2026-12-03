@@ -25,7 +25,8 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Akses | `announcements.manage` (HR Admin, Super Admin). Sasaran `all`/`track` boleh oleh pemegang izin berscope apa pun; sasaran lowongan wajib lowongan dalam scope (di luar scope = 422 saat membuat, 404 saat mengubah, tidak tampil di daftar staf) |
 | Validasi | Judul 3 sampai 200, isi 1 sampai 5000 karakter (teks polos, dirender sebagai teks React tanpa HTML), track dari allowlist, lowongan milik organisasi; alasan tarik 5 sampai 500 |
 | Bersamaan | Ubah, terbit, tarik memakai `version` (basi = 409 `stale_version`); baris di-lock `FOR UPDATE`. Daftar portal memakai cache publik 30 detik (diinvalidasi saat ubah/terbit/tarik); pengumuman terjadwal muncul paling lambat ±30 detik setelah waktunya |
-| Tes | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`; E2E `announcement.spec.ts` |
+| Kirim lewat email/WhatsApp (2-10d) | Saat *Terbitkan*, pilihan `notify` mengantre satu event `announcement.published` per kandidat dengan lamaran **berjalan** pada sasaran (lowongan itu / lowongan bertrack itu / semua lowongan), akun aktif, tidak dibekukan atau dianonimkan. Event tersedia mulai `visible_from`; worker memeriksa ulang status (ditarik/kedaluwarsa = tidak dikirim). Email + inbox portal + WhatsApp bagi yang setuju; template `announcement` (placeholder `{{isi}}`). `announcements.notified_at/notified_count` (0039), hanya sekali per pengumuman |
+| Tes | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`, `TestAnnouncementEmailBroadcast`; E2E `announcement.spec.ts`, `talent-pool.spec.ts` |
 
 ## Akun dan profil
 
@@ -50,7 +51,19 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Bersamaan | Baris user di-lock `FOR UPDATE`; nilai sama dengan status sekarang tidak menambah riwayat (idempoten) |
 | Privasi | Ekspor permintaan akses memuat bagian `talent_pool`; anonimisasi menambah baris `opted_in=false, source='erasure'` bila sedang setuju, riwayat lama tetap |
 | Tes | `TestTalentPoolConsent`; E2E `announcement.spec.ts` (masuk lalu cabut, bertahan setelah muat ulang) |
-| Belum | Pencarian/pemanfaatan talent pool oleh staf (paket tersendiri) |
+
+### Talent pool untuk staf (pekerjaan 2-10 bagian d, BRD 7.5, UAT-23)
+
+| Aspek | Isi |
+|---|---|
+| Layar | `/staf/talent-pool`: cari (nama/kota, pernah melamar track, pendidikan minimal), daftar maks 100 terbaru bergabung, *Undang melamar* ke lowongan tayang |
+| Anggota | Kandidat dengan persetujuan terakhir opt-in, akun aktif, tidak dibekukan, tidak dianonimkan. Mencabut persetujuan = langsung hilang dari daftar, dan undangan yang masih antre tidak terkirim |
+| Data tampil | Nama, kota, jenjang tertinggi, waktu bergabung, jumlah lamaran, lamaran terakhir (judul, status, tanggal), lowongan yang sudah diundang. Tanpa NIK, email, telepon, alamat, isi CV |
+| Data | `talent_pool_invitations` (0039, append-only, `UNIQUE(job_id, user_id)`); event `talentpool.invited` -> template `talent_pool_invite` (email + inbox + WhatsApp bila setuju) |
+| Akses | `talentpool.use` (HR Admin, Recruiter, Super Admin). Daftar: scope apa pun (persetujuan kandidat berlaku untuk tim rekrutmen organisasi). Undangan: lowongan dalam scope izin itu (di luar scope 422 `jobId`), lowongan tayang dan belum ditutup (409 `job_not_open`), belum melamar (409 `already_applied`), belum diundang (409 `already_invited`), anggota pool (404) |
+| Audit | `talentpool.search` (filter dan jumlah hasil, tanpa nama), `talentpool.invite` (kandidat, lowongan) |
+| API | `GET /staff/talent-pool?q=&track=&minEducation=`, `POST /staff/talent-pool/{userId}/invitations` |
+| Tes | `TestTalentPoolStaffSearchAndInvite`; E2E `talent-pool.spec.ts` |
 
 ## ATS (requisition, lowongan, lamaran, interview, keputusan)
 
@@ -322,6 +335,42 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Tes | Unit `TestFillStats`, `TestDaysBetweenOrgZone`; `TestMPPReportCountsAndFilters`, `TestMPPReportFillTimeTotalsAndExport`, `TestMPPReportScopeAndTimezone`; E2E `mpp.spec.ts` |
 | Catatan kontrak | `GET /reports/mpp` dan `POST /reports/exports` kini ada di `openapi.yaml`; `GET /reports/recruitment`, `GET /reports/exports`, `/link`, `/download` masih belum (celah lama) |
 
+### Hak subjek data, consent log, pembekuan akun (pekerjaan 2-10 bagian a, BRD 7.5, UAT-21, K-06)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Kandidat: `/akun/privasi` (*Privasi dan data saya*: status + riwayat persetujuan, ajukan/batalkan permintaan, tanggapan, unduh salinan). Staf `/staf/privasi`: antrean permintaan, detail kandidat (permintaan, consent log, bekukan/aktifkan kembali), catat permintaan dari kanal lain |
+| Data | `data_subject_requests` (jenis, uraian, kanal, metode + catatan verifikasi, status, hasil, tanggapan, penangan, tenggat, `export_until`, `version`), satu terbuka per jenis per kandidat; `consent_events` append-only (`privacy_notice`, `whatsapp`; backfill dari audit registrasi dan opt-in WhatsApp); `users.frozen_at/frozen_reason`. Migrasi `0036_hak_subjek_data` |
+| Aturan | Pengajuan portal wajib email terverifikasi; catatan manual wajib catatan verifikasi; mulai/tutup dengan `expectedVersion`; tenggat `privacy.dsar_due_hours` (bawaan 72); penghapusan hanya dipenuhi seluruhnya dan menjalankan anonimisasi di transaksi yang sama (lamaran aktif/legal hold = 409); akses dipenuhi = unduhan mandiri 7 hari (diaudit `privacy.export`); pembekuan mencabut sesi, login ditolak |
+| Notifikasi | Email `data_request_closed` (subjek + tautan halaman privasi, tanpa isi tanggapan) saat ditutup, kecuali penghapusan |
+| Akses | `privacy.manage` scope organisasi (bawaan Super Admin); kandidat hanya miliknya (permintaan milik orang lain = 404). Batas laju 10/menit per akun untuk pengajuan dan unduhan |
+| API | `GET /me/privacy`, `POST /me/data-requests`, `POST /me/data-requests/{id}/cancel`, `GET /me/data-requests/{id}/export`, `GET /admin/privacy/candidates/{id}`, `POST /admin/privacy/candidates/{id}/requests|freeze`, `GET /admin/privacy/requests`, `POST /admin/privacy/requests/{id}/start|complete|reject` |
+| Tes | Integrasi `TestDataSubjectRequests`; E2E `privacy.spec.ts` (permintaan akses dari portal sampai unduh salinan) |
+
+### Koreksi NIK berapproval (pekerjaan 2-10 bagian b, BRD 4.1, UAT-16, K-06)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Detail lamaran staf: bagian *Koreksi NIK* (riwayat, *Ajukan koreksi NIK*, *Batalkan koreksi*). `/staf/privasi` -> kandidat: bagian yang sama untuk akun tanpa lamaran. Antrean `/staf/persetujuan`: jenis *Koreksi NIK* dengan NIK tersamar lama/baru, alasan, bukti, *Setujui koreksi* / *Tolak* |
+| Data | `nik_corrections` (NIK baru terenkripsi + blind index hanya selama `pending`, 4 digit terakhir lama/baru, alasan, bukti, pengaju, pemutus, catatan, `reconciliation` jsonb, `version`); satu `pending` per kandidat (indeks unik parsial) |
+| Aturan | Pemutus bukan pengaju (CHECK DB + 409 `same_approver`); `expectedVersion` (409 `stale_version`); NIK sama dengan yang tercatat 422; NIK milik akun lain 409 `nik_in_use` (dicek saat mengajukan dan lagi saat menyetujui); sudah diputus 409 `correction_closed`; akun anonim 409. Snapshot lamaran tidak diubah. Disetujui = identitas diganti/dibuat (`verified`), klaim terbuka diselesaikan, evaluasi histori ulang untuk lamaran aktif tanpa kasus bila NIK baru cocok eks-karyawan. Anonimisasi membatalkan koreksi menunggu dan menghapus alasan/bukti/4 digit |
+| Notifikasi | Email `nik_corrected` ke kandidat saat disetujui (tanpa nilai NIK) |
+| Akses | Mengajukan/membatalkan `identity.correct` (HR Admin per unit); memutus `identity.correct_approve` (bawaan Super Admin, atau peran kustom). Jalur lamaran: lamaran di luar scope 404, tanpa izin 403. Jalur kandidat (`/candidates/{id}`): hanya scope seluruh organisasi, selain itu 404 |
+| API | `GET/POST /applications/{id}/nik-corrections`, `GET/POST /candidates/{id}/nik-corrections`, `POST /nik-corrections/{id}/approve|reject|cancel`; item antrean `kind: nik_correction` di `GET /approvals/queue` |
+| Tes | Integrasi `TestNikCorrectionFourEyes`; E2E `nik-correction.spec.ts` |
+
+### Status pengiriman email dan kirim ulang (pekerjaan 2-10 bagian c, BRD 2.5, K-02, K-09, UAT-11)
+
+| Aspek | Isi |
+|---|---|
+| Layar | Detail lamaran staf: *Riwayat email* (template, hasil kirim, status penyedia + kode, *Kirim ulang*). `/staf/komunikasi`: *Ringkasan per template* (7/30/90 hari), kolom status penyedia, aksi *Kirim ulang*, *Catat status*, *Rincian*, dan *Token webhook status email* |
+| Data | `email_deliveries.provider_status` (deferred < delivered < bounced < complaint, hanya naik), `provider_status_at`, `bounce_code`, `resend_of`, `resent_by`; `email_delivery_events` append-only (sumber webhook/manual, dedup per `external_id`); `integration_clients.purpose` (`hris`/`email_events`) |
+| Aturan | Webhook semua-atau-tidak per kiriman (maks 100); `messageId` asing dihitung, bukan galat; kode tanpa spasi dan tanpa `@` (teks diagnostik diambil kode SMTP-nya saja). Kirim ulang = event `notify.resend`, dirender dari event asal ke alamat akun saat ini, tanpa menggandakan inbox/WhatsApp; ditolak untuk template tautan sekali pakai, `pending`, kirim ulang yang sudah diantre, `complaint`, akun anonim |
+| Akses | Riwayat email: `applications.read` dalam scope (tanpa isi dan alamat). Kirim ulang per kandidat: `deliveries.resend` (HR Admin per unit). Komunikasi, catat status, kirim ulang apa pun: `settings.manage`. Token webhook: `credentials.manage`. Webhook: token `atse_` (Bearer atau Basic), terpisah dari token HRIS `atsh_` |
+| API | `POST /integrations/email-events`, `GET /applications/{id}/deliveries`, `POST /applications/{id}/deliveries/{deliveryId}/resend`, `GET /admin/deliveries/summary`, `GET/POST /admin/deliveries/{id}/events`, `POST /admin/deliveries/{id}/resend`, `GET/POST /admin/email-event-clients`, `POST /admin/email-event-clients/{id}/revoke` |
+| Operasional | `docs/operations/email-deliverability.md` (SPF/DKIM/DMARC, format webhook, pemetaan penyedia, gejala) |
+| Tes | Integrasi `TestEmailDeliveryStatusAndResend`; E2E `email-status.spec.ts` |
+
 ## Akses, komunikasi, pengaturan
 
 | Aspek | Isi |
@@ -329,5 +378,5 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Layar | `/staf/pengguna` (pengguna, peran berscope, matriks), `/staf/pengaturan` (organisasi, brand, kebijakan berversi), `/staf/komunikasi` (riwayat email, dead-letter, replay), `/staf/audit` |
 | API | `/admin/users`, `/admin/users/{id}/assignments|status`, `/admin/assignments/{id}/revoke`, `/admin/roles`, `/admin/audit`, `/admin/settings[/{key}[/history]]`, `/admin/organization`, `/admin/units|locations/{id}/active`, `/admin/deliveries`, `/admin/outbox/{id}/replay` |
 | Aturan | Cegah penghapusan/penonaktifan Super Admin aktif terakhir (lock baris); staf baru tanpa sandi default (undangan atur sandi); pencabutan berlaku request berikutnya; pengaturan dengan `expectedVersion`, waktu efektif, alasan, riwayat; nilai yang berlaku = versi terbaru yang `effective_at`-nya sudah tiba (jam database; tanpa `effectiveAt` berlaku sekarang), dipakai cooldown histori dan retensi privasi; master data dinonaktifkan tanpa menghapus histori |
-| Komunikasi | Template berversi di kode dengan placeholder allowlist (teks polos), inbox kandidat, `email_deliveries` dengan status `pending/sent/failed/ambiguous`, dedup per event; email tidak pernah dikirim di dalam transaksi |
+| Komunikasi | Template berversi di kode dengan placeholder allowlist (teks polos), inbox kandidat, `email_deliveries` dengan status `pending/sent/failed/ambiguous` (+ status penyedia, 2-10c), dedup per event; email tidak pernah dikirim di dalam transaksi |
 | Tes | `TestAdminAccessSettingsAudit`; E2E admin |

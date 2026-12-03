@@ -42,13 +42,17 @@ var TemplateCatalog = map[string]TemplateMeta{
 	"job_quota_changed":      {"Kuota lowongan diubah", "Ke hiring manager PTK saat kuota lowongan tayang diubah"},
 	"approval_sla_reminder":  {"Pengingat persetujuan lewat SLA", "Ke penyetuju (dan penerima delegasinya) saat persetujuan melewati batas waktu"},
 	"approval_sla_escalated": {"Eskalasi persetujuan lewat SLA", "Ke pemegang izin eskalasi saat persetujuan melewati batas waktu"},
+	"data_request_closed":    {"Tanggapan permintaan data pribadi", "Saat petugas menutup permintaan hak subjek data kandidat (tanpa isi tanggapan)"},
+	"announcement":           {"Pengumuman resmi", "Ke pelamar aktif sasaran saat pengumuman diterbitkan dengan pilihan kirim (mulai waktu tampil)"},
+	"talent_pool_invite":     {"Undangan melamar dari talent pool", "Ke kandidat talent pool saat staf mengundangnya melamar lowongan"},
+	"nik_corrected":          {"NIK akun dikoreksi", "Ke kandidat saat koreksi NIK akunnya disetujui (tanpa nilai NIK)"},
 }
 
 // PlaceholderLabels menjelaskan isi setiap placeholder di editor.
 var PlaceholderLabels = map[string]string{
 	"nama": "Nama penerima", "lowongan": "Judul lowongan", "tahap": "Tahap lamaran saat ini", "tautan": "Tautan tindakan",
 	"organisasi": "Nama organisasi", "waktu": "Waktu interview, batas waktu persetujuan, atau batas jawaban offer", "waktu_lama": "Waktu interview sebelumnya",
-	"judul": "Judul lamaran, PTK, atau lowongan terkait",
+	"judul": "Judul lamaran, PTK, lowongan, atau jenis permintaan data terkait",
 	"kuota": "Perubahan kuota lowongan (lama menjadi baru)",
 }
 
@@ -57,7 +61,7 @@ var SampleVars = map[string]string{
 	"nama": "Nadia Pratama", "lowongan": "Staf Administrasi Operasional", "tahap": "Interview",
 	"tautan": "https://karier.contoh.id/akun/lamaran/contoh", "organisasi": "PT Contoh Sejahtera",
 	"waktu": "24 November 2026 10.00 WIB", "waktu_lama": "23 November 2026 14.00 WIB", "judul": "lamaran Staf Administrasi Operasional",
-	"kuota": "2 menjadi 3",
+	"kuota": "2 menjadi 3", "isi": "Psikotes dimulai pukul 08.00 WIB. Bawa KTP asli dan alat tulis.",
 }
 
 // essential: placeholder yang membawa informasi wajib (tautan sekali pakai, waktu interview). Bila ada di template

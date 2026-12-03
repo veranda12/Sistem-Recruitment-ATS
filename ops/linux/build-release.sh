@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Membangun artefak rilis Linux: binary statis (api, worker, migrate, seed) + aset frontend ber-hash.
-# Hasil: dist/ats-<versi>-linux-amd64.tar.gz dan .sha256. Jalankan dari root repo.
+# Membangun artefak rilis Linux: binary statis (api, worker, migrate, seed) + aset frontend ber-hash + SBOM CycloneDX.
+# Hasil: dist/ats-<versi>-linux-amd64.tar.gz dan .sha256. Jalankan dari root repo (butuh go, node, npm).
 set -euo pipefail
 
 VERSION="${1:-$(git describe --tags --always --dirty 2>/dev/null || date +%Y%m%d%H%M)}"
@@ -13,6 +13,9 @@ echo "==> backend (CGO_ENABLED=0, GOOS=linux, GOARCH=amd64)"
 echo "==> frontend"
 ( cd frontend && npm ci --no-audit --no-fund && npm run build )
 cp -r frontend/dist/. "$OUT/web/"
+
+echo "==> SBOM (CycloneDX 1.5, komponen yang terhubung ke binary dan bundel frontend)"
+node ops/tools/dependency-inventory.mjs --sbom "$OUT/sbom.cdx.json" --version "$VERSION"
 
 cp -r ops/nginx ops/systemd ops/linux ops/monitoring ops/backup "$OUT/ops/"
 cp .env.example "$OUT/ats.env.example"

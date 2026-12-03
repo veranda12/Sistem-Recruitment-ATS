@@ -25,12 +25,14 @@ type Template struct {
 	Body    string
 }
 
-var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul", "kuota"}
+var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul", "kuota", "isi"}
 
 // Email staf untuk persetujuan yang lewat SLA (pekerjaan 2-3). Satu event per penerima.
 const (
 	TopicApprovalSLAReminder  = "approval.sla_reminder"
 	TopicApprovalSLAEscalated = "approval.sla_escalated"
+	// Permintaan hak subjek data ditutup petugas (pekerjaan 2-10); payload {userId, kind, judul}.
+	TopicDataRequestClosed = "privacy.request_closed"
 )
 
 // StaffEmailPayload: penerima staf, nilai placeholder, dan path tautan (origin ditambahkan worker).
@@ -85,6 +87,14 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nJadwal pemeriksaan kesehatan (MCU) Anda untuk lamaran {{lowongan}} pada {{waktu}} dibatalkan. Tim rekrutmen akan menghubungi Anda bila ada jadwal baru. Lihat status lamaran:\n{{tautan}}"},
 	"job_quota_changed": {Key: "job_quota_changed", Version: 1, Subject: "Kuota lowongan diubah: {{judul}}",
 		Body: "Halo {{nama}},\n\nKuota lowongan {{judul}} dari PTK Anda diubah dari {{kuota}}. Lihat daftar lowongan:\n{{tautan}}"},
+	"data_request_closed": {Key: "data_request_closed", Version: 1, Subject: "Tanggapan permintaan data pribadi Anda",
+		Body: "Halo {{nama}},\n\nPermintaan {{judul}} yang Anda ajukan kepada {{organisasi}} sudah selesai ditinjau. Baca hasil dan tanggapan petugas di halaman Privasi akun Anda:\n{{tautan}}"},
+	"nik_corrected": {Key: "nik_corrected", Version: 1, Subject: "NIK pada akun Anda telah dikoreksi",
+		Body: "Halo {{nama}},\n\nPetugas {{organisasi}} telah mengoreksi NIK pada akun Anda setelah memeriksa dokumen identitas. NIK yang tercatat dapat Anda lihat (tersamar) di halaman Profil:\n{{tautan}}\n\nBila Anda tidak pernah meminta atau menyerahkan dokumen untuk koreksi ini, segera hubungi tim rekrutmen."},
+	"announcement": {Key: "announcement", Version: 1, Subject: "Pengumuman {{organisasi}}: {{judul}}",
+		Body: "Halo {{nama}},\n\n{{organisasi}} menerbitkan pengumuman untuk pelamar:\n\n{{judul}}\n\n{{isi}}\n\nPengumuman ini juga dapat dibaca di:\n{{tautan}}"},
+	"talent_pool_invite": {Key: "talent_pool_invite", Version: 1, Subject: "Undangan melamar: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nAnda terdaftar di talent pool {{organisasi}}. Tim rekrutmen mengundang Anda melamar lowongan {{lowongan}} yang dinilai sesuai dengan profil Anda. Undangan ini bukan jaminan diterima; lamaran tetap melalui tahapan seleksi yang sama. Baca lowongan dan lamar di:\n{{tautan}}\n\nAnda dapat mencabut persetujuan talent pool kapan saja di halaman akun."},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nLamaran Anda untuk posisi {{lowongan}} sudah ditarik sesuai permintaan Anda."},
 }
@@ -127,6 +137,8 @@ type Handlers struct {
 // Handle memproses satu event outbox. Mengembalikan error untuk retry; efek bisnis dideduplikasi per consumer + event ID.
 func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 	switch ev.Topic {
+	case TopicResend:
+		return h.handleResend(ctx, ev)
 	case "auth.verify_email":
 		return h.tokenEmail(ctx, ev, "verify_email", 24*time.Hour, "/verifikasi-email?token=")
 	case "auth.password_reset":
@@ -166,6 +178,10 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		return h.applicationEvent(ctx, ev, "offer_issued", "")
 	case "offer.withdrawn":
 		return h.applicationEvent(ctx, ev, "offer_withdrawn", "")
+	case TopicAnnouncementPublished:
+		return h.announcementEvent(ctx, ev)
+	case TopicTalentPoolInvited:
+		return h.talentPoolInvite(ctx, ev)
 	case "job.content_changed":
 		return h.applicationEvent(ctx, ev, "job_content_changed", "")
 	case "job.quota_changed":
@@ -180,6 +196,16 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		return h.userEmail(ctx, ev, "job_quota_changed", vars)
 	case "objection.resolved":
 		return h.applicationEvent(ctx, ev, "objection_resolved", "")
+	case "identity.nik_corrected":
+		return h.userEmail(ctx, ev, "nik_corrected", map[string]string{"tautan": h.Origin + "/akun/profil"})
+	case TopicDataRequestClosed:
+		var p struct {
+			Judul string `json:"judul"`
+		}
+		if err := json.Unmarshal(ev.Payload, &p); err != nil {
+			return err
+		}
+		return h.userEmail(ctx, ev, "data_request_closed", map[string]string{"judul": p.Judul, "tautan": h.Origin + "/akun/privasi"})
 	case "exam.invited":
 		return h.applicationEvent(ctx, ev, "exam_invited", "")
 	case "exam.result_released":
@@ -268,6 +294,17 @@ func (h *Handlers) applicationEvent(ctx context.Context, ev sqlc.Outbox, tpl, st
 	_ = json.Unmarshal(ev.Payload, &extra)
 	vars["waktu"], vars["waktu_lama"] = extra.When, extra.OldWhen
 	_ = stageKey
+	return h.candidateNotice(ctx, ev, u, tpl, vars)
+}
+
+// candidateNotice: inbox + email + WhatsApp (bila disetujui) untuk kandidat. Saat kirim ulang hanya email template itu.
+func (h *Handlers) candidateNotice(ctx context.Context, ev sqlc.Outbox, u sqlc.User, tpl string, vars map[string]string) error {
+	if r, ok := resendFrom(ctx); ok {
+		if r.template != tpl {
+			return nil
+		}
+		return h.send(ctx, ev, u, tpl, vars)
+	}
 	// Inbox: idempoten melalui unique(event_id, user_id, template_key).
 	t, err := Resolve(ctx, h.Q, u.OrgID, tpl, "email")
 	if err != nil {
@@ -350,9 +387,20 @@ func (h *Handlers) send(ctx context.Context, ev sqlc.Outbox, u sqlc.User, tpl st
 	if err != nil {
 		return err
 	}
+	r, resend := resendFrom(ctx)
+	if resend && r.template != tpl {
+		return nil
+	}
 	var d sqlc.BeginDeliveryRow
 	err = platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		var err error
+		if resend {
+			var rd sqlc.BeginResendDeliveryRow
+			rd, err = h.Q.WithTx(tx).BeginResendDelivery(ctx, sqlc.BeginResendDeliveryParams{OrgID: u.OrgID, EventID: ev.ID, TemplateKey: tpl,
+				ToUserID: &u.ID, ToAddress: u.Email, ResendOf: &r.of, ResentBy: &r.by})
+			d = sqlc.BeginDeliveryRow(rd)
+			return err
+		}
 		d, err = h.Q.WithTx(tx).BeginDelivery(ctx, sqlc.BeginDeliveryParams{OrgID: u.OrgID, EventID: ev.ID, TemplateKey: tpl, ToUserID: &u.ID, ToAddress: u.Email})
 		return err
 	})

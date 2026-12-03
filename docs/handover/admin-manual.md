@@ -19,6 +19,10 @@ Produksi tidak memakai seed dan tidak memiliki sandi default. Prosedur (DBA + ca
 - *Matriks peran dan izin* menampilkan izin tiap peran.
 - *Peran kustom untuk pejabat pemutus*: izin `history.review_restricted` (memutus Need Review Merah) dan `requisitions.approve_mgmt` (PTK dan amandemen level Manajemen) bawaannya hanya dimiliki Super Admin. Buat peran kustom (mis. HR Manager, Manajer Pabrik) berisi izin itu, beri ke pejabatnya per unit, dan tambahkan kunci peran tersebut ke `MFA_REQUIRED_ROLES` di `.env` (peran kustom tidak otomatis wajib MFA). Pemutus level 1 PTK tidak dapat memutus level 2 PTK yang sama.
 
+## Koreksi NIK: siapa yang memutus
+
+Izin `identity.correct_approve` bawaan hanya dimiliki Super Admin. Bila HR Manager yang memutus koreksi NIK, buat peran kustom (mis. kunci `hr_manager`) berisi izin itu dengan scope seluruh organisasi atau unit, dan tambahkan kuncinya ke `MFA_REQUIRED_ROLES`. Pemutus tidak bisa memutus koreksi yang diajukannya sendiri (dijaga database). Koreksi untuk akun tanpa lamaran hanya bisa diajukan dan diputus pemegang scope seluruh organisasi.
+
 ## Pengaturan (`/staf/pengaturan`)
 
 - *Profil organisasi dan brand*: nama, nama tampilan portal, tagline, tentang, warna utama (#RRGGBB). Tampil di portal segera.
@@ -46,6 +50,11 @@ Fitur mati secara bawaan. Untuk mengaktifkan: (1) pasang Ollama di server lokal 
 ## Komunikasi dan antrean (`/staf/komunikasi`)
 
 Riwayat email, event gagal permanen (dead-letter) dengan *Coba lagi* (teraudit). Status *Perlu rekonsiliasi* = pengiriman ambigu; cek log SMTP sebelum mengirim ulang manual.
+
+- *Ringkasan per template* (7/30/90 hari): terkirim, gagal, diterima, bounce (persen dari terkirim), spam, kirim ulang. Dasar laporan deliverability (K-09).
+- Kolom *Status penyedia* terisi dari webhook penyedia email. Untuk SMTP biasa (bounce datang sebagai email balasan otomatis), pakai *Catat status* pada barisnya. *Rincian* menampilkan setiap laporan.
+- *Kirim ulang* mengirim email ke alamat akun saat ini (kandidat maupun staf), diaudit.
+- *Token webhook status email* (izin `credentials.manage`): buat token `atse_` untuk penyedia; token tampil sekali. Prasyarat domain (SPF/DKIM/DMARC), format webhook, dan pemetaan per penyedia: `docs/operations/email-deliverability.md`.
 
 ## Audit (`/staf/audit`)
 

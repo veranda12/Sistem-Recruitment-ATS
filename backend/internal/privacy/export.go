@@ -11,7 +11,7 @@ import (
 // exportSections: data milik kandidat dalam berkas ekspor permintaan akses. Rahasia (hash sandi, NIK terenkripsi,
 // token) tidak disertakan; NIK hanya 4 digit terakhir.
 var exportSections = []struct{ name, sql string }{
-	{"akun", `SELECT email, display_name, created_at, email_verified_at, status, anonymized_at FROM users WHERE id = $1`},
+	{"akun", `SELECT email, display_name, created_at, email_verified_at, status, anonymized_at, frozen_at FROM users WHERE id = $1`},
 	{"profil", `SELECT full_name, phone, birth_date, city, address, summary, contact_email, whatsapp_opt_in_at, updated_at FROM candidate_profiles WHERE user_id = $1`},
 	{"identitas", `SELECT '************' || nik_last4 AS nik, created_at FROM candidate_identities WHERE user_id = $1`},
 	{"pendidikan", `SELECT * FROM education WHERE user_id = $1`},
@@ -44,6 +44,8 @@ var exportSections = []struct{ name, sql string }{
 	               JOIN job_applications a ON a.id = i.application_id WHERE a.candidate_user_id = $1`},
 	{"pemberitahuan", `SELECT subject, body, created_at FROM notifications WHERE user_id = $1`},
 	{"talent_pool", `SELECT opted_in, consent_version, source, created_at FROM talent_pool_consents WHERE user_id = $1 ORDER BY id`},
+	{"persetujuan", `SELECT purpose, granted, version, source, created_at FROM consent_events WHERE user_id = $1 ORDER BY id`},
+	{"permintaan_data", `SELECT kind, channel, status, outcome, response, due_at, closed_at, created_at FROM data_subject_requests WHERE user_id = $1 ORDER BY created_at`},
 }
 
 // Export mengumpulkan data kandidat sebagai peta bagian -> daftar baris (JSON).

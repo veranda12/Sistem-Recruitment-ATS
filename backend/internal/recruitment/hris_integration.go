@@ -23,6 +23,7 @@ import (
 const (
 	integrationClientKey = "integration_client"
 	integrationTokenPfx  = "atsh_"
+	emailEventsTokenPfx  = "atse_"
 )
 
 func errIntegrationAuth() *platform.APIError {
@@ -34,29 +35,43 @@ func hashIntegrationToken(token string) []byte {
 	return s[:]
 }
 
-// newIntegrationToken: atsh_ + 32 byte acak (base64url). hint = 4 karakter terakhir untuk mengenali token di daftar.
-func newIntegrationToken() (token, hint string, err error) {
+// newIntegrationToken: <prefix> + 32 byte acak (base64url). hint = 4 karakter terakhir untuk mengenali token di daftar.
+// Prefiks per tujuan (atsh_ HRIS, atse_ event email): token satu tujuan tidak pernah diterima endpoint tujuan lain.
+func newIntegrationToken(prefix string) (token, hint string, err error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", "", err
 	}
 	s := base64.RawURLEncoding.EncodeToString(b)
-	return integrationTokenPfx + s, s[len(s)-4:], nil
+	return prefix + s, s[len(s)-4:], nil
 }
 
 // IntegrationAuth memvalidasi header Authorization: Bearer <token> terhadap klien integrasi aktif.
 func (h *Handler) IntegrationAuth() gin.HandlerFunc {
+	return h.clientAuth(integrationTokenPfx, "hris")
+}
+
+// EmailEventsAuth: token penerima event penyedia email (atse_). Selain Bearer, menerima Basic (sandi = token) karena
+// sebagian penyedia hanya bisa memasang kredensial di URL webhook.
+func (h *Handler) EmailEventsAuth() gin.HandlerFunc {
+	return h.clientAuth(emailEventsTokenPfx, "email_events")
+}
+
+func (h *Handler) clientAuth(prefix, purpose string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		raw, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+		if !ok && purpose == "email_events" {
+			_, raw, ok = c.Request.BasicAuth()
+		}
 		raw = strings.TrimSpace(raw)
-		if !ok || !strings.HasPrefix(raw, integrationTokenPfx) || len(raw) > 100 {
+		if !ok || !strings.HasPrefix(raw, prefix) || len(raw) > 100 {
 			c.Header("WWW-Authenticate", "Bearer")
 			platform.Fail(c, errIntegrationAuth())
 			return
 		}
 		ctx := c.Request.Context()
 		cl, err := h.Q.IntegrationClientByHash(ctx, hashIntegrationToken(raw))
-		if platform.IsNoRows(err) || (err == nil && cl.OrgID != h.OrgID) {
+		if platform.IsNoRows(err) || (err == nil && (cl.OrgID != h.OrgID || cl.Purpose != purpose)) {
 			c.Header("WWW-Authenticate", "Bearer")
 			platform.Fail(c, errIntegrationAuth())
 			return
@@ -172,11 +187,16 @@ func (h *Handler) PushHRISResult(c *gin.Context) {
 // ---- Pengelolaan klien integrasi (credentials.manage)
 
 // GET /hris/clients
-func (h *Handler) ListIntegrationClients(c *gin.Context) {
+func (h *Handler) ListIntegrationClients(c *gin.Context) { h.listClients(c, "hris") }
+
+// GET /admin/email-event-clients
+func (h *Handler) ListEmailEventClients(c *gin.Context) { h.listClients(c, "email_events") }
+
+func (h *Handler) listClients(c *gin.Context, purpose string) {
 	if _, ok := h.requireAnyPerm(c, auth.PermCredentialsManage); !ok {
 		return
 	}
-	rows, err := h.Q.ListIntegrationClients(c.Request.Context(), h.OrgID)
+	rows, err := h.Q.ListIntegrationClients(c.Request.Context(), sqlc.ListIntegrationClientsParams{OrgID: h.OrgID, Purpose: purpose})
 	if err != nil {
 		platform.Fail(c, err)
 		return
@@ -185,7 +205,12 @@ func (h *Handler) ListIntegrationClients(c *gin.Context) {
 }
 
 // POST /hris/clients: token ditampilkan sekali di respons ini; setelahnya hanya hint 4 karakter.
-func (h *Handler) CreateIntegrationClient(c *gin.Context) {
+func (h *Handler) CreateIntegrationClient(c *gin.Context) { h.createClient(c, "hris") }
+
+// POST /admin/email-event-clients: token untuk webhook status penyedia email.
+func (h *Handler) CreateEmailEventClient(c *gin.Context) { h.createClient(c, "email_events") }
+
+func (h *Handler) createClient(c *gin.Context, purpose string) {
 	p, ok := h.requireAnyPerm(c, auth.PermCredentialsManage)
 	if !ok {
 		return
@@ -202,7 +227,11 @@ func (h *Handler) CreateIntegrationClient(c *gin.Context) {
 		platform.Fail(c, platform.ErrValidation(map[string]string{"name": "Nama klien 3 sampai 100 karakter."}))
 		return
 	}
-	token, hint, err := newIntegrationToken()
+	prefix := integrationTokenPfx
+	if purpose == "email_events" {
+		prefix = emailEventsTokenPfx
+	}
+	token, hint, err := newIntegrationToken(prefix)
 	if err != nil {
 		platform.Fail(c, err)
 		return
@@ -212,13 +241,18 @@ func (h *Handler) CreateIntegrationClient(c *gin.Context) {
 	err = platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)
 		var err error
-		out, err = q.InsertIntegrationClient(ctx, sqlc.InsertIntegrationClientParams{OrgID: h.OrgID, Name: req.Name, TokenHash: hashIntegrationToken(token),
-			TokenHint: hint, CreatedBy: p.UserID})
+		if purpose == "email_events" {
+			out, err = q.InsertEmailEventsClient(ctx, sqlc.InsertEmailEventsClientParams{OrgID: h.OrgID, Name: req.Name, TokenHash: hashIntegrationToken(token),
+				TokenHint: hint, CreatedBy: p.UserID})
+		} else {
+			out, err = q.InsertIntegrationClient(ctx, sqlc.InsertIntegrationClientParams{OrgID: h.OrgID, Name: req.Name, TokenHash: hashIntegrationToken(token),
+				TokenHint: hint, CreatedBy: p.UserID})
+		}
 		if err != nil {
 			return err
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "integration.client_create",
-			TargetType: "integration_client", TargetID: out.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"name": out.Name}})
+			TargetType: "integration_client", TargetID: out.ID.String(), RequestID: platform.RequestID(c), Detail: map[string]any{"name": out.Name, "purpose": purpose}})
 	})
 	if err != nil {
 		platform.Fail(c, err)
