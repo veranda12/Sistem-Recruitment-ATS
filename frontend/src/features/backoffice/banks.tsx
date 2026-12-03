@@ -22,6 +22,14 @@ type Question = {
 };
 type Row = { line: number; kind: string; stem: string; options: string[] | null; key: string[] | null; weight: number; errors: string[] };
 
+/** Kunci pilihan sebagai huruf + teks opsi. Huruf mengikuti urutan opsi di bank; peserta melihat opsi diacak, jadi teks yang menjadi patokan. */
+function kunciPilihan(q: Question): { letter: string; text: string }[] {
+  return q.answerKey.map((k) => {
+    const o = q.options.find((x) => x.id === k);
+    return { letter: k.toUpperCase(), text: (o?.text ?? "").replace(/\[gambar:[^\]]*\]/g, "[gambar]") };
+  });
+}
+
 const kindLabel: Record<string, string> = { single: "Pilihan tunggal", multiple: "Pilihan jamak", essay: "Esai", kraepelin: "Kraepelin", ketelitian: "Ketelitian", sikap: "Sikap" };
 const NEW_PACKAGE = "__baru__";
 
@@ -198,7 +206,10 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
                 <Alert tone="danger">{Object.values(err.fieldErrors)[0] ?? err.message}</Alert>
               </div>
             ) : null}
-            <div className="mt-4 overflow-x-auto">
+            <p className="mt-4 text-[13px] text-ink-2">
+              Huruf kunci mengikuti urutan opsi di bank soal. Paket yang diterbitkan mengacak urutan opsi per peserta, sehingga huruf di layar peserta bisa berbeda: cocokkan dengan teks opsinya.
+            </p>
+            <div className="mt-2 overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">
                 <caption className="sr-only">Soal dalam bank</caption>
                 <thead>
@@ -238,7 +249,13 @@ function BankDetail({ bankId, packages, onChange }: { bankId: string; packages: 
                             ? `${x.config.pairs} pasangan, ${x.config.seconds} detik`
                             : x.kind === "sikap"
                               ? `Poin ${(x.config.points ?? []).join("/")} · ${x.config.dimension}${x.config.pair ? ` · pasangan ${x.config.pair}` : ""}`
-                            : x.answerKey.map((k) => k.toUpperCase()).join(", ") || "-"}
+                            : kunciPilihan(x).length
+                              ? kunciPilihan(x).map((k) => (
+                                  <span key={k.letter} className="block">
+                                    <span className="font-semibold">{k.letter}.</span> {k.text}
+                                  </span>
+                                ))
+                              : "-"}
                         {x.config.group ? <span className="block text-[13px] text-ink-2">Kelompok {x.config.group}</span> : null}
                       </td>
                       <td className="py-2">{x.versionNo}</td>
