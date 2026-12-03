@@ -15,7 +15,7 @@ Status per 2026-11-30: `main` = `462f12a` (Paket 1–6 selesai: track/PTK/kuota,
 | 2-3 | SLA 2×24/3×24 jam, eskalasi, delegasi approval. **Selesai** di `feat/2-3-sla-eskalasi`, migrasi 0030 (daily report Pengerjaan 18) | K-03, UAT-05/06 | 1–1,5 minggu | Bebas |
 | 2-4 | PTK lanjutan: nomor PTK, approval bertingkat, JD berversi, PKWT/PKWTT, kuota melebihi headcount dengan approval tambahan, notifikasi perubahan kuota. **Selesai** di `feat/2-4-ptk-lanjutan` (bertumpuk di atas 2-2), migrasi 0032 (daily report Pengerjaan 20) | Bab 3 | 1 minggu | Setelah 2-3 |
 | 2-5 | Tahap MCU nyata (jadwal, hasil, dokumen, keputusan). **Selesai** di `feat/2-5-mcu` (bertumpuk di atas 2-4), migrasi 0033 (daily report Pengerjaan 21). R-H4 tetap menunggu pengesahan HR/Legal/HSE | Bab 4 tahap 4 | 1 minggu | Bebas |
-| 2-6 | Offering/PKWT dengan template berversi + checklist onboarding | Tahap 5–6 | 1,5 minggu | Setelah 2-5 |
+| 2-6 | Offering/PKWT dengan template berversi + checklist onboarding. **Selesai** di `feat/2-6-offering-onboarding` (bertumpuk di atas 2-5), migrasi 0034 (daily report Pengerjaan 22). Konfirmasi elektronik, bukan TTE | Tahap 5–6 | 1,5 minggu | Setelah 2-5 |
 | 2-7 | Migrasi ke HRIS: ekspor CSV/API idempoten untuk kandidat diterima | K-10, UAT-14 | 1–1,5 minggu | Setelah 2-6 |
 | 2-8 | Rule engine diperluas (field pendidikan, histori, track, usia, domisili, dll.) | K-01 | 1 minggu | Bebas |
 | 2-9 | Track sebagai master data yang dapat ditambah admin (saat ini CHECK tetap tiga nilai) | Bab 3 | 3–5 hari | Terakhir (menyentuh banyak tempat) |

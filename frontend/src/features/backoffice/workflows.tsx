@@ -56,7 +56,7 @@ function condsToRule(cs: Cond[], fields: Detail["catalog"]["fields"]): Rule | un
   return cs.length === 1 ? leaf(cs[0]!) : { all: cs.map(leaf) };
 }
 
-const stageTypeLabel: Record<string, string> = { screening: "Screening", interview: "Interview", assessment: "Ujian", approval: "Persetujuan", decision: "Keputusan", terminal: "Tahap akhir", mcu: "MCU (gerbang hasil)" };
+const stageTypeLabel: Record<string, string> = { screening: "Screening", interview: "Interview", assessment: "Ujian", approval: "Persetujuan", decision: "Keputusan", terminal: "Tahap akhir", mcu: "MCU (gerbang hasil)", offering: "Offering (gerbang kontrak dan onboarding)" };
 const triggerLabel: Record<string, string> = { manual: "Manual oleh staf", event: "Event hasil ujian", approval: "Hasil persetujuan" };
 
 export function WorkflowEditor() {

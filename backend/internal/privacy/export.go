@@ -26,6 +26,13 @@ var exportSections = []struct{ name, sql string }{
 	             FROM job_applications a JOIN job_openings j ON j.id = a.job_id WHERE a.candidate_user_id = $1`},
 	{"mcu", `SELECT m.application_id, m.kind, m.clinic_name, m.clinic_city, m.scheduled_at, m.status, m.fit_status, m.restriction_summary,
 	          m.examined_on, m.result_valid_until FROM mcu_referrals m JOIN job_applications a ON a.id = m.application_id WHERE a.candidate_user_id = $1`},
+	{"offer", `SELECT o.application_id, o.number, o.status, o.contract_type, o.contract_months, o.join_date, o.end_date, o.respond_by,
+	            o.terms, o.issued_at, o.responded_at, o.decline_reason, o.signed_on
+	            FROM offers o JOIN job_applications a ON a.id = o.application_id WHERE a.candidate_user_id = $1 AND o.issued_at IS NOT NULL`},
+	{"onboarding", `SELECT p.application_id, p.bank_name, p.bank_account_holder, '****' || p.bank_account_last4 AS rekening,
+	                 '****' || p.bpjs_tk_last4 AS bpjs_tk, '****' || p.bpjs_kes_last4 AS bpjs_kes, '****' || p.npwp_last4 AS npwp,
+	                 p.uniform_size, p.shoe_size, p.emergency_name, p.emergency_relation, p.emergency_phone, p.updated_at
+	                 FROM onboarding_profiles p JOIN job_applications a ON a.id = p.application_id WHERE a.candidate_user_id = $1`},
 	{"riwayat_tahap", `SELECT t.application_id, t.from_stage, t.to_stage, t.to_status, t.trigger, t.created_at
 	                   FROM transition_history t JOIN job_applications a ON a.id = t.application_id WHERE a.candidate_user_id = $1`},
 	{"ujian", `SELECT a.id, a.status, a.started_at, a.finalized_at, r.score, r.status AS status_nilai

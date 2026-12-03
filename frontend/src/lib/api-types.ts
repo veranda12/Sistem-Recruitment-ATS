@@ -803,6 +803,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/offers/{id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kandidat menerima (konfirmasi elektronik, bukan tanda tangan elektronik tersertifikasi) atau menolak offer yang sudah terbit. Menolak tidak menolak lamaran. Menerima menyalin checklist onboarding sesuai track. Retry dengan Idempotency-Key yang sama mengembalikan respons yang sama. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "accept" | "decline";
+                        /** @description Wajib true untuk accept (pernyataan telah membaca dan menyetujui dokumen) */
+                        confirm?: boolean;
+                        /** @description Opsional untuk decline */
+                        reason?: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferRef"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version | offer_expired | application_inactive */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/applications/{id}/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Kandidat mengisi data karyawan setelah menerima offer. Nomor rekening, BPJS, NPWP dienkripsi; respons hanya 4 digit terakhir. Nomor kosong = nilai tersimpan dipertahankan. */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        bankName: string;
+                        bankAccountHolder: string;
+                        /** @description 6-20 digit; wajib saat pertama kali */
+                        bankAccount?: string;
+                        /** @description 11 digit */
+                        bpjsTk?: string;
+                        /** @description 13 digit */
+                        bpjsKes?: string;
+                        /** @description 15 atau 16 digit */
+                        npwp?: string;
+                        /** @enum {string} */
+                        uniformSize?: "" | "XS" | "S" | "M" | "L" | "XL" | "XXL" | "XXXL";
+                        shoeSize?: number | null;
+                        emergencyName: string;
+                        emergencyRelation?: string;
+                        emergencyPhone: string;
+                        /** @description 0 bila belum pernah diisi */
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingProfile"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description offer_not_accepted | stale_version | application_inactive */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-preferences": {
         parameters: {
             query?: never;
@@ -6769,6 +6907,843 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/offer-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Draf dan semua versi terbit template Offering Letter/PKWT/PKWTT, katalog placeholder, placeholder wajib per jenis. offers.templates atau offers.templates_publish. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            drafts: components["schemas"]["ContractTemplateDraft"][];
+                            versions: components["schemas"]["ContractTemplateVersion"][];
+                            placeholders: {
+                                key: string;
+                                label: string;
+                            }[];
+                            required: {
+                                [key: string]: string[];
+                            };
+                            tracks: string[];
+                            canEdit: boolean;
+                            canPublish: boolean;
+                            /** Format: uuid */
+                            me: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offer-templates/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Simpan draf template (offers.templates). Placeholder tak dikenal atau placeholder wajib yang hilang ditolak. expectedVersion 0 = draf baru. */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContractTemplateDraft"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offer-templates/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terbitkan draf menjadi versi immutable (offers.templates_publish). Penerbit wajib berbeda dari penyunting draf terakhir. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kind: components["schemas"]["ContractKind"];
+                        track: string;
+                        draftVersion: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Terbit */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContractTemplateVersion"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description stale_version | same_author */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offer-templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render template dengan data fiktif dan hasil validasi placeholder, tanpa menyimpan */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rendered: string;
+                            fieldErrors: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offer lamaran beserta ketentuan dan dokumen (NIK tersamar). offers.manage atau offers.approve dalam scope; recruiter/HM hanya melihat ringkasan di detail lamaran (403 di sini). Cache-Control private, no-store. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Offer"][];
+                            canManage: boolean;
+                            canRevealNik: boolean;
+                            defaults: components["schemas"]["OfferDefaults"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Buat offer (offers.manage) dari template terbit terbaru sesuai track; dokumen dibekukan tanpa NIK; status pending_approval. Satu offer berjalan per lamaran. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        contractType: "pkwt" | "pkwtt";
+                        /** @description Wajib untuk pkwt */
+                        contractMonths?: number | null;
+                        /**
+                         * Format: date
+                         * @description Hari ini sampai satu tahun ke depan
+                         */
+                        joinDate: string;
+                        /**
+                         * Format: date
+                         * @description Tidak di masa lalu dan paling lambat joinDate
+                         */
+                        respondBy: string;
+                        /** @description Ketentuan yang disetujui (gaji */
+                        terms: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description application_inactive | template_missing | profile_incomplete | offer_open */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offers/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Setujui (terbit ke kandidat, email offer_issued tanpa gaji) atau tolak (catatan wajib) offer. offers.approve; penyetuju wajib berbeda dari pembuat. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "approve" | "reject";
+                        /** @description Wajib (min 5) untuk reject */
+                        note?: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version | same_approver | application_inactive */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offers/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tarik offer yang belum ditandatangani (offers.manage), alasan wajib; kandidat menerima email offer_withdrawn bila offer sudah terbit */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offers/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat kontrak bertanda tangan basah yang diterima HR (offers.manage) untuk offer yang sudah diterima kandidat */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: date
+                         * @description Tidak di masa depan
+                         */
+                        signedOn: string;
+                        /** @description Nomor arsip kontrak */
+                        signedRef: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offers/{id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dokumen offer dengan NIK lengkap untuk dicetak (identity.reveal + offers.manage/approve), alasan wajib, dicatat sebagai identity.reveal. Cache-Control private, no-store. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            letterBody: string;
+                            contractBody: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data karyawan tersamar dan checklist onboarding (onboarding.manage atau onboarding.reveal). Cache-Control private, no-store. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            profile: components["schemas"]["OnboardingProfile"] | null;
+                            tasks: components["schemas"]["OnboardingTask"][];
+                            /** @description Status offer berjalan */
+                            offerStatus: string;
+                            canManage: boolean;
+                            canReveal: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}/onboarding/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nomor rekening, BPJS, NPWP lengkap (onboarding.reveal), alasan wajib, teraudit onboarding.reveal. Cache-Control private, no-store. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            bankAccount: string;
+                            bpjsTk: string;
+                            bpjsKes: string;
+                            npwp: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tandai tugas onboarding selesai/belum (onboarding.manage), catatan opsional */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        done: boolean;
+                        note?: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingTask"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description stale_version | application_inactive */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/task-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Master tugas onboarding per track (offers.templates atau onboarding.manage) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["OnboardingTaskTemplate"][];
+                            tracks: string[];
+                            canEdit: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Tambah tugas master (offers.templates). Track kosong = semua track. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OnboardingTaskTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingTaskTemplate"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/task-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Ubah atau nonaktifkan tugas master (offers.templates); tidak dapat dihapus, track tidak dapat diubah */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OnboardingTaskTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingTaskTemplate"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{id}/no-shows": {
         parameters: {
             query?: never;
@@ -8275,6 +9250,9 @@ export interface components {
             stageType: string;
         };
         Timeline: {
+            /** @description Offer yang sudah terbit; dokumen memuat NIK lengkap milik kandidat */
+            offers: components["schemas"]["CandidateOffer"][];
+            onboarding: components["schemas"]["CandidateOnboarding"];
             /** @description Surat rujukan MCU (terjadwal/selesai); hasil MCU tidak pernah dikirim ke kandidat */
             mcu: components["schemas"]["CandidateMcuReferral"][];
             /** @description Sedang verifikasi administrasi (Need Review); kategori/alasan tidak ditampilkan ke kandidat */
@@ -8484,7 +9462,7 @@ export interface components {
         };
         ApprovalQueueItem: {
             /** @enum {string} */
-            kind: "application" | "requisition" | "requisition_amendment" | "history_review" | "objection";
+            kind: "application" | "requisition" | "requisition_amendment" | "history_review" | "objection" | "offer";
             /**
              * Format: uuid
              * @description Lamaran terkait (history_review
@@ -8950,8 +9928,243 @@ export interface components {
             canManage: boolean;
             canRead: boolean;
         };
+        /** @enum {string} */
+        ContractKind: "offering_letter" | "pkwt" | "pkwtt";
+        /** @enum {string} */
+        OfferStatus: "pending_approval" | "rejected" | "issued" | "accepted" | "declined" | "signed" | "withdrawn";
+        ContractTemplateInput: {
+            kind: components["schemas"]["ContractKind"];
+            /** @description Kosong = semua track; OPERATOR */
+            track: string;
+            title?: string;
+            /** @description Teks dengan placeholder {{nama}}; {{nik}} diisi saat dokumen dibuka */
+            body: string;
+            note?: string;
+            /** @description 0 = draf baru */
+            expectedVersion?: number;
+        };
+        ContractTemplateDraft: {
+            kind: components["schemas"]["ContractKind"];
+            track: string;
+            title: string;
+            body: string;
+            note: string;
+            /** Format: uuid */
+            updatedBy: string;
+            updatedByName?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractTemplateVersion: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ContractKind"];
+            track: string;
+            version: number;
+            title: string;
+            body: string;
+            note: string;
+            /** Format: uuid */
+            draftedBy: string;
+            /** Format: uuid */
+            publishedBy: string;
+            draftedByName?: string;
+            publishedByName?: string;
+            /** Format: date-time */
+            publishedAt: string;
+        } & {
+            [key: string]: unknown;
+        };
+        OfferRef: {
+            /** Format: uuid */
+            id: string;
+            number?: string;
+            status: components["schemas"]["OfferStatus"];
+            version: number;
+        };
+        OfferDefaults: {
+            /** @description pkwt | pkwtt | kosong bila tidak dapat ditentukan dari PTK/lowongan */
+            contractType: string;
+            contractMonths: number | null;
+            /** @description Target tanggal bergabung PTK (YYYY-MM-DD) atau kosong */
+            joinDate: string;
+            ptkNumber: string;
+        };
+        Offer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            number: string;
+            /** @enum {string} */
+            contractType: "pkwt" | "pkwtt";
+            contractMonths: number | null;
+            /** Format: date-time */
+            joinDate: string;
+            /** Format: date-time */
+            endDate: string | null;
+            /** Format: date-time */
+            respondBy: string;
+            terms: string;
+            /** @description NIK tersamar */
+            letterBody: string;
+            /** @description NIK tersamar */
+            contractBody: string;
+            status: components["schemas"]["OfferStatus"];
+            /** Format: uuid */
+            createdBy: string;
+            createdByName: string;
+            decidedByName?: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: date-time */
+            respondedAt: string | null;
+            declineReason: string;
+            /** Format: date-time */
+            signedOn: string | null;
+            signedRef: string;
+            withdrawnReason: string;
+            /** Format: date-time */
+            withdrawnAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Terbit dan batas jawaban sudah lewat */
+            expired: boolean;
+            /** @description Pemanggil boleh memutus (bukan pembuat) */
+            canApprove: boolean;
+            canManage: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        CandidateOffer: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            status: components["schemas"]["OfferStatus"];
+            /** @enum {string} */
+            contractType: "pkwt" | "pkwtt";
+            contractMonths: number | null;
+            /** Format: date-time */
+            joinDate: string;
+            /** Format: date-time */
+            endDate: string | null;
+            /** Format: date-time */
+            respondBy: string;
+            terms: string;
+            /** @description Memuat NIK lengkap milik kandidat; kosong untuk offer ditarik/ditolak */
+            letterBody: string;
+            contractBody: string;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: date-time */
+            respondedAt: string | null;
+            declineReason: string;
+            /** Format: date-time */
+            signedOn: string | null;
+            withdrawnReason: string;
+            /** Format: date-time */
+            withdrawnAt: string | null;
+            version: number;
+            expired: boolean;
+        };
+        OnboardingProfile: {
+            bankName: string;
+            bankAccountHolder: string;
+            bankAccountLast4: string;
+            bpjsTkLast4: string;
+            bpjsKesLast4: string;
+            npwpLast4: string;
+            uniformSize: string;
+            shoeSize: number | null;
+            emergencyName: string;
+            emergencyRelation: string;
+            emergencyPhone: string;
+            /** @description Bank */
+            complete: boolean;
+            version: number;
+        };
+        OnboardingTask: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            label: string;
+            description: string;
+            required: boolean;
+            sortOrder: number;
+            /** Format: date-time */
+            doneAt: string | null;
+            doneByName?: string | null;
+            note: string;
+            version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        CandidateOnboardingTask: {
+            label: string;
+            required: boolean;
+            done: boolean;
+        };
+        CandidateOnboarding: {
+            /** @description Offer sudah diterima atau ditandatangani */
+            available: boolean;
+            profile: components["schemas"]["OnboardingProfile"] | null;
+            tasks: components["schemas"]["CandidateOnboardingTask"][];
+        };
+        OnboardingTaskTemplate: {
+            /** Format: uuid */
+            id: string;
+            track: string;
+            label: string;
+            description: string;
+            required: boolean;
+            active: boolean;
+            sortOrder: number;
+            version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        OnboardingTaskTemplateInput: {
+            /** @description Hanya untuk POST; kosong = semua track */
+            track?: string;
+            label: string;
+            description?: string;
+            required: boolean;
+            /** @description Hanya untuk PUT */
+            active?: boolean;
+            sortOrder?: number;
+            /** @description Wajib untuk PUT */
+            expectedVersion?: number;
+        };
+        /** @description Ringkasan offer di detail lamaran tanpa ketentuan/gaji; status gerbang tahap offering */
+        OfferSummary: {
+            /** @description Status offer berjalan */
+            openStatus: string;
+            openNumber: string;
+            /** @description Batas jawaban offer terbit (YYYY-MM-DD) atau kosong */
+            respondBy: string;
+            total: number;
+            signed: boolean;
+            profileComplete: boolean;
+            requiredTasks: number;
+            requiredDone: number;
+            gateOk: boolean;
+            /** @description Lamaran sedang di tahap bertipe offering */
+            atStage: boolean;
+            canManage: boolean;
+            canApprove: boolean;
+            canOnboarding: boolean;
+        };
         ApplicationDetail: {
             mcu: components["schemas"]["McuSummary"];
+            offer: components["schemas"]["OfferSummary"];
             /** Format: uuid */
             id: string;
             /** Format: uuid */

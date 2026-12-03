@@ -613,6 +613,12 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 		return
 	}
 	items = append(append(items, reviews...), objs...)
+	offers, err := h.offerQueueItems(ctx, p, p.Scope(auth.PermOffersApprove), appH, true, false)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	items = append(items, offers...)
 	escalated := []queueItem{}
 	canEscalation := p.CanAny(auth.PermApprovalsEscalation)
 	if canEscalation {
@@ -643,7 +649,12 @@ func (h *Handler) ApprovalQueue(c *gin.Context) {
 			platform.Fail(c, err)
 			return
 		}
-		escalated = append(append(append(a, r...), rv...), ob...)
+		of, err := h.offerQueueItems(ctx, p, es, appH, false, true)
+		if err != nil {
+			platform.Fail(c, err)
+			return
+		}
+		escalated = append(append(append(append(a, r...), rv...), ob...), of...)
 	}
 	byDue := func(a, b queueItem) int {
 		da, db := a.EnteredAt, b.EnteredAt

@@ -18,6 +18,7 @@ const kindLabel: Record<Item["kind"], string> = {
   requisition_amendment: "Amandemen PTK",
   history_review: "Need Review",
   objection: "Keberatan",
+  offer: "Offering",
 };
 
 /** Status SLA berteks (bukan warna saja). now = jam server dari respons agar tidak bergantung jam perangkat. */
@@ -84,7 +85,7 @@ function QueueRow({ it, now, onDone }: { it: Item; now: string; onDone: () => vo
         <span className="text-sm text-ink-2">{kindLabel[it.kind]}</span>
       </div>
       <p className="mt-1 font-semibold">
-        {it.kind === "application" || it.kind === "history_review" ? (
+        {it.kind === "application" || it.kind === "history_review" || it.kind === "offer" ? (
           <Link to={`/staf/lamaran/${it.kind === "application" ? it.id : it.applicationId}`} className="text-primary hover:underline">
             {it.subtitle} · {it.title}
           </Link>

@@ -208,8 +208,20 @@ func (h *Handler) MyApplicationTimeline(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
+	// Offer dan onboarding (pekerjaan 2-6): hanya offer yang sudah terbit; dokumen memuat NIK kandidat sendiri.
+	offers, err := h.candidateOffers(ctx, app.ID, p.UserID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	onboarding, err := h.candidateOnboarding(ctx, app.ID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
 	c.JSON(http.StatusOK, gin.H{"jobTitle": app.JobTitle, "status": app.Status, "stageName": app.StageName, "items": items, "version": app.Version,
-		"inReview": hv["inReview"], "objections": hv["objections"], "canObject": hv["canObject"], "mcu": mcu})
+		"inReview": hv["inReview"], "objections": hv["objections"], "canObject": hv["canObject"], "mcu": mcu, "offers": offers, "onboarding": onboarding})
 }
 
 type withdrawReq struct {
@@ -526,6 +538,11 @@ func (h *Handler) GetApplication(c *gin.Context) {
 	for _, s := range def.Stages {
 		stages = append(stages, stageDTO{s.Key, s.Name, s.Type})
 	}
+	offer, err := offerSummary(ctx, h.Q, p, app)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	talentPool, err := h.talentPoolStatus(c, app)
 	if err != nil {
 		platform.Fail(c, err)
@@ -538,7 +555,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"candidate": gin.H{"id": app.CandidateUserID, "name": app.CandidateName, "email": app.CandidateEmail},
 		"snapshot":  json.RawMessage(snap.Profile), "snapshotAt": snap.CapturedAt,
 		"history": ts, "approvals": approvals, "approvalCapacities": capacities, "historyReview": review, "onHold": onHold,
-		"noShows": noShows, "noShowOptions": noShowOptions, "mcu": mcu, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
+		"noShows": noShows, "noShowOptions": noShowOptions, "mcu": mcu, "offer": offer, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,

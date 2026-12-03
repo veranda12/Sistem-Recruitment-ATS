@@ -272,6 +272,58 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TransitionResult" } } } }
         "409": { $ref: "#/components/responses/Error" }
+  /me/offers/{id}/respond:
+    post:
+      tags: [kandidat]
+      summary: Kandidat menerima (konfirmasi elektronik, bukan tanda tangan elektronik tersertifikasi) atau menolak offer yang sudah terbit. Menolak tidak menolak lamaran. Menerima menyalin checklist onboarding sesuai track. Retry dengan Idempotency-Key yang sama mengembalikan respons yang sama.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              properties:
+                decision: { type: string, enum: [accept, decline] }
+                confirm: { type: boolean, description: Wajib true untuk accept (pernyataan telah membaca dan menyetujui dokumen) }
+                reason: { type: string, maxLength: 500, description: Opsional untuk decline }
+                version: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OfferRef" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version | offer_expired | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /me/applications/{id}/onboarding:
+    put:
+      tags: [kandidat]
+      summary: Kandidat mengisi data karyawan setelah menerima offer. Nomor rekening, BPJS, NPWP dienkripsi; respons hanya 4 digit terakhir. Nomor kosong = nilai tersimpan dipertahankan.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bankName, bankAccountHolder, emergencyName, emergencyPhone, version]
+              properties:
+                bankName: { type: string, minLength: 2, maxLength: 100 }
+                bankAccountHolder: { type: string, minLength: 2, maxLength: 150 }
+                bankAccount: { type: string, description: 6-20 digit; wajib saat pertama kali }
+                bpjsTk: { type: string, description: 11 digit, opsional }
+                bpjsKes: { type: string, description: 13 digit, opsional }
+                npwp: { type: string, description: 15 atau 16 digit, opsional }
+                uniformSize: { type: string, enum: ["", XS, S, M, L, XL, XXL, XXXL] }
+                shoeSize: { type: [integer, "null"], minimum: 34, maximum: 50 }
+                emergencyName: { type: string, minLength: 2, maxLength: 100 }
+                emergencyRelation: { type: string, maxLength: 50 }
+                emergencyPhone: { type: string, pattern: "^\\+?[0-9]{8,15}$" }
+                version: { type: integer, description: 0 bila belum pernah diisi }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingProfile" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: offer_not_accepted | stale_version | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /me/notification-preferences:
     get:
       tags: [akun]
@@ -2344,6 +2396,294 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
+  /offer-templates:
+    get:
+      tags: [staf]
+      summary: Draf dan semua versi terbit template Offering Letter/PKWT/PKWTT, katalog placeholder, placeholder wajib per jenis. offers.templates atau offers.templates_publish.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drafts, versions, placeholders, required, tracks, canEdit, canPublish, me]
+                properties:
+                  drafts: { type: array, items: { $ref: "#/components/schemas/ContractTemplateDraft" } }
+                  versions: { type: array, items: { $ref: "#/components/schemas/ContractTemplateVersion" } }
+                  placeholders: { type: array, items: { type: object, required: [key, label], properties: { key: { type: string }, label: { type: string } } } }
+                  required: { type: object, additionalProperties: { type: array, items: { type: string } } }
+                  tracks: { type: array, items: { type: string } }
+                  canEdit: { type: boolean }
+                  canPublish: { type: boolean }
+                  me: { type: string, format: uuid }
+        "403": { $ref: "#/components/responses/Error" }
+  /offer-templates/draft:
+    put:
+      tags: [staf]
+      summary: Simpan draf template (offers.templates). Placeholder tak dikenal atau placeholder wajib yang hilang ditolak. expectedVersion 0 = draf baru.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ContractTemplateInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ContractTemplateDraft" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /offer-templates/publish:
+    post:
+      tags: [staf]
+      summary: Terbitkan draf menjadi versi immutable (offers.templates_publish). Penerbit wajib berbeda dari penyunting draf terakhir.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, track, draftVersion]
+              properties:
+                kind: { $ref: "#/components/schemas/ContractKind" }
+                track: { type: string }
+                draftVersion: { type: integer }
+      responses:
+        "201": { description: Terbit, content: { application/json: { schema: { $ref: "#/components/schemas/ContractTemplateVersion" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version | same_author, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /offer-templates/preview:
+    post:
+      tags: [staf]
+      summary: Render template dengan data fiktif dan hasil validasi placeholder, tanpa menyimpan
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ContractTemplateInput" } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rendered, fieldErrors]
+                properties:
+                  rendered: { type: string }
+                  fieldErrors: { type: object, additionalProperties: { type: string } }
+        "403": { $ref: "#/components/responses/Error" }
+  /applications/{id}/offers:
+    get:
+      tags: [staf]
+      summary: Offer lamaran beserta ketentuan dan dokumen (NIK tersamar). offers.manage atau offers.approve dalam scope; recruiter/HM hanya melihat ringkasan di detail lamaran (403 di sini). Cache-Control private, no-store.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, canManage, canRevealNik, defaults]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Offer" } }
+                  canManage: { type: boolean }
+                  canRevealNik: { type: boolean }
+                  defaults: { $ref: "#/components/schemas/OfferDefaults" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Buat offer (offers.manage) dari template terbit terbaru sesuai track; dokumen dibekukan tanpa NIK; status pending_approval. Satu offer berjalan per lamaran.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contractType, joinDate, respondBy, terms]
+              properties:
+                contractType: { type: string, enum: [pkwt, pkwtt] }
+                contractMonths: { type: [integer, "null"], minimum: 1, maximum: 60, description: Wajib untuk pkwt, null untuk pkwtt }
+                joinDate: { type: string, format: date, description: Hari ini sampai satu tahun ke depan }
+                respondBy: { type: string, format: date, description: Tidak di masa lalu dan paling lambat joinDate }
+                terms: { type: string, minLength: 5, maxLength: 2000, description: Ketentuan yang disetujui (gaji, fasilitas, grade) }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/OfferRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: application_inactive | template_missing | profile_incomplete | offer_open, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /offers/{id}/decision:
+    post:
+      tags: [staf]
+      summary: Setujui (terbit ke kandidat, email offer_issued tanpa gaji) atau tolak (catatan wajib) offer. offers.approve; penyetuju wajib berbeda dari pembuat.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                note: { type: string, maxLength: 500, description: Wajib (min 5) untuk reject }
+                version: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OfferRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version | same_approver | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /offers/{id}/withdraw:
+    post:
+      tags: [staf]
+      summary: Tarik offer yang belum ditandatangani (offers.manage), alasan wajib; kandidat menerima email offer_withdrawn bila offer sudah terbit
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason, version], properties: { reason: { type: string, minLength: 5, maxLength: 500 }, version: { type: integer } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OfferRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /offers/{id}/signature:
+    post:
+      tags: [staf]
+      summary: Catat kontrak bertanda tangan basah yang diterima HR (offers.manage) untuk offer yang sudah diterima kandidat
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signedOn, signedRef, version]
+              properties:
+                signedOn: { type: string, format: date, description: Tidak di masa depan }
+                signedRef: { type: string, minLength: 3, maxLength: 100, description: Nomor arsip kontrak }
+                version: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OfferRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /offers/{id}/reveal:
+    post:
+      tags: [staf]
+      summary: Dokumen offer dengan NIK lengkap untuk dicetak (identity.reveal + offers.manage/approve), alasan wajib, dicatat sebagai identity.reveal. Cache-Control private, no-store.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 10 } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [letterBody, contractBody], properties: { letterBody: { type: string }, contractBody: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /applications/{id}/onboarding:
+    get:
+      tags: [staf]
+      summary: Data karyawan tersamar dan checklist onboarding (onboarding.manage atau onboarding.reveal). Cache-Control private, no-store.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile, tasks, offerStatus, canManage, canReveal]
+                properties:
+                  profile: { oneOf: [{ $ref: "#/components/schemas/OnboardingProfile" }, { type: "null" }] }
+                  tasks: { type: array, items: { $ref: "#/components/schemas/OnboardingTask" } }
+                  offerStatus: { type: string, description: Status offer berjalan, kosong bila tidak ada }
+                  canManage: { type: boolean }
+                  canReveal: { type: boolean }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /applications/{id}/onboarding/reveal:
+    post:
+      tags: [staf]
+      summary: Nomor rekening, BPJS, NPWP lengkap (onboarding.reveal), alasan wajib, teraudit onboarding.reveal. Cache-Control private, no-store.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 10 } } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bankAccount, bpjsTk, bpjsKes, npwp]
+                properties: { bankAccount: { type: string }, bpjsTk: { type: string }, bpjsKes: { type: string }, npwp: { type: string } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /onboarding/tasks/{id}:
+    post:
+      tags: [staf]
+      summary: Tandai tugas onboarding selesai/belum (onboarding.manage), catatan opsional
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [done, version], properties: { done: { type: boolean }, note: { type: string, maxLength: 500 }, version: { type: integer } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingTask" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /onboarding/task-templates:
+    get:
+      tags: [staf]
+      summary: Master tugas onboarding per track (offers.templates atau onboarding.manage)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, tracks, canEdit]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/OnboardingTaskTemplate" } }
+                  tracks: { type: array, items: { type: string } }
+                  canEdit: { type: boolean }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Tambah tugas master (offers.templates). Track kosong = semua track.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingTaskTemplateInput" } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingTaskTemplate" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /onboarding/task-templates/{id}:
+    put:
+      tags: [staf]
+      summary: Ubah atau nonaktifkan tugas master (offers.templates); tidak dapat dihapus, track tidak dapat diubah
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingTaskTemplateInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OnboardingTaskTemplate" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
   /applications/{id}/no-shows:
     post:
       tags: [staf]
@@ -3354,8 +3694,10 @@ components:
         stageType: { type: string }
     Timeline:
       type: object
-      required: [jobTitle, status, stageName, items, version, inReview, objections, canObject, mcu]
+      required: [jobTitle, status, stageName, items, version, inReview, objections, canObject, mcu, offers, onboarding]
       properties:
+        offers: { type: array, description: Offer yang sudah terbit; dokumen memuat NIK lengkap milik kandidat, items: { $ref: "#/components/schemas/CandidateOffer" } }
+        onboarding: { $ref: "#/components/schemas/CandidateOnboarding" }
         mcu: { type: array, description: Surat rujukan MCU (terjadwal/selesai); hasil MCU tidak pernah dikirim ke kandidat, items: { $ref: "#/components/schemas/CandidateMcuReferral" } }
         inReview: { type: boolean, description: Sedang verifikasi administrasi (Need Review); kategori/alasan tidak ditampilkan ke kandidat }
         objections: { type: array, items: { $ref: "#/components/schemas/CandidateObjection" } }
@@ -3529,8 +3871,8 @@ components:
       type: object
       required: [kind, id, version, title, subtitle, unitName, stageName, enteredAt, dueAt, slaHours, breached, capacities]
       properties:
-        kind: { type: string, enum: [application, requisition, requisition_amendment, history_review, objection] }
-        applicationId: { type: string, format: uuid, description: Lamaran terkait (history_review, objection) }
+        kind: { type: string, enum: [application, requisition, requisition_amendment, history_review, objection, offer] }
+        applicationId: { type: string, format: uuid, description: Lamaran terkait (history_review, objection, offer) }
         requisitionId: { type: string, format: uuid, description: PTK induk (requisition_amendment) }
         id: { type: string, format: uuid }
         version: { type: integer }
@@ -3921,11 +4263,213 @@ components:
         atStage: { type: boolean, description: Lamaran sedang di tahap bertipe mcu }
         canManage: { type: boolean }
         canRead: { type: boolean }
+    ContractKind: { type: string, enum: [offering_letter, pkwt, pkwtt] }
+    OfferStatus: { type: string, enum: [pending_approval, rejected, issued, accepted, declined, signed, withdrawn] }
+    ContractTemplateInput:
+      type: object
+      required: [kind, track, body]
+      properties:
+        kind: { $ref: "#/components/schemas/ContractKind" }
+        track: { type: string, description: Kosong = semua track; OPERATOR, STAFF, MT_S1_D4 }
+        title: { type: string, minLength: 3, maxLength: 200 }
+        body: { type: string, maxLength: 20000, description: "Teks dengan placeholder {{nama}}; {{nik}} diisi saat dokumen dibuka" }
+        note: { type: string, maxLength: 500 }
+        expectedVersion: { type: integer, description: 0 = draf baru }
+    ContractTemplateDraft:
+      type: object
+      required: [kind, track, title, body, note, updatedBy, updatedAt, version]
+      additionalProperties: true
+      properties:
+        kind: { $ref: "#/components/schemas/ContractKind" }
+        track: { type: string }
+        title: { type: string }
+        body: { type: string }
+        note: { type: string }
+        updatedBy: { type: string, format: uuid }
+        updatedByName: { type: string }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer }
+    ContractTemplateVersion:
+      type: object
+      required: [id, kind, track, version, title, body, note, draftedBy, publishedBy, publishedAt]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ContractKind" }
+        track: { type: string }
+        version: { type: integer }
+        title: { type: string }
+        body: { type: string }
+        note: { type: string }
+        draftedBy: { type: string, format: uuid }
+        publishedBy: { type: string, format: uuid }
+        draftedByName: { type: string }
+        publishedByName: { type: string }
+        publishedAt: { type: string, format: date-time }
+    OfferRef:
+      type: object
+      required: [id, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { $ref: "#/components/schemas/OfferStatus" }
+        version: { type: integer }
+    OfferDefaults:
+      type: object
+      required: [contractType, contractMonths, joinDate, ptkNumber]
+      properties:
+        contractType: { type: string, description: pkwt | pkwtt | kosong bila tidak dapat ditentukan dari PTK/lowongan }
+        contractMonths: { type: [integer, "null"] }
+        joinDate: { type: string, description: Target tanggal bergabung PTK (YYYY-MM-DD) atau kosong }
+        ptkNumber: { type: string }
+    Offer:
+      type: object
+      required: [id, applicationId, number, contractType, contractMonths, joinDate, endDate, respondBy, terms, letterBody, contractBody, status, createdBy, createdByName, decidedAt, decisionNote, issuedAt, respondedAt, declineReason, signedOn, signedRef, withdrawnReason, withdrawnAt, version, createdAt, expired, canApprove, canManage]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        number: { type: string }
+        contractType: { type: string, enum: [pkwt, pkwtt] }
+        contractMonths: { type: [integer, "null"] }
+        joinDate: { type: string, format: date-time }
+        endDate: { type: [string, "null"], format: date-time }
+        respondBy: { type: string, format: date-time }
+        terms: { type: string }
+        letterBody: { type: string, description: NIK tersamar }
+        contractBody: { type: string, description: NIK tersamar }
+        status: { $ref: "#/components/schemas/OfferStatus" }
+        createdBy: { type: string, format: uuid }
+        createdByName: { type: string }
+        decidedByName: { type: [string, "null"] }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decisionNote: { type: string }
+        issuedAt: { type: [string, "null"], format: date-time }
+        respondedAt: { type: [string, "null"], format: date-time }
+        declineReason: { type: string }
+        signedOn: { type: [string, "null"], format: date-time }
+        signedRef: { type: string }
+        withdrawnReason: { type: string }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        expired: { type: boolean, description: Terbit dan batas jawaban sudah lewat }
+        canApprove: { type: boolean, description: Pemanggil boleh memutus (bukan pembuat) }
+        canManage: { type: boolean }
+    CandidateOffer:
+      type: object
+      required: [id, number, status, contractType, contractMonths, joinDate, endDate, respondBy, terms, letterBody, contractBody, issuedAt, respondedAt, declineReason, signedOn, withdrawnReason, withdrawnAt, version, expired]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { $ref: "#/components/schemas/OfferStatus" }
+        contractType: { type: string, enum: [pkwt, pkwtt] }
+        contractMonths: { type: [integer, "null"] }
+        joinDate: { type: string, format: date-time }
+        endDate: { type: [string, "null"], format: date-time }
+        respondBy: { type: string, format: date-time }
+        terms: { type: string }
+        letterBody: { type: string, description: Memuat NIK lengkap milik kandidat; kosong untuk offer ditarik/ditolak }
+        contractBody: { type: string }
+        issuedAt: { type: [string, "null"], format: date-time }
+        respondedAt: { type: [string, "null"], format: date-time }
+        declineReason: { type: string }
+        signedOn: { type: [string, "null"], format: date-time }
+        withdrawnReason: { type: string }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        expired: { type: boolean }
+    OnboardingProfile:
+      type: object
+      required: [bankName, bankAccountHolder, bankAccountLast4, bpjsTkLast4, bpjsKesLast4, npwpLast4, uniformSize, shoeSize, emergencyName, emergencyRelation, emergencyPhone, complete, version]
+      properties:
+        bankName: { type: string }
+        bankAccountHolder: { type: string }
+        bankAccountLast4: { type: string }
+        bpjsTkLast4: { type: string }
+        bpjsKesLast4: { type: string }
+        npwpLast4: { type: string }
+        uniformSize: { type: string }
+        shoeSize: { type: [integer, "null"] }
+        emergencyName: { type: string }
+        emergencyRelation: { type: string }
+        emergencyPhone: { type: string }
+        complete: { type: boolean, description: Bank, pemilik, rekening, dan kontak darurat terisi }
+        version: { type: integer }
+    OnboardingTask:
+      type: object
+      required: [id, applicationId, label, description, required, sortOrder, doneAt, note, version]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        label: { type: string }
+        description: { type: string }
+        required: { type: boolean }
+        sortOrder: { type: integer }
+        doneAt: { type: [string, "null"], format: date-time }
+        doneByName: { type: [string, "null"] }
+        note: { type: string }
+        version: { type: integer }
+    CandidateOnboardingTask:
+      type: object
+      required: [label, required, done]
+      properties: { label: { type: string }, required: { type: boolean }, done: { type: boolean } }
+    CandidateOnboarding:
+      type: object
+      required: [available, profile, tasks]
+      properties:
+        available: { type: boolean, description: Offer sudah diterima atau ditandatangani }
+        profile: { oneOf: [{ $ref: "#/components/schemas/OnboardingProfile" }, { type: "null" }] }
+        tasks: { type: array, items: { $ref: "#/components/schemas/CandidateOnboardingTask" } }
+    OnboardingTaskTemplate:
+      type: object
+      required: [id, track, label, description, required, active, sortOrder, version]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        track: { type: string }
+        label: { type: string }
+        description: { type: string }
+        required: { type: boolean }
+        active: { type: boolean }
+        sortOrder: { type: integer }
+        version: { type: integer }
+    OnboardingTaskTemplateInput:
+      type: object
+      required: [label, required]
+      properties:
+        track: { type: string, description: Hanya untuk POST; kosong = semua track }
+        label: { type: string, minLength: 3, maxLength: 200 }
+        description: { type: string, maxLength: 500 }
+        required: { type: boolean }
+        active: { type: boolean, description: Hanya untuk PUT }
+        sortOrder: { type: integer, minimum: 0, maximum: 1000 }
+        expectedVersion: { type: integer, description: Wajib untuk PUT }
+    OfferSummary:
+      type: object
+      description: Ringkasan offer di detail lamaran tanpa ketentuan/gaji; status gerbang tahap offering
+      required: [openStatus, openNumber, respondBy, total, signed, profileComplete, requiredTasks, requiredDone, gateOk, atStage, canManage, canApprove, canOnboarding]
+      properties:
+        openStatus: { type: string, description: Status offer berjalan, kosong bila tidak ada }
+        openNumber: { type: string }
+        respondBy: { type: string, description: Batas jawaban offer terbit (YYYY-MM-DD) atau kosong }
+        total: { type: integer }
+        signed: { type: boolean }
+        profileComplete: { type: boolean }
+        requiredTasks: { type: integer }
+        requiredDone: { type: integer }
+        gateOk: { type: boolean }
+        atStage: { type: boolean, description: Lamaran sedang di tahap bertipe offering }
+        canManage: { type: boolean }
+        canApprove: { type: boolean }
+        canOnboarding: { type: boolean }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions, mcu]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions, mcu, offer]
       properties:
         mcu: { $ref: "#/components/schemas/McuSummary" }
+        offer: { $ref: "#/components/schemas/OfferSummary" }
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
         jobTitle: { type: string }

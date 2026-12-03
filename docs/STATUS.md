@@ -1,6 +1,6 @@
 # Status Implementasi
 
-Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dijalankan, bukan rencana.
+Terakhir diperbarui: 2026-12-02. Dokumen ini mencatat hasil **aktual** yang dijalankan, bukan rencana.
 
 ## Lingkungan yang ditemukan (inventaris fase 1)
 
@@ -43,10 +43,11 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | Pekerjaan 2-2 Developer 2 (2026-12-01) | Selesai: rule histori R-H1/R-H2/R-H3/R-H5 (Hijau/Kuning/Merah), Need Review yang menahan lamaran dengan SLA 48/72 jam + eskalasi, data eks-karyawan (input + impor CSV, NIK tanpa disimpan utuh), no-show beralasan, keberatan kandidat dengan buka kembali terbatas, generator UAT 500 NIK (500/500 sesuai). Di `feat/2-2-histori-need-review` (di atas 2-3), belum di `main` | `docs/daily-report-working.md` Pengerjaan 19 |
 | Pekerjaan 2-4 Developer 2 (2026-12-01) | Selesai: nomor PTK otomatis, PKWT/PKWTT + lama kontrak, JD dan kualifikasi di PTK, approval HR lalu Manajemen (ambang kebutuhan, empat mata, SLA per level), amandemen tambah headcount, versi + notifikasi perubahan JD/kuota lowongan tayang. Di `feat/2-4-ptk-lanjutan` (di atas 2-2), belum di `main` | `docs/daily-report-working.md` Pengerjaan 20 |
 | Pekerjaan 2-5 Developer 2 (2026-12-01) | Selesai: klinik MCU, rujukan + surat cetak untuk kandidat, hasil fit/fit dengan pembatasan/tidak fit tanpa diagnosis, gerbang tahap bertipe MCU (tanpa auto-reject), akses hasil hanya HR dengan audit setiap pembacaan, anonimisasi data kesehatan. Di `feat/2-5-mcu` (di atas 2-4), belum di `main` | `docs/daily-report-working.md` Pengerjaan 21 |
+| Pekerjaan 2-6 Developer 2 (2026-12-02) | Selesai: template Offering Letter/PKWT/PKWTT berversi (terbit empat mata), offer dengan dokumen beku tanpa NIK tersimpan, persetujuan empat mata lewat antrean, konfirmasi elektronik kandidat (bukan TTE), pencatatan kontrak bertanda tangan basah, data karyawan terenkripsi (4 digit, reveal beralasan), checklist onboarding per track, gerbang tahap offering. Gerbang: check-all lulus sesudah perbaikan gofmt, Playwright 66 lulus, upgrade 22 ke 27. Di `feat/2-6-offering-onboarding` (di atas 2-5), belum di `main` | `docs/daily-report-working.md` Pengerjaan 22 |
 
 ## Migrasi terakhir
 
-`0033_mcu` (versi skema 33; `0023` sampai `0029` dari Pekerjaan 1 Assessment Developer 1 di `main`, `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5) dari Developer 2 di `feat/2-5-mcu`, belum di `main`). Nomor migrasi Developer 2 semula `0023` sampai `0028`; diberi nomor ulang saat rantai 2-x disusun ulang di atas `main` `54b133a` (2026-12-02). DB yang pernah menjalankan nomor lama (hanya DB uji lokal `ats_test`, `ats_e2e`) harus dibuat ulang, karena golang-migrate hanya mencatat versi tertinggi. `ats_dev` dan `ats_demo_dev`: jalankan `backend\bin\migrate.exe up` lalu restart.
+`0034_offering_onboarding` (versi skema 34; `0023` sampai `0029` dari Pekerjaan 1 Assessment Developer 1 di `main`, `0030` (2-3), `0031` (2-2), `0032` (2-4), `0033` (2-5), `0034` (2-6) dari Developer 2 di `feat/2-6-offering-onboarding`, belum di `main`). Nomor migrasi Developer 2 semula `0023` sampai `0028`; diberi nomor ulang saat rantai 2-x disusun ulang di atas `main` `54b133a` (2026-12-02). DB yang pernah menjalankan nomor lama (hanya DB uji lokal `ats_test`, `ats_e2e`) harus dibuat ulang, karena golang-migrate hanya mencatat versi tertinggi. `ats_dev` dan `ats_demo_dev`: jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 

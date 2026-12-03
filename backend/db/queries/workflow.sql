@@ -105,3 +105,12 @@ SELECT EXISTS (
     SELECT 1 FROM mcu_referrals WHERE application_id = $1 AND status = 'completed'
       AND fit_status IN ('fit', 'fit_restricted') AND (result_valid_until IS NULL OR result_valid_until >= current_date)
 )::bool;
+
+-- name: OfferGateSatisfied :one
+-- Pekerjaan 2-6: gerbang tahap bertipe offering (BRD 3.5). HIRED hanya bila kontrak tercatat ditandatangani, data
+-- karyawan wajib lengkap, dan semua tugas onboarding wajib selesai.
+SELECT (EXISTS (SELECT 1 FROM offers o WHERE o.application_id = $1 AND o.status = 'signed')
+        AND EXISTS (SELECT 1 FROM onboarding_profiles p WHERE p.application_id = $1
+                    AND p.bank_name <> '' AND p.bank_account_holder <> '' AND p.bank_account_last4 <> ''
+                    AND p.emergency_name <> '' AND p.emergency_phone <> '')
+        AND NOT EXISTS (SELECT 1 FROM onboarding_tasks t WHERE t.application_id = $1 AND t.required AND t.done_at IS NULL))::bool;

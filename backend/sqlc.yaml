@@ -40,6 +40,12 @@ sql:
             go_struct_tag: json:"-"
           - column: candidate_identities.nik_ciphertext
             go_struct_tag: json:"-"
+          - column: onboarding_profiles.sensitive_ciphertext
+            go_struct_tag: json:"-"
+          - column: onboarding_profiles.sensitive_nonce
+            go_struct_tag: json:"-"
+          - column: onboarding_profiles.key_version
+            go_struct_tag: json:"-"
           - column: candidate_identities.nik_nonce
             go_struct_tag: json:"-"
           - column: candidate_identities.nik_blind_index

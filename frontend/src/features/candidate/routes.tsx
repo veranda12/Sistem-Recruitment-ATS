@@ -7,6 +7,7 @@ import { useQuery } from "../../lib/useQuery";
 import { DocumentsSection } from "./documents";
 import { ExamCardPanel } from "./ExamCard";
 import { McuLetters } from "./mcuLetter";
+import { CandidateOffers } from "./offerView";
 import { CvImport } from "./cv/CvImport";
 import { deviceHeaders, devicePolicyLabel } from "../exam/device";
 import { AnnouncementList } from "../career/announcements";
@@ -547,6 +548,7 @@ function ApplicationPage() {
               </Alert>
             </div>
           ) : null}
+          <CandidateOffers items={q.data.offers} onboarding={q.data.onboarding} applicationId={id} onChanged={q.reload} />
           <McuLetters items={q.data.mcu} jobTitle={q.data.jobTitle} candidateName={session?.user.name ?? ""} />
           <h2 className="mb-3 text-[20px]">Riwayat</h2>
           <ol className="border-l-2 border-line pl-5">

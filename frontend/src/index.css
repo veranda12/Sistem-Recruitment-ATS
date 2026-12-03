@@ -98,16 +98,16 @@
   }
 }
 
-/* Cetak surat rujukan MCU (pekerjaan 2-5): hanya surat yang dipilih yang tercetak. */
+/* Cetak satu dokumen (surat rujukan MCU 2-5, dokumen offer 2-6; lib/print.ts): hanya elemen yang dipilih tercetak. */
 @media print {
-  body[data-print-mcu] * {
+  body[data-printing] * {
     visibility: hidden;
   }
-  body[data-print-mcu] .mcu-letter.print-target,
-  body[data-print-mcu] .mcu-letter.print-target * {
+  body[data-printing] .printable.print-target,
+  body[data-printing] .printable.print-target * {
     visibility: visible;
   }
-  body[data-print-mcu] .mcu-letter.print-target {
+  body[data-printing] .printable.print-target {
     position: absolute;
     inset: 0 0 auto 0;
     border: 0;

@@ -77,6 +77,10 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nDeskripsi pekerjaan atau kualifikasi lowongan {{lowongan}} yang Anda lamar telah diperbarui. Lamaran Anda tetap berjalan; silakan baca informasi terbaru dan hubungi tim rekrutmen bila ada pertanyaan:\n{{tautan}}"},
 	"mcu_scheduled": {Key: "mcu_scheduled", Version: 1, Subject: "Rujukan MCU: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nAnda dijadwalkan menjalani pemeriksaan kesehatan (MCU) untuk lamaran {{lowongan}} pada {{waktu}}. Surat rujukan berisi nama dan alamat klinik serta instruksi persiapan dapat dibuka dan dicetak di:\n{{tautan}}"},
+	"offer_issued": {Key: "offer_issued", Version: 1, Subject: "Penawaran kerja: {{lowongan}}",
+		Body: "Halo {{nama}},\n\n{{organisasi}} menyampaikan penawaran kerja (offering letter) untuk lamaran {{lowongan}}. Rincian penawaran dan draf perjanjian kerja dapat dibaca di portal kandidat. Mohon berikan jawaban paling lambat {{waktu}}:\n{{tautan}}"},
+	"offer_withdrawn": {Key: "offer_withdrawn", Version: 1, Subject: "Penawaran kerja ditarik: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nPenawaran kerja untuk lamaran {{lowongan}} ditarik oleh {{organisasi}}. Tim rekrutmen akan menghubungi Anda bila ada penawaran baru. Lihat status lamaran:\n{{tautan}}"},
 	"mcu_cancelled": {Key: "mcu_cancelled", Version: 1, Subject: "Jadwal MCU dibatalkan: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nJadwal pemeriksaan kesehatan (MCU) Anda untuk lamaran {{lowongan}} pada {{waktu}} dibatalkan. Tim rekrutmen akan menghubungi Anda bila ada jadwal baru. Lihat status lamaran:\n{{tautan}}"},
 	"job_quota_changed": {Key: "job_quota_changed", Version: 1, Subject: "Kuota lowongan diubah: {{judul}}",
@@ -158,6 +162,10 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		return h.applicationEvent(ctx, ev, "mcu_scheduled", "")
 	case "mcu.cancelled":
 		return h.applicationEvent(ctx, ev, "mcu_cancelled", "")
+	case "offer.issued":
+		return h.applicationEvent(ctx, ev, "offer_issued", "")
+	case "offer.withdrawn":
+		return h.applicationEvent(ctx, ev, "offer_withdrawn", "")
 	case "job.content_changed":
 		return h.applicationEvent(ctx, ev, "job_content_changed", "")
 	case "job.quota_changed":
