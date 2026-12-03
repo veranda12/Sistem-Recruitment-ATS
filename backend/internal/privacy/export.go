@@ -24,6 +24,8 @@ var exportSections = []struct{ name, sql string }{
 	{"dokumen", `SELECT kind, file_name, content_type, size_bytes, scan_status, created_at, deleted_at FROM documents WHERE owner_user_id = $1`},
 	{"lamaran", `SELECT a.id, j.title AS lowongan, a.status, a.stage_key AS tahap, a.applied_at, a.updated_at
 	             FROM job_applications a JOIN job_openings j ON j.id = a.job_id WHERE a.candidate_user_id = $1`},
+	{"mcu", `SELECT m.application_id, m.kind, m.clinic_name, m.clinic_city, m.scheduled_at, m.status, m.fit_status, m.restriction_summary,
+	          m.examined_on, m.result_valid_until FROM mcu_referrals m JOIN job_applications a ON a.id = m.application_id WHERE a.candidate_user_id = $1`},
 	{"riwayat_tahap", `SELECT t.application_id, t.from_stage, t.to_stage, t.to_status, t.trigger, t.created_at
 	                   FROM transition_history t JOIN job_applications a ON a.id = t.application_id WHERE a.candidate_user_id = $1`},
 	{"ujian", `SELECT a.id, a.status, a.started_at, a.finalized_at, r.score, r.status AS status_nilai

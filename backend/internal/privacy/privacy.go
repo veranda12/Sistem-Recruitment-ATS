@@ -108,6 +108,10 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		`INSERT INTO talent_pool_consents (user_id, opted_in, consent_version, source)
 		 SELECT $1, false, c.consent_version, 'erasure'
 		 FROM (SELECT opted_in, consent_version FROM talent_pool_consents WHERE user_id = $1 ORDER BY id DESC LIMIT 1) c WHERE c.opted_in`,
+		// Data kesehatan MCU (pekerjaan 2-5): ringkasan pembatasan dan nomor surat dihapus; status dan jadwal tetap.
+		`UPDATE mcu_referrals SET restriction_summary = CASE WHEN fit_status = 'fit_restricted' THEN '[dihapus]' ELSE '' END,
+		        authorized_ref = '', instructions = '', updated_at = now()
+		 WHERE application_id IN (SELECT id FROM job_applications WHERE candidate_user_id = $1)`,
 		// Isi jawaban esai bisa memuat data pribadi; nilai dan struktur jawaban tetap ada.
 		`UPDATE exam_answers SET value = jsonb_set(value, '{text}', '"[dihapus atas permintaan subjek data]"')
 		 WHERE value ? 'text' AND attempt_id IN (SELECT id FROM exam_attempts WHERE candidate_user_id = $1)`,

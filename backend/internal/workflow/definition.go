@@ -15,7 +15,7 @@ const (
 	MaxEvalsPerEvent = 100
 )
 
-var StageTypes = []string{"screening", "interview", "assessment", "approval", "decision", "terminal"}
+var StageTypes = []string{"screening", "interview", "assessment", "approval", "decision", "terminal", "mcu"}
 var Triggers = []string{"manual", "event", "approval"}
 var Events = []string{"assessment.released"}
 

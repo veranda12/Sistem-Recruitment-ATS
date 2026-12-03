@@ -153,6 +153,17 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 			return res, conflict("guard_failed", "Syarat perpindahan tahap belum terpenuhi.")
 		}
 		target, _ = def.Stage(edge.To)
+		// Gerbang MCU (pekerjaan 2-5): keluar dari tahap MCU selain ke penolakan butuh hasil fit/fit_restricted yang
+		// masih berlaku. Hasil unfit tidak menolak otomatis; penolakan tetap keputusan manusia (kind reject).
+		if cur.Type == "mcu" && !(target.Type == "terminal" && target.Outcome == "rejected") {
+			ok, err := q.McuGateSatisfied(ctx, app.ID)
+			if err != nil {
+				return res, err
+			}
+			if !ok {
+				return res, conflict("mcu_required", "Lamaran belum memiliki hasil MCU fit atau fit dengan pembatasan yang masih berlaku.")
+			}
+		}
 	case "event":
 		// Hasil ujian hanya memicu transisi pada lamaran yang sedang di tahap ujian dengan kunci paket yang sama.
 		if cur.Type != "assessment" || cur.AssessmentKey != cmd.AssessmentKey {

@@ -8,6 +8,7 @@ import { kindLabel, openDocument, scanLabel } from "../candidate/documents";
 import { InterviewSection } from "./interviews";
 import { BoardView } from "./board";
 import { HistoryCategorySection, NeedReviewSection, NoShowSection } from "./history";
+import { McuSection } from "./mcu";
 import { Alert, Badge, Button, DL, Dialog, Field, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
 type List = { items: Schemas["StaffApplication"][]; nextCursor: string | null };
@@ -448,6 +449,7 @@ export function ApplicationDetail() {
                 canSchedule={d.canSchedule}
                 onChange={q.reload}
               />
+              <McuSection applicationId={d.id} summary={d.mcu} onChanged={q.reload} />
               <NoShowSection d={d} onDone={q.reload} />
               <HistoryCategorySection h={d.historyCategory} />
               {d.otherApplications.length > 0 || d.hiddenOtherApplications > 0 ? (

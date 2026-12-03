@@ -20,6 +20,7 @@ Deny-by-default di service dan di query. Hak akses = gabungan *grant* (permissio
 | history.review / history.manage / objections.handle (migrasi 0031) | ya | ya | - | - | - | - |
 | history.review_restricted (memutus Merah, migrasi 0031) | ya | - (tetapkan lewat peran kustom, mis. HR Manager) | - | - | - | - |
 | requisitions.approve_mgmt (PTK/amandemen level Manajemen, migrasi 0032) | ya | - (tetapkan lewat peran kustom, mis. Manajer Pabrik/Direksi) | - | - | - | - |
+| mcu.manage / mcu.read (migrasi 0033) | ya | ya / ya | - | - | - | - |
 | results.release (khusus) | ya | ya | - | - | - | - |
 | users.manage / roles.manage / settings.manage / credentials.manage (khusus) | ya | - | - | - | - | - |
 | audit.read | ya | ya (unit) | - | - | - | - |
@@ -40,6 +41,7 @@ Scope seed: HR Admin per unit (OPS, TI); Recruiter OPS per unit, Recruiter TI pe
 | Delegasi approval | Grant pemberi (`approvals.decide` + `applications.read`, `requisitions.approve` + `requisitions.read`) dimuat untuk penerima selama periode aktif, ditandai atas nama; tanpa delegasi berantai; pencabutan langsung berlaku. Membuat delegasi atas nama orang lain butuh `approvals.delegate_manage` (organisasi, atau unit bila delegasi ber-unit) dan tidak boleh ke diri sendiri. Delegasi tidak memberi `identity.reveal` | `TestDelegationOnBehalfApproval`, `TestDelegationGuards`, `TestRequisitionDelegationAndSLA` |
 | Eskalasi SLA | Pemegang `approvals.escalation` menerima email dan tab *Tereskalasi* untuk scope-nya; tidak otomatis berhak memutus (aturan peran dan kuorum workflow tetap) | `TestApplicationSLASweep` |
 | Need Review dan data histori | Kasus dan rincian lamaran lain mengikuti scope `applications.read`; catatan disiplin dan rujukan bukti hanya untuk `history.review_restricted` (disamarkan untuk yang lain); kandidat hanya melihat "Dalam verifikasi administrasi". Data eks-karyawan: `history.manage` (tanpa NIK utuh di respons) | `TestNeedReviewHoldDecisionAndSLA`, `TestFormerEmployeeCRUDAndImport` |
+| Data MCU (kesehatan) | Rincian hasil hanya `mcu.read` atau `mcu.manage` dalam scope lamaran (tanpa izin 403, di luar scope 404), setiap akses diaudit `mcu.view`; recruiter/HM hanya ringkasan tanpa status kelayakan; kandidat hanya surat rujukan | `TestMcuAccessAuditCancelAndPrivacy`, `mcu.spec.ts` |
 | PTK bertingkat dan amandemen | Rincian PTK hanya untuk pemohon, hiring manager, atau `requisitions.read` di unit (selain itu 404); level 1 `requisitions.approve`, level 2 `requisitions.approve_mgmt` di unit PTK; pemohon/pengaju tidak memutus atau diwakili, pemutus level sebelumnya tidak memutus level berikutnya; amandemen diajukan pemohon, hiring manager, atau `jobs.manage` di unit | `TestRequisitionTwoLevelApproval`, `TestRequisitionAmendment` |
 | Konten lowongan | Ubah JD/kualifikasi `jobs.manage`, riwayat `jobs.read`, keduanya dalam scope lowongan (di luar scope 404) | `TestJobContentVersioning` |
 | Keberatan | Kandidat hanya atas lamarannya sendiri; staf `objections.handle` dalam scope unit/lowongan lamaran (di luar scope 404) | `TestNoShowAndObjectionReopen` |

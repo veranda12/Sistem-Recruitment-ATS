@@ -11,7 +11,7 @@ type trackTemplate struct {
 
 // trackTemplates: alur Operator/Umum, Staff/Professional, dan MT S1/D4 tanpa tahap persetujuan Hiring Manager.
 // Tahap ujian memakai paket tes-dasar; skor di bawah ambang menuju Ditolak, seperti workflow standar.
-// MCU memakai tipe screening dan Offering memakai tipe decision. Engine tidak memberi perilaku khusus pada keduanya.
+// MCU memakai tipe mcu (gerbang hasil MCU, pekerjaan 2-5) dan Offering memakai tipe decision.
 func trackTemplates() []trackTemplate {
 	return []trackTemplate{
 		{key: "track-operator", name: "Track Operator", track: "OPERATOR", def: workflow.Definition{
@@ -21,7 +21,7 @@ func trackTemplates() []trackTemplate {
 				trackAssessment("tes_dasar", "Tes Dasar"),
 				trackStage("cek_fisik", "Cek Fisik (bila relevan)", "screening"),
 				trackStage("interview", "Interview", "interview"),
-				trackStage("mcu", "MCU", "screening"),
+				trackStage("mcu", "MCU", "mcu"),
 				trackStage("offering_pkwt", "Offering / PKWT", "decision"),
 				trackTerminal("diterima", "Diterima", "hired"),
 				trackTerminal("ditolak", "Ditolak", "rejected"),
@@ -41,7 +41,7 @@ func trackTemplates() []trackTemplate {
 				trackAssessment("tes_kompetensi", "Tes Kompetensi"),
 				trackStage("interview_hr", "Interview HR", "interview"),
 				trackStage("interview_user", "Interview User", "interview"),
-				trackStage("mcu", "MCU (bila perlu)", "screening"),
+				trackStage("mcu", "MCU (bila perlu)", "mcu"),
 				trackStage("offering", "Offering", "decision"),
 				trackTerminal("diterima", "Diterima", "hired"),
 				trackTerminal("ditolak", "Ditolak", "rejected"),
@@ -62,7 +62,7 @@ func trackTemplates() []trackTemplate {
 				trackStage("interview_hr", "Interview HR", "interview"),
 				trackStage("interview_user", "Interview User / Dept. Head", "interview"),
 				trackStage("interview_manajemen", "Interview Manajemen / Direksi", "interview"),
-				trackStage("mcu", "MCU", "screening"),
+				trackStage("mcu", "MCU", "mcu"),
 				trackStage("offering", "Offering", "decision"),
 				trackTerminal("diterima", "Diterima", "hired"),
 				trackTerminal("ditolak", "Ditolak", "rejected"),

@@ -42,6 +42,10 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | SLA persetujuan (BRD 4.4) | Jam kalender, bukan hari kerja (belum ada kalender libur); lamaran 48 jam bawaan (`approval.sla_hours.default`, dapat ditimpa per tahap workflow), PTK 48 jam (`approval.sla_hours.requisition`); Kuning 48 / Merah 72 menyusul bersama antrean Need Review (pekerjaan 2-2) | HR |
 | Pengingat dan eskalasi | Sekali per entri tahap saat lewat SLA (tanpa pengingat berulang); eskalasi ke pemegang `approvals.escalation` di scope (seed: HR Admin unit dan Super Admin); penerima eskalasi tidak otomatis berhak memutus | HR |
 | Delegasi approval | Maksimal 90 hari; lingkup lamaran, PTK, atau keduanya, opsional per unit; penerima ikut mendapat hak baca lamaran/PTK pemberi selama periode (tanpa buka NIK) | HR + Legal |
+| Data hasil MCU (BRD 7) | Disimpan: status kelayakan (fit / fit dengan pembatasan / tidak fit), ringkasan pembatasan maks 500 karakter, tanggal, masa berlaku, nomor surat klinik. Tidak disimpan: diagnosis dan berkas hasil laboratorium (tetap di arsip klinik/HR fisik). Bila User/HM perlu tahu pembatasan untuk penempatan, HR yang menyampaikan | HR + HSE + Legal |
+| Gerbang MCU | Tahap bertipe MCU hanya dapat dilanjutkan dengan hasil fit/fit dengan pembatasan yang masih berlaku; tidak fit tidak menolak otomatis. Kriteria fit per jabatan ditetapkan klinik/HSE, bukan sistem | HR + HSE |
+| Surat rujukan MCU | Halaman cetak di portal kandidat (bukan PDF), masa berlaku rujukan maks 90 hari sejak jadwal | HR |
+| R-H4 temuan fisik | Belum diaktifkan: butuh pengesahan relevansi jabatan oleh HR/Legal/HSE (BRD 7.6) | HR + Legal + HSE |
 | Approval PTK bertingkat (BRD 3.1) | Dua level tetap: HR lalu Manajemen; Manajemen wajib bila kebutuhan >= 10 orang (`requisition.mgmt_min_headcount`, 0 = tidak dipakai, 1 = semua PTK). Matriks kewenangan yang lebih rumit (level per nilai anggaran, per unit) di luar cakupan | HR + Manajemen |
 | Pemutus level Manajemen | Bawaan hanya Super Admin (`requisitions.approve_mgmt`); pelanggan membuat peran kustom (mis. Manajer Pabrik) berisi izin itu dan menambahkan kunci perannya ke `MFA_REQUIRED_ROLES` | HR + TI |
 | Kuota melebihi kebutuhan (B5) | Tidak ada pengecualian per lowongan: kebutuhan PTK ditambah lewat amandemen yang disetujui ulang, sehingga angka MPP tetap konsisten | HR |
@@ -51,7 +55,7 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Pemutus Merah | Bawaan hanya Super Admin (`history.review_restricted`); pelanggan membuat peran kustom (mis. HR Manager) berisi izin itu **dan menambahkan kunci perannya ke `MFA_REQUIRED_ROLES`** karena peran kustom tidak otomatis wajib MFA | HR + Legal |
 | Data eks-karyawan | Diisi HR manual/impor CSV (tanpa integrasi HRIS, lihat 2-7); NIK disimpan sebagai blind index + 4 digit terakhir saja; rotasi kunci blind index memerlukan impor ulang | HR + TI |
 | Keberatan kandidat | Tenggat 14 hari (`objection.sla_days`); buka kembali lamaran hanya untuk penolakan otomatis/lewat review histori, maksimal 30 hari, lowongan masih terbit | HR + Legal |
-| R-H4 temuan fisik, koreksi NIK berapproval (UAT-16) | Belum tersedia: R-H4 bersama MCU (2-5) setelah persetujuan HR/Legal/HSE; UAT-16 diusulkan masuk 2-10 | HR |
+| Koreksi NIK berapproval (UAT-16) | Belum tersedia; diusulkan masuk 2-10 | HR |
 
 ## Organisasi fiktif seed
 

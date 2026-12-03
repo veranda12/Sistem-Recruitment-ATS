@@ -98,3 +98,10 @@ UPDATE job_applications SET workflow_version_id = $2, stage_key = $3,
        stage_entered_at = CASE WHEN stage_key <> $3 THEN now() ELSE stage_entered_at END,
        version = version + 1, updated_at = now()
 WHERE id = $1;
+
+-- name: McuGateSatisfied :one
+-- Pekerjaan 2-5: gerbang tahap bertipe mcu. Hasil fit/fit_restricted yang masih berlaku (tanggal database).
+SELECT EXISTS (
+    SELECT 1 FROM mcu_referrals WHERE application_id = $1 AND status = 'completed'
+      AND fit_status IN ('fit', 'fit_restricted') AND (result_valid_until IS NULL OR result_valid_until >= current_date)
+)::bool;
