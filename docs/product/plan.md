@@ -26,7 +26,7 @@ Status aktual tiap fase dicatat di `docs/STATUS.md`. Dokumen ini adalah rencana;
 | Dua registrasi bersamaan NIK sama -> satu master | identity, recruitment | `flow_test.go::TestConcurrentSameNIKRegistration`, `internal/identity/nik_test.go` | STATUS |
 | Snapshot lamaran tidak berubah; dua lamaran; /me milik sendiri | recruitment | `TestCandidateToRecruiterSlice` | STATUS |
 | Transisi: izin, expected version, guard, histori + audit | workflow, recruitment | `TestCandidateToRecruiterSlice`, `workflow_test.go` | STATUS |
-| Workflow: validasi graph, rule DSL, simulasi, publish immutable, pin versi, rollback, publish serentak | workflow | `internal/workflow/definition_test.go`, `workflow_test.go::TestWorkflowPublishVersioningAndPin` | STATUS |
+| Workflow: validasi graph, rule DSL, simulasi, publish immutable, pin versi, rollback, publish serentak | workflow | `internal/workflow/definition_test.go`, `internal/workflow/rules_test.go`, `workflow_test.go::TestWorkflowPublishVersioningAndPin`, `rule_engine_test.go::TestRuleEngineCandidateFacts` | STATUS |
 | Approval: kuorum, self-approval, dua approver serentak, approval basi setelah withdrawal | workflow | `workflow_test.go::TestApprovalGuardsOnRealDB` | STATUS |
 | Login/logout, CSRF, revoke, MFA (TOTP, replay, recovery, reset, wajib per peran) | auth | `flow_test.go`, `internal/auth/mfa_test.go`, `mfa_test.go` | STATUS |
 | RBAC scope, HM miliknya, examiner tanpa NIK, admin terakhir, pencabutan efektif | auth, settings | `TestCandidateToRecruiterSlice`, `admin_reports_test.go::TestAdminAccessSettingsAudit` | STATUS |

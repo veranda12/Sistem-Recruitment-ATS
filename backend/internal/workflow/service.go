@@ -111,6 +111,8 @@ type SimResult struct {
 	EdgeID  string `json:"edgeId,omitempty"`
 	Matched string `json:"matched"`
 	OK      bool   `json:"ok"`
+	// Unmet: syarat transisi manual yang tidak terpenuhi oleh fakta simulasi.
+	Unmet []UnmetCond `json:"unmet,omitempty"`
 }
 
 func Simulate(def Definition, steps []SimStep) []SimResult {
@@ -134,8 +136,13 @@ func Simulate(def Definition, steps []SimStep) []SimResult {
 					found = &e
 				}
 			}
-			if found == nil || (found.When != nil && !Eval(*found.When, s.Facts)) {
-				out = append(out, SimResult{Stage: cur, Matched: "transisi manual tidak tersedia atau syarat gagal", OK: false})
+			if found == nil {
+				out = append(out, SimResult{Stage: cur, Matched: "transisi manual tidak tersedia", OK: false})
+				continue
+			}
+			if found.When != nil && !Eval(*found.When, s.Facts) {
+				out = append(out, SimResult{Stage: cur, Matched: "syarat transisi manual belum terpenuhi", OK: false,
+					Unmet: DescribeUnmet(Unmet(*found.When, s.Facts))})
 				continue
 			}
 			cur = found.To

@@ -125,7 +125,7 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Akses | `mcu.manage` (klinik, rujukan, hasil) dan `mcu.read` (rincian hasil), keduanya HR Admin; Super Admin lewat katalog. Recruiter/HM hanya melihat ringkasan (`McuSummary`). `GET /applications/{id}/mcu` menulis audit `mcu.view` setiap akses, `Cache-Control: private, no-store`. Kandidat tidak pernah menerima hasil di portal (hasil ada di ekspor data subjek) |
 | Privasi | Anonimisasi mengosongkan ringkasan pembatasan (`[dihapus]` untuk `fit_restricted`), nomor surat, dan instruksi; status dan jadwal tetap untuk statistik. Ekspor DSAR memuat rujukan + hasil |
 | API | `GET|POST /mcu/clinics`, `PUT /mcu/clinics/{id}`, `GET|POST /applications/{id}/mcu`, `POST /mcu/{id}/result`, `POST /mcu/{id}/cancel`; `mcu` di `GET /applications/{id}` (ringkasan) dan di timeline kandidat (surat) |
-| Di luar cakupan | R-H4 (temuan fisik ke histori) menunggu pengesahan HR/Legal/HSE (BRD 7.6); field `mcu.fit_status` di rule DSL masuk 2-8 |
+| Di luar cakupan | R-H4 (temuan fisik ke histori) menunggu pengesahan HR/Legal/HSE (BRD 7.6); field `mcu.fit_status` tersedia di rule DSL sejak 2-8 |
 | Tes | Unit `TestValidateReferral`, `TestValidateResult`; integrasi `TestMcuReferralResultAndGate`, `TestMcuAccessAuditCancelAndPrivacy`; E2E `mcu.spec.ts` |
 
 ### PTK lanjutan (pekerjaan 2-4, BRD 3.1, sisa Paket 1 B5/B6/B7)
@@ -163,9 +163,11 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | API | `GET /workflows`, `GET /workflows/{id}`, `PUT /workflows/{id}/draft`, `POST /workflows/{id}/validate|simulate|publish|rollback`, `GET /workflows/{id}/versions` |
 | Data | `workflows` (draft + revision), `workflow_versions` (immutable), `workflow_stages`, `workflow_activations` |
 | Akses | Baca `workflows.read`, ubah `workflows.manage`, terbit/rollback `workflows.publish` |
-| Validasi | Satu start, terminal eksplisit (tepat satu `rejected`), tanpa siklus, target ada, semua terjangkau, cabang bersyarat wajib default, terminal tanpa edge keluar, approval wajib peran + kuorum, SLA approval 1 sampai 720 jam atau kosong; rule allowlist field/operator, kedalaman <= 4, node <= 32, evaluasi <= 100 per event; null = tidak memenuhi |
+| Validasi | Satu start, terminal eksplisit (tepat satu `rejected`), tanpa siklus, target ada, semua terjangkau, cabang bersyarat wajib default, terminal tanpa edge keluar, approval wajib peran + kuorum, SLA approval 1 sampai 720 jam atau kosong; rule allowlist field/operator, kedalaman <= 4, node <= 32, evaluasi <= 100 per event; null = tidak memenuhi; field ujian hanya pada pemicu event dan `approval.outcome` hanya pada pemicu approval (`rule_field_trigger`) |
+| Rule (pekerjaan 2-8, K-01) | Field selain ujian/persetujuan: `job.track`, `education.level` (urutan SMA_SMK < D3 < S1_D4 < S2 < S3), `education.gpa`, `education.major`, `education.meets_job_minimum`, `candidate.age`, `candidate.city`, `candidate.experience_months`, `history.category`, `history.former_employee`, `history.no_show_count`, `mcu.fit_status`. Tipe `ordinal` (operator urutan atas kode) dan `text` (eq/neq/in tanpa membedakan huruf besar/kecil dan spasi). Fakta kandidat dari snapshot profil saat melamar, lowongan dan histori dihitung saat perintah dijalankan, hasil MCU = hasil terbaik yang berlaku (sama dengan gerbang MCU); dimuat sesudah lamaran dikunci untuk transisi manual, persetujuan, dan event hasil ujian (`recruitment.RuleFacts`) |
+| Penjelasan dan bukti | Syarat transisi manual yang gagal: 409 `guard_failed` dengan `details.unmet` (label, operator, nilai syarat, tanpa nilai kandidat), tampil di dialog pindah tahap. Simulasi menerima data kandidat contoh dan mengembalikan `unmet`. `transition_history.input_summary` menyimpan nilai field nonpribadi saja; field pribadi yang dipakai rule dicatat namanya di `personalFieldsEvaluated` |
 | Bersamaan | Publish mengunci workflow (nomor versi unik); draft basi 409; lamaran berjalan tetap di versinya; event ber-execution ID unik |
-| Tes | `definition_test.go`, `TestWorkflowPublishVersioningAndPin`, `TestWorkflowEventBranchesOnRealDB` |
+| Tes | `definition_test.go`, `rules_test.go`, `recruitment/rulefacts_test.go`, `TestWorkflowPublishVersioningAndPin`, `TestWorkflowEventBranchesOnRealDB`, `TestRuleEngineCandidateFacts`; E2E `rules.spec.ts` |
 
 ## Assessment (ujian)
 

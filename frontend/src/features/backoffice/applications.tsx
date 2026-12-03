@@ -11,6 +11,7 @@ import { HistoryCategorySection, NeedReviewSection, NoShowSection } from "./hist
 import { McuSection } from "./mcu";
 import { OfferSection } from "./offers";
 import { HrisSummarySection } from "./hris";
+import { UnmetList, unmetOf } from "./rules";
 import { Alert, Badge, Button, DL, Dialog, Field, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
 type List = { items: Schemas["StaffApplication"][]; nextCursor: string | null };
@@ -516,7 +517,14 @@ export function ApplicationDetail() {
             description="Tindakan ini dicatat beserta nama Anda dan alasannya."
           >
             {err ? (
-              <Alert tone="danger" title={err.message} action={err.code === "stale_version" ? <Button onClick={() => { setAction(null); q.reload(); }}>Muat ulang</Button> : null} />
+              <Alert tone="danger" title={err.message} action={err.code === "stale_version" ? <Button onClick={() => { setAction(null); q.reload(); }}>Muat ulang</Button> : null}>
+                {unmetOf(err).length > 0 ? (
+                  <>
+                    <p>Syarat yang belum terpenuhi menurut data saat melamar:</p>
+                    <UnmetList items={unmetOf(err)} />
+                  </>
+                ) : null}
+              </Alert>
             ) : null}
             {(action?.kind === "approve" || action?.kind === "decline") && d.approvalCapacities.length > 1 ? (
               <Field label="Memutus sebagai" error={err?.fieldErrors.onBehalfOf}>

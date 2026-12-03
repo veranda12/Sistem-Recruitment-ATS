@@ -215,6 +215,11 @@ func Validate(d Definition) []Issue {
 			for _, ri := range ValidateRule(*e.When) {
 				add(p+".when"+ri.Path, ri.Code, "%s", ri.Message)
 			}
+			for _, k := range RuleFields(e.When) {
+				if s, ok := Fields[k]; ok && len(s.Triggers) > 0 && !slices.Contains(s.Triggers, e.Trigger) {
+					add(p+".when", "rule_field_trigger", "Field %q tidak tersedia pada transisi dengan pemicu %s.", k, e.Trigger)
+				}
+			}
 		}
 		if len(e.Label) > 80 {
 			add(p+".label", "label_long", "Label transisi maksimal 80 karakter.")

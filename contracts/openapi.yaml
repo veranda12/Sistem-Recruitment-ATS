@@ -683,7 +683,7 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TransitionResult" } } } }
         "403": { $ref: "#/components/responses/Error" }
-        "409": { description: stale_version | transition_not_allowed | guard_failed | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "409": { description: "stale_version | transition_not_allowed | guard_failed | application_inactive | history_review_pending | mcu_required | offer_required. guard_failed memuat error.details.unmet (array UnmetCond): syarat transisi yang belum terpenuhi, tanpa nilai data kandidat", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /applications/{id}/approvals:
     post:
       tags: [staf]
@@ -828,6 +828,7 @@ paths:
                         edgeId: { type: string }
                         matched: { type: string }
                         ok: { type: boolean }
+                        unmet: { type: array, items: { $ref: "#/components/schemas/UnmetCond" }, description: Syarat transisi manual yang tidak terpenuhi oleh fakta simulasi }
         "409": { $ref: "#/components/responses/Error" }
   /workflows/{id}/publish:
     post:
@@ -5040,6 +5041,15 @@ components:
         field: { type: string }
         op: { type: string, enum: [eq, neq, gt, gte, lt, lte, in] }
         value: {}
+    UnmetCond:
+      type: object
+      description: Satu syarat rule yang belum terpenuhi (pekerjaan 2-8). Value adalah nilai syarat, bukan nilai milik kandidat
+      required: [field, label, op, value]
+      properties:
+        field: { type: string }
+        label: { type: string }
+        op: { type: string, enum: [eq, neq, gt, gte, lt, lte, in] }
+        value: {}
     WorkflowStage:
       type: object
       required: [key, name, type]
@@ -5088,7 +5098,7 @@ components:
         kind: { type: string, enum: [manual, event, approval, reject] }
         to: { type: string }
         event: { type: string }
-        facts: { type: object, additionalProperties: true }
+        facts: { type: object, additionalProperties: true, description: "Fakta simulasi per kunci field katalog, mis. candidate.age (angka), education.level (kode jenjang), candidate.city (teks)" }
     WorkflowVersion:
       type: object
       required: [id, versionNo, publishedAt, notes, publishedByName, active]
@@ -5129,5 +5139,16 @@ components:
             stageTypes: { type: array, items: { type: string } }
             triggers: { type: array, items: { type: string } }
             events: { type: array, items: { type: string } }
-            fields: { type: object, additionalProperties: { type: object, required: [type], properties: { type: { type: string }, values: { type: array, items: { type: string } } } } }
+            fields:
+              type: object
+              description: "Allowlist field fakta rule. type: number | string (kode tetap) | bool | ordinal (kode berurutan rendah ke tinggi) | text (teks bebas, tanpa membedakan huruf besar/kecil). personal = data pribadi kandidat (nilai tidak disimpan di bukti transisi). triggers = pemicu yang membawa fakta; kosong = semua"
+              additionalProperties:
+                type: object
+                required: [type, label]
+                properties:
+                  type: { type: string, enum: [number, string, bool, ordinal, text] }
+                  label: { type: string }
+                  values: { type: array, items: { type: string } }
+                  personal: { type: boolean }
+                  triggers: { type: array, items: { type: string } }
             ops: { type: object, additionalProperties: { type: array, items: { type: string } } }

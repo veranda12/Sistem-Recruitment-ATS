@@ -74,7 +74,7 @@ erDiagram
 | `job_applications.workflow_version_id, stage_key` | uuid, text | Versi workflow dipin saat apply; FK komposit ke `workflow_stages`. `UNIQUE(job_id, candidate_user_id)`. |
 | `job_applications.applied_at / stage_entered_at` | timestamptz | Terpisah untuk metrik waktu per tahap. |
 | `application_snapshots.profile` | jsonb | Salinan profil saat melamar; trigger menolak UPDATE/DELETE. |
-| `transition_history.execution_id` | uuid unik | Event/perintah duplikat menjadi no-op. Append-only. `rule_ref` = edge, rule, versi; `input_summary` = fakta allowlist tanpa PII. |
+| `transition_history.execution_id` | uuid unik | Event/perintah duplikat menjadi no-op. Append-only. `rule_ref` = edge, rule, versi; `input_summary` = nilai fakta allowlist nonpribadi; field pribadi yang dipakai rule hanya namanya (`personalFieldsEvaluated`, sejak 2-8). |
 | `workflow_versions.definition` | jsonb | Graph immutable (trigger). `workflows.draft_definition` dapat diubah. |
 | `exam_attempts.seed / algo_version` | bytea, int | Seed privat + versi algoritma pengacakan; tidak pernah dikirim ke klien. |
 | `exam_attempts.started_at / deadline_at` | timestamptz | Dari jam DB, termasuk akomodasi, dibatasi penutupan jadwal. |

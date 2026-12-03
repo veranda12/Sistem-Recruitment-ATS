@@ -29,7 +29,9 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 21 | Pekerjaan 2-5 (Developer 2): tahap MCU nyata, klinik, rujukan + surat kandidat, hasil tanpa diagnosis, gerbang tahap, akses terbatas + audit | Selesai dan diuji. Di-commit dan di-push di `feat/2-5-mcu` (di atas 2-4), belum di-merge ke `main`. Migrasi `0033` | 2026-12-01 | Claude (untuk Developer 2) |
 | 22 | Pekerjaan 2-6 (Developer 2): Offering Letter + PKWT/PKWTT berversi, persetujuan empat mata, konfirmasi elektronik kandidat, data karyawan terenkripsi, checklist onboarding, gerbang tahap offering | Selesai dan diuji. Di-commit dan di-push di `feat/2-6-offering-onboarding` (di atas 2-5), belum di-merge ke `main`. Migrasi `0034` | 2026-12-02 | Claude (untuk Developer 2) |
 | 23 | Pekerjaan 2-7 (Developer 2): migrasi kandidat diterima ke HRIS, batch empat mata, berkas CSV + API tarik bertoken, hasil per item idempoten, pembatalan beralasan | Selesai dan diuji. Branch `feat/2-7-migrasi-hris` (di atas 2-6), belum di-commit. Migrasi `0035` | 2026-12-02 | Claude (untuk Developer 2) |
-| 24 | (belum diisi) | | | |
+| 24 | Pekerjaan 2-8 (Developer 2): rule engine diperluas dengan data kandidat saat melamar, lowongan, histori, dan MCU; penjelasan syarat gagal; simulasi data kandidat; bukti tanpa nilai pribadi | Selesai dan diuji. Branch `feat/2-8-rule-engine` (di atas 2-7), belum di-commit. Tanpa migrasi | 2026-12-02 | Claude (untuk Developer 2) |
+| 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
+| 26 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1599,6 +1601,166 @@ Binary lama di skema 28 tetap jalan: tabel baru tidak dibaca, izin baru diabaika
 
 ---
 
-## Pengerjaan 24: (belum diisi)
+## Pengerjaan 24: Pekerjaan 2-8, rule engine diperluas dengan data kandidat, lowongan, histori, dan MCU (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan diuji di branch `feat/2-8-rule-engine`, **bertumpuk di atas `feat/2-7-migrasi-hris`** (rantai 2-3, 2-2, 2-4, 2-5, 2-6, 2-7), **tanpa migrasi**: migrasi terakhir tetap `0035`, berikutnya `0036`. Urutan merge: 2-3, 2-2, 2-4, 2-5, 2-6, 2-7, 2-8. Sumber: `docs/PEMBAGIAN-KERJA-2.md` 2-8; BRD K-01, 8.4. Belum di-commit (menunggu perintah pemilik).
+
+### Kondisi sebelum pekerjaan ini
+
+| Temuan | Bukti | Dampak |
+|---|---|---|
+| Allowlist rule hanya 5 field ujian/persetujuan | `internal/workflow/rules.go` | Syarat pendidikan, usia, domisili, histori, track tidak bisa dibuat tanpa coding (K-01) |
+| Transisi manual tidak membawa fakta | `Transition` mengirim `Command` tanpa `Facts` | Syarat apa pun pada transisi manual selalu `guard_failed` |
+| Event ujian hanya membawa fakta ujian | `app/worker.go` | Cabang otomatis tidak bisa memakai data kandidat |
+| `input_summary` menyimpan semua fakta allowlist | `engine.go summarize` | Bila fakta pribadi ditambah tanpa pembeda, nilainya masuk tabel bukti yang tidak dapat dianonimkan |
+
+### Keputusan (disetujui pemilik, R1 sampai R10)
+
+| # | Keputusan | Isi |
+|---|---|---|
+| R1 | Sumber data kandidat | Snapshot profil saat melamar (`application_snapshots`), bukan profil terkini. Lowongan dan histori dihitung saat perintah dijalankan |
+| R2 | Field baru | `job.track`, `education.level`, `education.gpa`, `education.major`, `education.meets_job_minimum`, `candidate.age`, `candidate.city`, `candidate.experience_months`, `history.category`, `history.former_employee`, `history.no_show_count`. Tambahan di luar daftar rencana: `mcu.fit_status`, karena `modules.md` (2-5) sudah menjanjikannya untuk 2-8 |
+| R3 | Tipe `ordinal` | Jenjang SMA_SMK < D3 < S1_D4 < S2 < S3 dengan operator urutan; D4 setara S1, "Lainnya" tidak diakui (sama dengan `profileLevelRank`) |
+| R4 | Tipe `text` | Domisili dan jurusan: eq/neq/in tanpa membedakan huruf besar/kecil dan spasi; tanpa "mengandung" atau regex; maks 100 karakter per nilai, maks 50 nilai |
+| R5 | Data kosong | Tetap tidak memenuhi syarat apa pun (termasuk `neq`) |
+| R6 | Pemuat fakta | `recruitment.RuleFacts` dipasang sebagai `Command.LoadFacts`; engine memanggilnya sesudah lamaran dikunci untuk manual/event/approval. Fakta dari caller (hasil ujian) tidak ditimpa. Paket `workflow` tetap tidak mengimpor `recruitment` |
+| R7 | Privasi bukti | Field bertanda `personal`; `input_summary` hanya menyimpan nilai field nonpribadi, field pribadi yang dipakai rule dicatat namanya (`personalFieldsEvaluated`) |
+| R8 | Penjelasan gagal | 409 `guard_failed` dengan `details.unmet` (field, label, operator, nilai syarat), tanpa nilai kandidat; dialog pindah tahap menampilkannya |
+| R9 | Simulasi | Editor menerima *Data kandidat contoh*; hasil simulasi menyebutkan syarat yang gagal |
+| R10 | Tanpa migrasi | Semua fakta dihitung dari data yang sudah ada |
+
+### Keputusan desain tambahan
+
+| # | Keputusan | Isi |
+|---|---|---|
+| D1 | Field per pemicu | Fakta ujian hanya ada pada event hasil ujian dan `approval.outcome` hanya pada pemicu approval. Rule lain yang memakainya tidak pernah terpenuhi, jadi validasi menolaknya (`rule_field_trigger`) dan editor hanya menawarkan field yang tersedia. Workflow tersimpan yang sudah memakai kombinasi itu (tidak ada di seed) akan tampil dengan temuan validasi saat dibuka |
+| D2 | `mcu.fit_status` | Hasil terbaik yang masih berlaku (fit, lalu fit_restricted, lalu unfit), sama dengan gerbang tahap MCU (`McuGateSatisfied` = EXISTS hasil fit yang berlaku). Konsekuensi: hasil unfit yang lebih baru tidak membatalkan hasil fit lama yang masih berlaku; perilaku ini milik gerbang 2-5 dan dicatat untuk ditinjau HR/HSE |
+| D3 | Kategori histori | Dihitung ulang saat transisi dengan evaluator 2-2 (`evaluateHistory`), bukan kategori saat melamar; no-show = jumlah alasan R-H3 dalam masa cooldown |
+| D4 | Perhitungan | Usia = tahun penuh pada tanggal zona waktu organisasi. Pengalaman = bulan penuh dari periode yang digabung bila tumpang tindih; pengalaman tanpa tanggal selesai dan bukan saat ini tidak dihitung; tanpa pengalaman = fakta kosong. Jenjang/IPK/jurusan diambil dari riwayat jenjang tertinggi dengan IPK terbaik, lalu tahun lulus terbaru |
+| D5 | Simulasi `manual` | Pesan dipisah: "transisi manual tidak tersedia" vs "syarat transisi manual belum terpenuhi" + `unmet` |
+
+### Yang dibuat dan diubah
+
+| File | Jenis | Isi |
+|---|---|---|
+| `backend/internal/workflow/rules.go` | Diubah | Katalog berlabel (`label`, `personal`, `triggers`), tipe `ordinal`/`text`, `NormalizeText`, `Unmet`, `RuleFields` |
+| `backend/internal/workflow/{engine,service,definition}.go` | Diubah | `Command.LoadFacts`, `FactLoader`, `UnmetCond`/`DescribeUnmet`, `guard_failed` + `details.unmet`, ringkasan tanpa nilai pribadi, `unmet` di simulasi, validasi `rule_field_trigger` |
+| `backend/internal/workflow/rules_test.go` | Baru | Unit: ordinal, teks, unmet, ringkasan, validasi pemicu, simulasi |
+| `backend/internal/recruitment/rulefacts.go` (+ `rulefacts_test.go`) | Baru | `RuleFacts`, `profileFacts`, `ageOn`, `experienceMonths` |
+| `backend/db/queries/recruitment.sql`, `backend/db/sqlc/*` | Diubah / generate | `GetApplicationRuleSource`, `LatestValidMcuFitStatus` |
+| `backend/internal/recruitment/applications.go`, `backend/internal/app/worker.go` | Diubah | `LoadFacts = RuleFacts` untuk transisi staf dan event hasil ujian |
+| `backend/internal/app/rule_engine_test.go` (baru), `mcu_test.go` | Test | `TestRuleEngineCandidateFacts`, asersi `mcu.fit_status` |
+| `contracts/openapi.yaml`, `frontend/src/lib/api-types.ts` | Diubah / generate | Katalog field (tipe, label, personal, triggers), `UnmetCond`, `unmet` di simulasi, keterangan `guard_failed` |
+| `frontend/src/features/backoffice/rules.tsx` | Baru | Label operator/nilai, `UnmetList`, `unmetOf` |
+| `frontend/src/features/backoffice/{workflows,applications}.tsx` | Diubah | Editor syarat berlabel per pemicu dengan input nilai sesuai tipe; *Simulasi lamaran* + data kandidat contoh; dialog pindah tahap menampilkan syarat yang belum terpenuhi |
+| `tests/e2e/rules.spec.ts` (baru), `tests/e2e/screens.spec.ts` | Test | 2 E2E; judul simulasi menjadi *Simulasi lamaran* |
+| `docs/product/{modules,assumptions,privacy,plan}.md`, `docs/architecture/erd.md`, `docs/handover/{admin-manual,user-guide,uat-template}.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md`, file ini | Diubah | Termasuk UAT 45-46 |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Unit `internal/workflow` (`TestOrdinalEducation`, `TestTextCaseInsensitive`, `TestUnmetAndRuleFields`, `TestSummarizeOmitsPersonalValues`, `TestRuleFieldTriggerValidation`, `TestSimulateReportsUnmet`) dan `internal/recruitment` (`TestAgeOn`, `TestExperienceMonthsMergesOverlap`, `TestProfileFacts`) | lulus |
+| Integrasi DB riil `TestRuleEngineCandidateFacts`: katalog (ordinal, label, personal, triggers, operator text), simulasi menolak nilai ujian di transisi manual (`rule_field_trigger`), simulasi melaporkan hanya syarat usia, publish workflow bersyarat, lolos dengan domisili beda huruf/spasi, `input_summary` tanpa nilai pribadi, gagal usia dengan `details.unmet` tanpa nilai kandidat, snapshot tidak berubah walau profil diubah, dua syarat gagal (jenjang "Lainnya" + domisili), fakta lengkap (jenjang, jurusan, usia, histori HIJAU, eks-karyawan, no-show, pengalaman kosong), cabang event menurut pendidikan (SMK ke review, D3 ke interview), tanpa pemuat fakta jatuh aman ke cabang berikutnya. `TestMcuReferralResultAndGate`: `mcu.fit_status` unfit, tetap unfit saat hasil ulang kedaluwarsa, fit_restricted saat berlaku | lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (gofmt, vet, go test DB riil, build backend, kontrak + typecheck, lint, Vitest 52, build frontend). `sqlc diff` dijalankan manual dengan `tools/sqlc/sqlc.exe`: exit 0. Total 170 fungsi test Go |
+| Playwright penuh tanpa `cv.spec.ts` (DB `ats_e2e`) | 71 lulus (69 sebelumnya + 2 `rules.spec.ts`) |
+| `test-upgrade.ps1 -FromRef main` | Skema 22 ke 28, dirty=false, data utuh (9,8,2,4); DB uji dihapus sesudahnya |
+
+### Rollback
+
+Tanpa perubahan skema, jadi rollback = binary lama. Binary lama yang menjalankan workflow ber-field baru menilai syarat itu tidak terpenuhi (field tak dikenal), sehingga transisi tertahan, bukan lolos; cabang default tetap jalan. Workflow yang diterbitkan dengan field baru sebaiknya diaktifkan kembali ke versi lama (`rollback`) bila binary diturunkan. Ringkasan bukti yang sudah tertulis tetap sah dibaca binary lama.
+
+### Catatan untuk Developer 1 (wilayah ujian)
+
+- Worker event `exam.TopicReleased` kini memasang `LoadFacts: recruitment.RuleFacts`. `exam.ReleasedFacts` tidak diubah; fakta ujian tetap menang atas fakta lain. Rule pada cabang hasil ujian sekarang boleh memakai data kandidat.
+- Validasi baru `rule_field_trigger`: field `assessment.*` hanya sah pada pemicu event. Workflow ujian yang memakai nilai ujian di transisi manual (tidak ada di seed) akan menampilkan temuan validasi.
+- Rule perangkat dan sesi ujian (BRD 8.4) tetap di wilayah ujian dan tidak dibuat di sini.
+
+### Belum dikerjakan
+
+- Commit + push (menunggu perintah pemilik), lalu merge berurutan sampai 2-8 (tanpa PR dulu); sesudah masuk `main` semua branch tugas dihapus.
+- Editor grup syarat bertingkat ("salah satu dari kelompok syarat"); struktur `any` tetap tersimpan tetapi hanya dapat dibaca di formulir.
+- Master kota/jurusan, persetujuan sebelum publish workflow, publish terjadwal, tahap paralel.
+
+---
+
+## Pengerjaan 25: Rantai pekerjaan 2-3 sampai 2-8 disusun ulang di atas `main` Assessment, migrasi diberi nomor ulang `0030` sampai `0035` (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus semua gerbang di lokal. Rantai tujuh commit kini berbasis `main` `54b133a` (merge `feat/1-assessment`). Branch `feat/2-*` dipindahkan ke commit baru dan di-push per branch ke `origin` dengan `--force-with-lease` (riwayat branch tugas berubah). **Belum di-merge:** keputusan pemilik (2026-12-02), merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai.
+
+### Latar
+
+`main` menerima Pekerjaan 1 Assessment (Developer 1) pada 2026-12-02 12.43 dengan migrasi `0023` sampai `0029`. Rantai 2-x memakai `0023` sampai `0028`. golang-migrate hanya mencatat versi tertinggi, jadi DB yang sudah di versi 29 akan **melewati** migrasi 2-x tanpa galat. Indeks daily report juga bentrok: Pengerjaan 11 sampai 15 sudah dipakai Developer 1. Sesuai aturan nomor migrasi di `PEMBAGIAN-KERJA-2.md` bagian 2, nomor milik branch yang belum di-merge yang diganti.
+
+### Pemetaan
+
+| Pekerjaan | Commit lama | Commit baru | Migrasi lama | Migrasi baru | Pengerjaan lama | Pengerjaan baru |
+|---|---|---|---|---|---|---|
+| 2-3 | `ec51d33` | `92459c1` | `0023_sla_delegasi` | `0030_sla_delegasi` | 11 | 16 |
+| 2-2 | `fcacdfa` | `788ffb2` | `0024_histori_need_review` | `0031_histori_need_review` | 12 | 17 |
+| 2-4 | `c49a722` | `a6df736` | `0025_ptk_lanjutan` | `0032_ptk_lanjutan` | 13 | 18 |
+| 2-5 | `45b458e` | `7c887e6` | `0026_mcu` | `0033_mcu` | 14 | 19 |
+| 2-6 | `0ddd84f` | `8e0347b` | `0027_offering_onboarding` | `0034_offering_onboarding` | 15 | 20 |
+| 2-7 | `74aae9e` | `70b28bb` | `0028_migrasi_hris` | `0035_migrasi_hris` | 16 | 21 |
+| 2-8 | `dd9cc14` | `33ed03c` | (tanpa migrasi) | (tanpa migrasi) | 17 | 22 |
+
+Migrasi berikutnya `0036`. Hash lama masih ada di `origin/feat/2-*` sampai branch itu ditimpa, dan di bundle cadangan lokal Developer 2. Bagian Pengerjaan 18 sampai 24 ditulis sebelum penyusunan ulang: hash commit, basis `99ba892`, dan hasil uji upgrade di dalamnya adalah catatan saat itu; nomor migrasi dan rujukan antarbagian sudah disesuaikan.
+
+### Cara
+
+1. **Nomor baru di atas basis lama.** Lewat plumbing git (`read-tree`, `hash-object`, `commit-tree`; working tree tidak disentuh): file migrasi diganti nama, rujukan nomor migrasi dan nomor pengerjaan diganti hanya pada baris milik rantai 2-x di dokumen `.md`, komentar SQL (`--`), dan komentar Go (`//`). Kode program tidak berubah (diff ke rantai lama hanya rename + 81 baris teks).
+2. **Cherry-pick ke `main` per commit.** Berkas hasil generate (`db/sqlc`, `api-types.ts`) dibangkitkan ulang, bukan digabung tangan. Setiap commit lolos `sqlc generate`, `gofmt`, `go build`, `go vet`, `gen:api`, dan typecheck sebelum dilanjutkan. Jumlah berkas dan baris tiap commit sama dengan commit aslinya, kecuali 2-8 (lihat perubahan semantik).
+
+| Berkas berkonflik | Penyelesaian |
+|---|---|
+| `auth/authz.go`, `settings/handler.go`, `candidate/routes.tsx`, `contracts/openapi.yaml` | Keduanya dipertahankan (izin `ai.interpretation` + izin 2-x; saklar AI + SLA; impor kartu peserta + surat MCU; skema Assessment + skema HRIS) |
+| `app/seed.go` | HR Admin memegang izin AI dari `main` dan izin baru 2-x |
+| `docs/architecture/erd.md` | Baris migrasi 2-x di atas baris Assessment |
+| `docs/STATUS.md` | Baris kedua pihak dipertahankan; paragraf *Migrasi terakhir* ditulis ulang per commit |
+| `docs/handover/admin-manual.md`, `user-guide.md` | Bagian Interpretasi AI dan kartu peserta tetap; bagian HRIS dan kalimat workflow 2-8 ditambahkan |
+| `docs/daily-report-working.md` | Pengerjaan 11 sampai 15 milik Developer 1 tidak diubah; bagian 2-x disambung sebagai 16 sampai 22 |
+
+### Perubahan semantik
+
+- `app/worker.go` (commit 2-8): event hasil **battery** dari `main` kini juga memasang `LoadFacts: recruitment.RuleFacts`, sama dengan event hasil ujian. Tanpa ini syarat data kandidat pada cabang hasil battery selalu tidak terpenuhi. `exam.ReleasedFacts` dan paket `internal/exam` tidak diubah.
+
+### Hasil verifikasi (di ujung rantai)
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Test Go DB riil penuh di keadaan 2-4 dan 2-8 | Semua paket lulus (`internal/app` 220 s dan 270 s), termasuk test Assessment Developer 1 dengan aturan PTK 2-4 |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (Vitest 66); `sqlc diff` manual exit 0 |
+| Playwright penuh tanpa `cv.spec.ts` (DB `ats_e2e` dibuat ulang) | 78 lulus (71 rantai 2-x + 7 spec Assessment) |
+| `test-upgrade.ps1 -FromRef origin/main` | Skema 29 ke 35, dirty=false, data utuh (9,8,2,4); DB uji dihapus |
+
+### Operasional
+
+- DB yang pernah menjalankan nomor lama (versi 23 sampai 28 dengan isi 2-x) **wajib dibuat ulang**; `migrate up` tidak akan memperbaikinya. Di laptop Developer 2 hanya `ats_test` dan `ats_e2e` (sudah dibuat ulang); tidak ada `ats_dev`/`ats_demo_dev`.
+- `main` lokal yang masih di `99ba892` membuat `test-upgrade -FromRef main` berangkat dari versi 22; pakai `origin/main` atau perbarui `main` dulu.
+
+### Catatan untuk Developer 1
+
+- Nomor migrasi 2-x sekarang `0030` sampai `0035`; berikutnya `0036`. Catatan di `CLAUDE.md` (`main`) bahwa cabang Developer 2 masih memakai `0023` sampai `0028` akan basi setelah merge.
+- Event battery memuat fakta kandidat (di atas). Validasi `rule_field_trigger`: field `assessment.*` hanya sah pada pemicu event.
+- PTK baru wajib JD, kualifikasi, dan lama kontrak (PKWT); kebutuhan >= 10 butuh level Manajemen. Test Assessment yang ada tetap lulus.
+- Riwayat `origin/feat/2-*` ditulis ulang. Salinan lokal lama branch itu disamakan dengan `git fetch origin` lalu `git switch feat/2-x && git reset --hard origin/feat/2-x` (jangan `git pull`: itu menggabungkan riwayat lama dan baru).
+
+### Rollback
+
+Branch tugas (sudah ditimpa di `origin`): ambil hash lama dari bundle cadangan (`git fetch <bundle> 'refs/heads/*:refs/remotes/lama/*'`), lalu `git push --force-with-lease origin <hash lama>:refs/heads/feat/2-x`. Sesudah merge: `git revert -m 1 <merge>` per pekerjaan, mulai dari yang terakhir; migrasi tidak di-rollback (binary lama kompatibel dengan skema baru).
+
+### Belum dikerjakan
+
+- Merge berurutan ke `main` (`--no-ff`, 2-3 sampai 2-8) **sesudah seluruh pekerjaan Developer 2 selesai** (keputusan pemilik 2026-12-02), lalu hapus branch tugas lokal dan remote.
+- Pekerjaan Developer 2 berikutnya bertumpuk di atas `feat/2-8-rule-engine`; migrasi berikutnya `0036`. Bila `main` bergerak lagi sebelum merge, rantai disusun ulang dengan cara yang sama.
+- Memberi tahu Developer 1 sebelum merge.
+
+---
+
+## Pengerjaan 26: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

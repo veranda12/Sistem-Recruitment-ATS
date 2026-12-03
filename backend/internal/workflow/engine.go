@@ -41,6 +41,29 @@ type Command struct {
 	BypassHold bool
 	// Source: penanda asal transisi di rule_ref (mis. "history_review"), dipakai syarat buka kembali.
 	Source string
+	// LoadFacts (opsional): memuat fakta lamaran (profil saat melamar, lowongan, histori) sesudah lamaran dikunci, untuk
+	// perintah manual, event, dan approval. Fakta di Facts (hasil ujian) tidak ditimpa. Diisi caller agar paket workflow
+	// tidak bergantung pada modul rekrutmen.
+	LoadFacts FactLoader
+}
+
+// FactLoader memuat fakta rule untuk satu lamaran di transaksi engine.
+type FactLoader func(ctx context.Context, q *sqlc.Queries, applicationID uuid.UUID) (Facts, error)
+
+// UnmetCond: satu syarat yang belum terpenuhi, untuk pesan galat dan simulasi. Tidak memuat nilai fakta kandidat.
+type UnmetCond struct {
+	Field string `json:"field"`
+	Label string `json:"label"`
+	Op    string `json:"op"`
+	Value any    `json:"value"`
+}
+
+func DescribeUnmet(rs []Rule) []UnmetCond {
+	out := make([]UnmetCond, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, UnmetCond{Field: r.Field, Label: Fields[r.Field].Label, Op: r.Op, Value: r.Value})
+	}
+	return out
 }
 
 type Result struct {
@@ -117,6 +140,19 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 		return res, err
 	}
 	cur, _ := def.Stage(app.StageKey)
+	if cmd.LoadFacts != nil && (cmd.Kind == "manual" || cmd.Kind == "event" || cmd.Kind == "approval") {
+		base, err := cmd.LoadFacts(ctx, q, app.ID)
+		if err != nil {
+			return res, err
+		}
+		if base == nil {
+			base = Facts{}
+		}
+		for k, v := range cmd.Facts {
+			base[k] = v
+		}
+		cmd.Facts = base
+	}
 
 	var (
 		target  Stage
@@ -150,7 +186,9 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 			return res, conflict("transition_not_allowed", "Perpindahan ke tahap tersebut tidak tersedia dari tahap saat ini.")
 		}
 		if edge.When != nil && !Eval(*edge.When, cmd.Facts) {
-			return res, conflict("guard_failed", "Syarat perpindahan tahap belum terpenuhi.")
+			e := platform.ErrConflict("guard_failed", "Syarat perpindahan tahap belum terpenuhi.")
+			e.Details = map[string]any{"unmet": DescribeUnmet(Unmet(*edge.When, cmd.Facts))}
+			return res, e
 		}
 		target, _ = def.Stage(edge.To)
 		// Gerbang MCU (pekerjaan 2-5): keluar dari tahap MCU selain ke penolakan butuh hasil fit/fit_restricted yang
@@ -246,7 +284,11 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 			res.Changed = false
 			return res, nil
 		}
-		facts := Facts{"approval.outcome": outcome}
+		facts := Facts{}
+		for k, v := range cmd.Facts {
+			facts[k] = v
+		}
+		facts["approval.outcome"] = outcome
 		var why string
 		edge, why = Decide(&def, app.StageKey, "approval", "", facts)
 		if edge == nil {
@@ -283,7 +325,11 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 		ruleRef["workflowVersionId"] = app.WorkflowVersionID
 		rr, _ = json.Marshal(ruleRef)
 	}
-	summary, _ := json.Marshal(summarize(cmd.Facts))
+	var used *Rule
+	if edge != nil {
+		used = edge.When
+	}
+	summary, _ := json.Marshal(summarize(cmd.Facts, used))
 	fromStatus := app.Status
 	if _, err := q.InsertTransition(ctx, sqlc.InsertTransitionParams{
 		OrgID: app.OrgID, ApplicationID: app.ID, ExecutionID: cmd.ExecutionID, WorkflowVersionID: app.WorkflowVersionID,
@@ -302,13 +348,23 @@ func Execute(ctx context.Context, q *sqlc.Queries, cmd Command) (Result, error) 
 	return Result{Changed: true, FromStage: app.StageKey, ToStage: target.Key, Status: status, Version: updated.Version}, nil
 }
 
-// summarize menyimpan ringkasan input tanpa PII: hanya field fakta allowlist.
-func summarize(f Facts) map[string]any {
+// summarize menyimpan ringkasan input tanpa PII: nilai hanya untuk field allowlist yang bukan data pribadi; field pribadi
+// yang dipakai rule edge tercatat namanya saja (transition_history tidak dapat dianonimkan).
+func summarize(f Facts, used *Rule) map[string]any {
 	out := map[string]any{}
 	for k, v := range f {
-		if _, ok := Fields[k]; ok {
+		if s, ok := Fields[k]; ok && !s.Personal {
 			out[k] = v
 		}
+	}
+	var personal []string
+	for _, k := range RuleFields(used) {
+		if Fields[k].Personal {
+			personal = append(personal, k)
+		}
+	}
+	if len(personal) > 0 {
+		out["personalFieldsEvaluated"] = personal
 	}
 	return out
 }

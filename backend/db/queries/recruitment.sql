@@ -226,3 +226,21 @@ LIMIT 100;
 -- name: ActiveApplicationIDsForJob :many
 -- Pelamar yang masih berjalan pada lowongan (penerima pemberitahuan perubahan JD/kualifikasi).
 SELECT id FROM job_applications WHERE job_id = $1 AND status = 'active' ORDER BY id;
+
+-- name: GetApplicationRuleSource :one
+-- Bahan fakta rule workflow (pekerjaan 2-8): lowongan, zona waktu organisasi, dan snapshot profil saat melamar.
+SELECT a.id, a.org_id, a.candidate_user_id, j.track AS job_track, j.min_education, j.min_gpa, o.timezone,
+       s.profile AS snapshot
+FROM job_applications a
+JOIN job_openings j ON j.id = a.job_id
+JOIN organizations o ON o.id = a.org_id
+LEFT JOIN application_snapshots s ON s.application_id = a.id
+WHERE a.id = $1;
+
+-- name: LatestValidMcuFitStatus :one
+-- Fakta rule mcu.fit_status (pekerjaan 2-8): hasil terbaik yang masih berlaku (tanggal database). Sama dengan gerbang tahap
+-- mcu (McuGateSatisfied): gerbang terbuka tepat ketika fakta ini fit atau fit_restricted.
+SELECT fit_status::text FROM mcu_referrals
+WHERE application_id = $1 AND status = 'completed' AND (result_valid_until IS NULL OR result_valid_until >= current_date)
+ORDER BY CASE fit_status WHEN 'fit' THEN 1 WHEN 'fit_restricted' THEN 2 ELSE 3 END, examined_on DESC
+LIMIT 1;
