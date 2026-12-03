@@ -1671,7 +1671,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Terbitkan draft (diaudit) */
+        /**
+         * Terbitkan draft (diaudit), opsional kirim lewat email/WhatsApp
+         * @description notify=true mengantre satu pesan per kandidat yang punya lamaran berjalan pada sasaran (job = lowongan itu,
+         *     track = lowongan bertrack itu, all = semua lowongan), akun aktif, tidak dibekukan, tidak dianonimkan. Pesan
+         *     tersedia mulai visibleFrom; pengumuman yang ditarik sebelum terkirim tidak dikirim. Hanya sekali, saat terbit.
+         *     Email + inbox portal; WhatsApp bagi kandidat yang menyetujui. notifiedCount = jumlah penerima yang diantre.
+         *
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1687,6 +1694,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         version: number;
+                        /** @default false */
+                        notify?: boolean;
                     };
                 };
             };
@@ -1768,6 +1777,133 @@ export interface paths {
                     };
                 };
                 422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/talent-pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cari kandidat talent pool (talentpool.use, scope apa pun; diaudit tanpa hasil)
+         * @description Anggota = kandidat aktif yang persetujuan talent pool terakhirnya opt-in, tidak dibekukan/dianonimkan.
+         *     Data terbatas (tanpa NIK, email, telepon, alamat). Maksimal 100 baris, terbaru bergabung dulu.
+         *
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Bagian nama atau kota (harfiah) */
+                    q?: string;
+                    /** @description Pernah melamar lowongan track ini */
+                    track?: components["schemas"]["Track"];
+                    minEducation?: "SMA_SMK" | "D3" | "S1_D4" | "S2";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["TalentPoolMember"][];
+                            limit: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/talent-pool/{userId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undang kandidat talent pool melamar lowongan tayang dalam scope (email + inbox + WhatsApp bila disetujui; diaudit) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        jobId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Diundang */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TalentPoolInvitation"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description Kandidat bukan anggota talent pool */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description job_not_open | already_applied | already_invited */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description jobId tidak ada atau di luar scope */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -11368,10 +11504,56 @@ export interface components {
             withdrawnAt: string | null;
             withdrawReason: string;
             updatedByName?: string;
+            /**
+             * Format: date-time
+             * @description Waktu pesan diantre (terbit dengan notify)
+             */
+            notifiedAt?: string | null;
+            /** @description Jumlah penerima yang diantre */
+            notifiedCount?: number | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        TalentPoolMember: {
+            /** Format: uuid */
+            userId: string;
+            fullName: string;
+            city: string;
+            /**
+             * @description Jenjang tertinggi di profil
+             * @enum {string|null}
+             */
+            education: "SMA_SMK" | "D3" | "S1_D4" | "S2" | "S3" | null;
+            /**
+             * Format: date-time
+             * @description Waktu persetujuan talent pool
+             */
+            since: string;
+            applications: number;
+            lastApplication: {
+                jobTitle: string;
+                /** @enum {string} */
+                status: "active" | "withdrawn" | "rejected" | "hired";
+                /** Format: date-time */
+                appliedAt: string;
+            } | null;
+            invitedJobIds: string[];
+        };
+        TalentPoolInvitation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orgId: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            jobId: string;
+            /** Format: uuid */
+            invitedBy: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         MPPRow: {
             /** Format: uuid */

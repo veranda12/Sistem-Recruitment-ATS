@@ -25,7 +25,8 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Akses | `announcements.manage` (HR Admin, Super Admin). Sasaran `all`/`track` boleh oleh pemegang izin berscope apa pun; sasaran lowongan wajib lowongan dalam scope (di luar scope = 422 saat membuat, 404 saat mengubah, tidak tampil di daftar staf) |
 | Validasi | Judul 3 sampai 200, isi 1 sampai 5000 karakter (teks polos, dirender sebagai teks React tanpa HTML), track dari allowlist, lowongan milik organisasi; alasan tarik 5 sampai 500 |
 | Bersamaan | Ubah, terbit, tarik memakai `version` (basi = 409 `stale_version`); baris di-lock `FOR UPDATE`. Daftar portal memakai cache publik 30 detik (diinvalidasi saat ubah/terbit/tarik); pengumuman terjadwal muncul paling lambat ±30 detik setelah waktunya |
-| Tes | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`; E2E `announcement.spec.ts` |
+| Kirim lewat email/WhatsApp (2-10d) | Saat *Terbitkan*, pilihan `notify` mengantre satu event `announcement.published` per kandidat dengan lamaran **berjalan** pada sasaran (lowongan itu / lowongan bertrack itu / semua lowongan), akun aktif, tidak dibekukan atau dianonimkan. Event tersedia mulai `visible_from`; worker memeriksa ulang status (ditarik/kedaluwarsa = tidak dikirim). Email + inbox portal + WhatsApp bagi yang setuju; template `announcement` (placeholder `{{isi}}`). `announcements.notified_at/notified_count` (0039), hanya sekali per pengumuman |
+| Tes | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`, `TestAnnouncementEmailBroadcast`; E2E `announcement.spec.ts`, `talent-pool.spec.ts` |
 
 ## Akun dan profil
 
@@ -50,7 +51,19 @@ Ringkas per modul: layar, aktor, precondition, API (relatif `/api/v1`, detail pa
 | Bersamaan | Baris user di-lock `FOR UPDATE`; nilai sama dengan status sekarang tidak menambah riwayat (idempoten) |
 | Privasi | Ekspor permintaan akses memuat bagian `talent_pool`; anonimisasi menambah baris `opted_in=false, source='erasure'` bila sedang setuju, riwayat lama tetap |
 | Tes | `TestTalentPoolConsent`; E2E `announcement.spec.ts` (masuk lalu cabut, bertahan setelah muat ulang) |
-| Belum | Pencarian/pemanfaatan talent pool oleh staf (paket tersendiri) |
+
+### Talent pool untuk staf (pekerjaan 2-10 bagian d, BRD 7.5, UAT-23)
+
+| Aspek | Isi |
+|---|---|
+| Layar | `/staf/talent-pool`: cari (nama/kota, pernah melamar track, pendidikan minimal), daftar maks 100 terbaru bergabung, *Undang melamar* ke lowongan tayang |
+| Anggota | Kandidat dengan persetujuan terakhir opt-in, akun aktif, tidak dibekukan, tidak dianonimkan. Mencabut persetujuan = langsung hilang dari daftar, dan undangan yang masih antre tidak terkirim |
+| Data tampil | Nama, kota, jenjang tertinggi, waktu bergabung, jumlah lamaran, lamaran terakhir (judul, status, tanggal), lowongan yang sudah diundang. Tanpa NIK, email, telepon, alamat, isi CV |
+| Data | `talent_pool_invitations` (0039, append-only, `UNIQUE(job_id, user_id)`); event `talentpool.invited` -> template `talent_pool_invite` (email + inbox + WhatsApp bila setuju) |
+| Akses | `talentpool.use` (HR Admin, Recruiter, Super Admin). Daftar: scope apa pun (persetujuan kandidat berlaku untuk tim rekrutmen organisasi). Undangan: lowongan dalam scope izin itu (di luar scope 422 `jobId`), lowongan tayang dan belum ditutup (409 `job_not_open`), belum melamar (409 `already_applied`), belum diundang (409 `already_invited`), anggota pool (404) |
+| Audit | `talentpool.search` (filter dan jumlah hasil, tanpa nama), `talentpool.invite` (kandidat, lowongan) |
+| API | `GET /staff/talent-pool?q=&track=&minEducation=`, `POST /staff/talent-pool/{userId}/invitations` |
+| Tes | `TestTalentPoolStaffSearchAndInvite`; E2E `talent-pool.spec.ts` |
 
 ## ATS (requisition, lowongan, lamaran, interview, keputusan)
 

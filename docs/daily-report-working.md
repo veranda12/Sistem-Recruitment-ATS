@@ -33,8 +33,9 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 25 | Rantai 2-3 sampai 2-8 (Developer 2) disusun ulang di atas `main` Assessment; migrasi diberi nomor ulang `0030` sampai `0035`, pengerjaan 11 sampai 17 menjadi 16 sampai 22 | Selesai (check-all 10/10, Playwright 78, upgrade 29 ke 35). Di-push per branch dengan `--force-with-lease`; merge ke `main` ditahan sampai seluruh pekerjaan Developer 2 selesai | 2026-12-02 | Claude (untuk Developer 2) |
 | 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan`. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
 | 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `73b7a15` dan di-push. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
-| 28 | Pekerjaan 2-10 (Developer 2) bagian c: status penyedia email, kirim ulang per kandidat, ringkasan per template | Selesai dan lulus gerbang (Playwright 81, upgrade 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Migrasi `0038`; berikutnya `0039` | 2026-12-02 | Claude (Developer 2) |
-| 29 | (belum diisi) | | | |
+| 28 | Pekerjaan 2-10 (Developer 2) bagian c: status penyedia email, kirim ulang per kandidat, ringkasan per template | Selesai dan lulus gerbang (Playwright 81, upgrade 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `e55b33f` dan di-push. Migrasi `0038`; berikutnya `0039` | 2026-12-02 | Claude (Developer 2) |
+| 29 | Pekerjaan 2-10 (Developer 2) bagian d: talent pool untuk staf (cari + undang melamar), pengumuman lewat email/WhatsApp | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Migrasi `0039`; berikutnya `0040` | 2026-12-02 | Claude (Developer 2) |
+| 30 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1880,7 +1881,7 @@ Selesai dan lulus gerbang, di-commit `73b7a15` dan di-push ke `origin/feat/2-10-
 
 ### Status
 
-Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian b (`73b7a15`), **belum di-commit** (menunggu persetujuan pemilik). Migrasi `0038_status_email`; migrasi berikutnya `0039`. Menutup BRD 2.5 (status delivery, retry per kandidat), K-02 (kirim ulang per kandidat), K-09 (laporan delivery/bounce/complaint), UAT-11 (status tampak, retry berfungsi, histori tercatat).
+Selesai dan lulus gerbang, di-commit `e55b33f` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas bagian b `73b7a15`). Migrasi `0038_status_email`; migrasi berikutnya `0039`. Menutup BRD 2.5 (status delivery, retry per kandidat), K-02 (kirim ulang per kandidat), K-09 (laporan delivery/bounce/complaint), UAT-11 (status tampak, retry berfungsi, histori tercatat).
 
 ### Keputusan desain
 
@@ -1927,6 +1928,59 @@ Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas
 
 ---
 
-## Pengerjaan 29: (belum diisi)
+## Pengerjaan 29: Pekerjaan 2-10 bagian d, talent pool untuk staf dan pengumuman lewat email/WhatsApp (2026-12-02, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian c (`e55b33f`), **belum di-commit**. Migrasi `0039_talent_pool_pengumuman`; migrasi berikutnya `0040`. Menutup sisa BRD 7.5 dan UAT-23 (talent pool dapat dimanfaatkan, tetap atas persetujuan terpisah) dan BRD 2.1/2.5 (pengumuman dikirim lewat email sebagai kanal utama).
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| D1 | Daftar talent pool terlihat oleh `talentpool.use` berscope apa pun; undangan hanya ke lowongan dalam scope | Teks persetujuan `2026-11-v1` menyebut "tim rekrutmen organisasi ini", jadi pool adalah objek tingkat organisasi; lowongan tetap dijaga scope |
+| D2 | Data tampil minimal (nama, kota, jenjang, ringkasan lamaran), tanpa NIK/email/telepon; kontak hanya lewat undangan sistem | Minimisasi data; undangan tercatat dan email berasal dari alamat akun |
+| D3 | `talentpool.use` untuk HR Admin dan Recruiter | Recruiter yang paling sering mencari kandidat; pelanggan dapat mencabutnya dari peran |
+| D4 | Pencarian diaudit (filter + jumlah hasil, tanpa nama), undangan diaudit | Akses ke data pribadi dapat ditelusuri tanpa menulis data pribadi ke audit |
+| D5 | Persetujuan, lowongan, dan status akun diperiksa ulang di worker sebelum kirim | Mencabut persetujuan atau menutup lowongan sesudah undangan diantre tidak menghasilkan pesan |
+| D6 | Satu undangan per kandidat per lowongan (`UNIQUE`), append-only | Mencegah spam ke kandidat; bukti kontak tidak dapat diubah |
+| D7 | Pengumuman dikirim hanya ke kandidat dengan lamaran **berjalan** pada sasaran, dipilih saat terbit (`notify`), sekali | Mengirim ke semua akun terdaftar butuh persetujuan pemasaran terpisah; hubungan lamaran yang berjalan adalah dasar pemrosesan yang jelas |
+| D8 | Satu event outbox per penerima lewat satu `INSERT ... SELECT` di transaksi terbit, `available_at = max(now, visible_from)` | Atomik dengan terbit; retry dan dedup per penerima memakai jalur worker yang ada; pengumuman terjadwal tidak terkirim lebih awal |
+| D9 | Worker melewati pengumuman yang ditarik/kedaluwarsa | Penarikan menghentikan pesan yang belum terkirim; email yang sudah terkirim tidak dapat ditarik (dinyatakan di UI) |
+| D10 | Template `announcement` memakai placeholder baru `{{isi}}`; WhatsApp hanya ringkas + tautan | Isi panjang tidak cocok untuk WhatsApp; teks tetap polos |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi | `backend/db/migrations/0039_talent_pool_pengumuman.up.sql` |
+| SQL | `backend/db/queries/talentpool_staff.sql` (baru) |
+| Backend | `internal/recruitment/talentpool_staff.go` (baru), `recruitment/announcements.go` (`notify` saat terbit), `internal/notify/broadcast.go` (baru), `notify/handlers.go` (template, `candidateNotice`), `notify/whatsapp.go`, `notify/templates.go`, `auth/authz.go`, `app/seed.go`, `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: 2 operasi baru, `notify` pada terbit, skema `TalentPoolMember`, `TalentPoolInvitation`, `Announcement.notifiedAt/notifiedCount` |
+| Frontend | `features/backoffice/talentPool.tsx` (baru), `announcements.tsx` (dialog terbit), `routes.tsx` (menu Talent pool) |
+| Tes | `internal/app/talentpool_broadcast_test.go` (`TestTalentPoolStaffSearchAndInvite`, `TestAnnouncementEmailBroadcast`), `tests/e2e/talent-pool.spec.ts`, `announcement.spec.ts` (dialog terbit) |
+| Dokumen | `docs/product/modules.md`, `assumptions.md`, `authorization.md`, `privacy.md`, `docs/architecture/erd.md`, `docs/handover/user-guide.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-02)
+
+| Gerbang | Hasil |
+|---|---|
+| `TestTalentPoolStaffSearchAndInvite` (DB riil `ats_test`) | Lulus: examiner dan kandidat 403; anggota = opt-in terakhir (yang mencabut dan yang tidak pernah setuju tidak tampil); hasil tanpa email/NIK/telepon; lamaran terakhir dan jenjang benar; filter track, jenjang, kata kunci; `%` diperlakukan harfiah; validasi track/jenjang 422; undangan ke lowongan unit lain 422, lowongan ditutup 409 `job_not_open`, sudah melamar 409, bukan anggota 404, ganda 409; recruiter TI hanya ke lowongannya; persetujuan dicabut sebelum worker = undangan tidak terkirim; email + inbox undangan; `invitedJobIds`; audit cari dan undang; UPDATE undangan ditolak |
+| `TestAnnouncementEmailBroadcast` | Lulus: sasaran lowongan hanya pelamar aktif (yang menarik lamaran dan pelamar lowongan lain tidak), `notifiedCount` = jumlah pelamar aktif, inbox memuat isi; sasaran track; tanpa `notify` tidak diantre; terjadwal tertahan sampai waktu tampil; ditarik sebelum worker tidak terkirim; audit memuat jumlah penerima |
+| Test lama pengumuman/talent pool/status email | `TestAnnouncementValidationAndAccess`, `TestAnnouncementVisibility`, `TestTalentPoolConsent`, `TestEmailDeliveryStatusAndResend` tetap lulus |
+| `check-all.ps1 -SkipE2E` | 10/10 lulus (2026-12-03, run ulang); run pertama gagal di TestDefaultTemplatesValid karena SampleVars belum memuat placeholder isi, sudah diperbaiki |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 82 lulus (6,4 menit), termasuk `talent-pool.spec.ts` (cari, undang, email undangan terkirim; pengumuman lowongan dengan kirim email sampai ke pelamar) |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Catatan
+
+- Email yang sudah terkirim tidak dapat ditarik; penarikan hanya menghentikan pesan yang belum terkirim.
+- Pengumuman ke seluruh akun terdaftar (bukan pelamar aktif) sengaja tidak disediakan; butuh dasar persetujuan pemasaran yang diputuskan pelanggan.
+- Belum: uji manual UAT-23 oleh pemilik; masa simpan data talent pool menunggu keputusan pelanggan (`privacy.md`).
+
+---
+
+## Pengerjaan 30: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

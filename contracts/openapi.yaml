@@ -530,9 +530,14 @@ paths:
   /staff/announcements/{id}/publish:
     post:
       tags: [staf]
-      summary: Terbitkan draft (diaudit)
+      summary: Terbitkan draft (diaudit), opsional kirim lewat email/WhatsApp
+      description: |
+        notify=true mengantre satu pesan per kandidat yang punya lamaran berjalan pada sasaran (job = lowongan itu,
+        track = lowongan bertrack itu, all = semua lowongan), akun aktif, tidak dibekukan, tidak dianonimkan. Pesan
+        tersedia mulai visibleFrom; pengumuman yang ditarik sebelum terkirim tidak dikirim. Hanya sekali, saat terbit.
+        Email + inbox portal; WhatsApp bagi kandidat yang menyetujui. notifiedCount = jumlah penerima yang diantre.
       parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer }, notify: { type: boolean, default: false } } } } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
         "404": { $ref: "#/components/responses/Error" }
@@ -548,6 +553,44 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: stale_version | invalid_status, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
+  /staff/talent-pool:
+    get:
+      tags: [staf]
+      summary: Cari kandidat talent pool (talentpool.use, scope apa pun; diaudit tanpa hasil)
+      description: |
+        Anggota = kandidat aktif yang persetujuan talent pool terakhirnya opt-in, tidak dibekukan/dianonimkan.
+        Data terbatas (tanpa NIK, email, telepon, alamat). Maksimal 100 baris, terbaru bergabung dulu.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Bagian nama atau kota (harfiah) }
+        - { name: track, in: query, schema: { $ref: "#/components/schemas/Track" }, description: Pernah melamar lowongan track ini }
+        - { name: minEducation, in: query, schema: { type: string, enum: [SMA_SMK, D3, S1_D4, S2] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, limit]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/TalentPoolMember" } }
+                  limit: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /staff/talent-pool/{userId}/invitations:
+    post:
+      tags: [staf]
+      summary: Undang kandidat talent pool melamar lowongan tayang dalam scope (email + inbox + WhatsApp bila disetujui; diaudit)
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [jobId], properties: { jobId: { type: string, format: uuid } } } } } }
+      responses:
+        "201": { description: Diundang, content: { application/json: { schema: { $ref: "#/components/schemas/TalentPoolInvitation" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { description: Kandidat bukan anggota talent pool, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "409": { description: job_not_open | already_applied | already_invited, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { description: jobId tidak ada atau di luar scope, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /reports/mpp:
     get:
       tags: [laporan]
@@ -4349,8 +4392,38 @@ components:
         withdrawnAt: { type: [string, "null"], format: date-time }
         withdrawReason: { type: string }
         updatedByName: { type: string }
+        notifiedAt: { type: [string, "null"], format: date-time, description: Waktu pesan diantre (terbit dengan notify) }
+        notifiedCount: { type: [integer, "null"], description: Jumlah penerima yang diantre }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    TalentPoolMember:
+      type: object
+      required: [userId, fullName, city, education, since, applications, lastApplication, invitedJobIds]
+      properties:
+        userId: { type: string, format: uuid }
+        fullName: { type: string }
+        city: { type: string }
+        education: { type: [string, "null"], enum: [SMA_SMK, D3, S1_D4, S2, S3, null], description: Jenjang tertinggi di profil }
+        since: { type: string, format: date-time, description: Waktu persetujuan talent pool }
+        applications: { type: integer }
+        lastApplication:
+          type: [object, "null"]
+          required: [jobTitle, status, appliedAt]
+          properties:
+            jobTitle: { type: string }
+            status: { type: string, enum: [active, withdrawn, rejected, hired] }
+            appliedAt: { type: string, format: date-time }
+        invitedJobIds: { type: array, items: { type: string, format: uuid } }
+    TalentPoolInvitation:
+      type: object
+      required: [id, orgId, userId, jobId, invitedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        orgId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        invitedBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
     MPPRow:
       type: object
       required: [requisitionId, title, track, unitCode, unitName, location, approvedAt, approvedDate, headcount, totalQuota, applications, candidates, active, hired, gap, filledPercent, filledDate, timeToFillDays]

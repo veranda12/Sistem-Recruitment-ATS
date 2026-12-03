@@ -25,7 +25,7 @@ type Template struct {
 	Body    string
 }
 
-var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul", "kuota"}
+var Placeholders = []string{"nama", "lowongan", "tahap", "tautan", "organisasi", "waktu", "waktu_lama", "judul", "kuota", "isi"}
 
 // Email staf untuk persetujuan yang lewat SLA (pekerjaan 2-3). Satu event per penerima.
 const (
@@ -91,6 +91,10 @@ var Templates = map[string]Template{
 		Body: "Halo {{nama}},\n\nPermintaan {{judul}} yang Anda ajukan kepada {{organisasi}} sudah selesai ditinjau. Baca hasil dan tanggapan petugas di halaman Privasi akun Anda:\n{{tautan}}"},
 	"nik_corrected": {Key: "nik_corrected", Version: 1, Subject: "NIK pada akun Anda telah dikoreksi",
 		Body: "Halo {{nama}},\n\nPetugas {{organisasi}} telah mengoreksi NIK pada akun Anda setelah memeriksa dokumen identitas. NIK yang tercatat dapat Anda lihat (tersamar) di halaman Profil:\n{{tautan}}\n\nBila Anda tidak pernah meminta atau menyerahkan dokumen untuk koreksi ini, segera hubungi tim rekrutmen."},
+	"announcement": {Key: "announcement", Version: 1, Subject: "Pengumuman {{organisasi}}: {{judul}}",
+		Body: "Halo {{nama}},\n\n{{organisasi}} menerbitkan pengumuman untuk pelamar:\n\n{{judul}}\n\n{{isi}}\n\nPengumuman ini juga dapat dibaca di:\n{{tautan}}"},
+	"talent_pool_invite": {Key: "talent_pool_invite", Version: 1, Subject: "Undangan melamar: {{lowongan}}",
+		Body: "Halo {{nama}},\n\nAnda terdaftar di talent pool {{organisasi}}. Tim rekrutmen mengundang Anda melamar lowongan {{lowongan}} yang dinilai sesuai dengan profil Anda. Undangan ini bukan jaminan diterima; lamaran tetap melalui tahapan seleksi yang sama. Baca lowongan dan lamar di:\n{{tautan}}\n\nAnda dapat mencabut persetujuan talent pool kapan saja di halaman akun."},
 	"application_withdrawn": {Key: "application_withdrawn", Version: 1, Subject: "Lamaran ditarik: {{lowongan}}",
 		Body: "Halo {{nama}},\n\nLamaran Anda untuk posisi {{lowongan}} sudah ditarik sesuai permintaan Anda."},
 }
@@ -174,6 +178,10 @@ func (h *Handlers) Handle(ctx context.Context, ev sqlc.Outbox) error {
 		return h.applicationEvent(ctx, ev, "offer_issued", "")
 	case "offer.withdrawn":
 		return h.applicationEvent(ctx, ev, "offer_withdrawn", "")
+	case TopicAnnouncementPublished:
+		return h.announcementEvent(ctx, ev)
+	case TopicTalentPoolInvited:
+		return h.talentPoolInvite(ctx, ev)
 	case "job.content_changed":
 		return h.applicationEvent(ctx, ev, "job_content_changed", "")
 	case "job.quota_changed":
@@ -286,6 +294,11 @@ func (h *Handlers) applicationEvent(ctx context.Context, ev sqlc.Outbox, tpl, st
 	_ = json.Unmarshal(ev.Payload, &extra)
 	vars["waktu"], vars["waktu_lama"] = extra.When, extra.OldWhen
 	_ = stageKey
+	return h.candidateNotice(ctx, ev, u, tpl, vars)
+}
+
+// candidateNotice: inbox + email + WhatsApp (bila disetujui) untuk kandidat. Saat kirim ulang hanya email template itu.
+func (h *Handlers) candidateNotice(ctx context.Context, ev sqlc.Outbox, u sqlc.User, tpl string, vars map[string]string) error {
 	if r, ok := resendFrom(ctx); ok {
 		if r.template != tpl {
 			return nil

@@ -58,6 +58,7 @@ const (
 	PermIdentityCorrect     = "identity.correct"
 	PermIdentityApprove     = "identity.correct_approve"
 	PermDeliveriesResend    = "deliveries.resend"
+	PermTalentPoolUse       = "talentpool.use"
 )
 
 var PermissionCatalog = map[string]string{
@@ -97,6 +98,7 @@ var PermissionCatalog = map[string]string{
 	PermIdentityCorrect:     "Mengajukan koreksi NIK kandidat dengan bukti dokumen (diputus orang lain)",
 	PermIdentityApprove:     "Menyetujui atau menolak koreksi NIK kandidat (HR Manager, empat mata)",
 	PermDeliveriesResend:    "Mengirim ulang email ke kandidat dalam scope",
+	PermTalentPoolUse:       "Mencari kandidat talent pool dan mengundang melamar lowongan dalam scope",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.

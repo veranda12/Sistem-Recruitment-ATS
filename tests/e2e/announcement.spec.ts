@@ -23,6 +23,10 @@ test("staf menerbitkan pengumuman track: tampil di portal desktop dan ponsel seb
   const row = page.getByRole("listitem").filter({ hasText: title });
   await expect(row).toContainText("Draft");
   await row.getByRole("button", { name: `Terbitkan ${title}` }).click();
+  const pub = page.getByRole("dialog", { name: `Terbitkan ${title}` });
+  await expect(pub.getByRole("checkbox")).not.toBeChecked();
+  await pub.getByRole("button", { name: "Terbitkan" }).click();
+  await expect(pub).toBeHidden();
   await expect(row).toContainText("Terbit");
 
   // Portal desktop: tampil, isi sebagai teks; skrip tidak dieksekusi dan tag tidak dirender.

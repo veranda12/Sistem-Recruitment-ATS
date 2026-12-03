@@ -180,6 +180,8 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.PUT("/staff/announcements/:id", auth.RequireAnyPerm(auth.PermAnnouncementsManage), rec.UpdateAnnouncement)
 	staff.POST("/staff/announcements/:id/publish", auth.RequireAnyPerm(auth.PermAnnouncementsManage), rec.AnnouncementStatus("publish"))
 	staff.POST("/staff/announcements/:id/withdraw", auth.RequireAnyPerm(auth.PermAnnouncementsManage), rec.AnnouncementStatus("withdraw"))
+	staff.GET("/staff/talent-pool", auth.RequireAnyPerm(auth.PermTalentPoolUse), rec.SearchTalentPool)
+	staff.POST("/staff/talent-pool/:userId/invitations", auth.RequireAnyPerm(auth.PermTalentPoolUse), rec.InviteFromTalentPool)
 	staff.GET("/applications", auth.RequireAnyPerm(auth.PermApplicationsRead), rec.ListApplications)
 	staff.GET("/applications/:id", auth.RequireAnyPerm(auth.PermApplicationsRead), rec.GetApplication)
 	staff.POST("/applications/:id/transitions", auth.RequireAnyPerm(auth.PermApplicationsMove), rec.Transition)

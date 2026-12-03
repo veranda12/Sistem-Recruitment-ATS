@@ -56,6 +56,8 @@ type Announcement struct {
 	WithdrawReason string     `json:"withdrawReason"`
 	CreatedAt      time.Time  `json:"createdAt"`
 	UpdatedAt      time.Time  `json:"updatedAt"`
+	NotifiedAt     *time.Time `json:"notifiedAt"`
+	NotifiedCount  *int32     `json:"notifiedCount"`
 }
 
 type ApplicationSnapshot struct {
@@ -1344,6 +1346,15 @@ type TalentPoolConsent struct {
 	ConsentVersion string    `json:"consentVersion"`
 	Source         string    `json:"source"`
 	CreatedAt      time.Time `json:"createdAt"`
+}
+
+type TalentPoolInvitation struct {
+	ID        uuid.UUID `json:"id"`
+	OrgID     uuid.UUID `json:"orgId"`
+	UserID    uuid.UUID `json:"userId"`
+	JobID     uuid.UUID `json:"jobId"`
+	InvitedBy uuid.UUID `json:"invitedBy"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type TransitionHistory struct {

@@ -31,6 +31,8 @@ Versi yang disetujui kandidat dicatat per pendaftaran (`audit_logs.detail.privac
 
 Terpisah dari registrasi, pemberitahuan privasi, dan lamaran; bawaan tidak setuju. Setiap perubahan menambah satu baris riwayat append-only (waktu, nilai, versi teks, sumber). Teks persetujuan dan versinya didefinisikan di `recruitment.TalentPoolConsentText` dan `TalentPoolConsentVersion` (saat ini `2026-11-v1`); **teks final adalah *keputusan* pelanggan**, dan setiap perubahan teks wajib menaikkan versinya. Ekspor data memuat seluruh riwayat; anonimisasi mencabut persetujuan otomatis (`source = 'erasure'`) tanpa menghapus riwayat, karena riwayat itu tidak memuat data pribadi selain ID akun.
 
+Pemakaian oleh staf (2-10d): pemegang `talentpool.use` hanya melihat nama, kota, jenjang tertinggi, dan ringkasan lamaran anggota pool, lalu mengundang lewat sistem (email ke alamat akun; staf tidak melihat email/telepon). Setiap pencarian dan undangan diaudit. Pencabutan persetujuan langsung mengeluarkan kandidat dari daftar dan membatalkan undangan yang belum terkirim; undangan yang sudah tercatat (`talent_pool_invitations`) tetap sebagai bukti kontak tanpa data pribadi selain ID.
+
 ## Retensi (usulan, *keputusan*)
 
 | Kategori | Usulan | Pengaturan |

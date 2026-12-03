@@ -30,6 +30,10 @@ var WhatsAppTemplates = map[string]Template{
 		Body: "Halo {{nama}}, interview {{lowongan}} pada {{waktu}} dibatalkan. Kami akan menghubungi Anda bila ada jadwal baru."},
 	"decision_hired": {Key: "decision_hired", Version: 1,
 		Body: "Halo {{nama}}, selamat, Anda diterima untuk posisi {{lowongan}}. Tim kami akan menghubungi Anda."},
+	"announcement": {Key: "announcement", Version: 1,
+		Body: "Halo {{nama}}, ada pengumuman baru dari {{organisasi}}: {{judul}}. Baca di {{tautan}}"},
+	"talent_pool_invite": {Key: "talent_pool_invite", Version: 1,
+		Body: "Halo {{nama}}, tim rekrutmen {{organisasi}} mengundang Anda melamar {{lowongan}} (talent pool). Detail: {{tautan}}"},
 	"decision_rejected": {Key: "decision_rejected", Version: 1,
 		Body: "Halo {{nama}}, terima kasih atas minat Anda pada posisi {{lowongan}}. Saat ini kami belum dapat melanjutkan lamaran Anda."},
 }

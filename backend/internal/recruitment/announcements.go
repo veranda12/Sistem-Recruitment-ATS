@@ -97,7 +97,7 @@ func announcementAudit(h *Handler, c *gin.Context, p *auth.Principal, action str
 	return platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "announcement." + action,
 		TargetType: "announcement", TargetID: a.ID.String(), Reason: reason, RequestID: platform.RequestID(c),
 		Detail: map[string]any{"title": a.Title, "target_type": a.TargetType, "target_track": a.TargetTrack, "target_job_id": a.TargetJobID,
-			"visible_from": a.VisibleFrom, "visible_until": a.VisibleUntil, "status": a.Status, "version": a.Version}}
+			"visible_from": a.VisibleFrom, "visible_until": a.VisibleUntil, "status": a.Status, "version": a.Version, "notified_count": a.NotifiedCount}}
 }
 
 // GET /staff/announcements (announcements.manage): pengumuman lowongan di luar scope pengelola tidak ditampilkan.
@@ -200,7 +200,8 @@ func (h *Handler) UpdateAnnouncement(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// POST /staff/announcements/:id/publish {version} dan /withdraw {version, reason}.
+// POST /staff/announcements/:id/publish {version, notify} dan /withdraw {version, reason}. notify = kirim juga lewat email
+// (dan WhatsApp bagi yang setuju) ke kandidat dengan lamaran berjalan pada sasaran; hanya saat terbit, sekali.
 func (h *Handler) AnnouncementStatus(action string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		p := auth.Current(c)
@@ -212,6 +213,7 @@ func (h *Handler) AnnouncementStatus(action string) gin.HandlerFunc {
 		var req struct {
 			Version int32  `json:"version"`
 			Reason  string `json:"reason"`
+			Notify  bool   `json:"notify"`
 		}
 		if err := platform.BindJSON(c, &req); err != nil {
 			platform.Fail(c, err)
@@ -249,6 +251,16 @@ func (h *Handler) AnnouncementStatus(action string) gin.HandlerFunc {
 			}
 			if err != nil {
 				return err
+			}
+			if action == "publish" && req.Notify {
+				n, err := q.EnqueueAnnouncementRecipients(ctx, sqlc.EnqueueAnnouncementRecipientsParams{OrgID: h.OrgID, AnnouncementID: out.ID,
+					VisibleFrom: out.VisibleFrom, TargetType: out.TargetType, TargetTrack: out.TargetTrack, TargetJobID: out.TargetJobID})
+				if err != nil {
+					return err
+				}
+				if out, err = q.MarkAnnouncementNotified(ctx, sqlc.MarkAnnouncementNotifiedParams{ID: out.ID, NotifiedCount: int32(n)}); err != nil {
+					return err
+				}
 			}
 			return platform.WriteAudit(ctx, q, announcementAudit(h, c, p, action, out, req.Reason))
 		})
