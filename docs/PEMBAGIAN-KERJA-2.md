@@ -23,6 +23,8 @@ Status per 2026-11-30: `main` = `462f12a` (Paket 1–6 selesai: track/PTK/kuota,
 
 Ketergantungan: 2-3 → 2-4; 2-5 → 2-6 → 2-7; 2-9 terakhir. Mulai dari 2-1, lalu 2-2 atau 2-3.
 
+Status per 2026-12-03: 2-2 sampai 2-10 sudah di-merge ke `main` (satu merge `--no-ff` per pekerjaan) dan branch `feat/2-*` dihapus; nama branch di tabel adalah tempat pekerjaan itu dikerjakan. Sisa: 2-1. Migrasi berikutnya `0041` (daily report Pengerjaan 33).
+
 **Wilayah kode utama:** `backend/internal/recruitment` (lamaran, histori, requisition/PTK, lowongan), `backend/internal/workflow`, `backend/internal/notify`, `backend/internal/privacy`, `backend/internal/settings`, `frontend/src/features/backoffice/{applications,jobs,workflows,admin,privacy,templates,announcements}`, `ops/linux`.
 
 **Wilayah Developer 1 (jangan diubah tanpa sepakat):** modul ujian dan psikotes (`backend/internal/exam`, `frontend/src/features/exam`, bank soal, monitor ujian, hasil Kraepelin), assessment battery, AI interpretasi, QR absensi ujian, laporan hasil tes.

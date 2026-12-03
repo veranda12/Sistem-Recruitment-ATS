@@ -38,7 +38,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 30 | Pekerjaan 2-10 (Developer 2) bagian e: SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT, patch dependency | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, commit `fe37138`, di-push. Tanpa migrasi; berikutnya `0040` | 2026-12-03 | Claude (Developer 2) |
 | 31 | Pekerjaan 2-9 (Developer 2): track sebagai master data yang dapat ditambah admin, aturan MT menjadi atribut track | Selesai dan lulus gerbang (Playwright 83, upgrade 29 ke 40, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-9-track-master-data`, commit `b328f89` (sesudah penyusunan ulang Pengerjaan 32), di-push. Migrasi `0040`; berikutnya `0041` | 2026-12-03 | Claude (Developer 2) |
 | 32 | Rantai 2-x (Developer 2) disusun ulang di atas `main` `117f3cc` (perbaikan formulir lowongan dan bank soal Developer 1); tanpa perubahan nomor migrasi | Selesai dan lulus gerbang (Playwright 85, upgrade 29 ke 40, data utuh). Branch `feat/2-*` di-push dengan `--force-with-lease` | 2026-12-03 | Claude (Developer 2) |
-| 33 | (belum diisi) | | | |
+| 33 | Rantai Developer 2 (2-2 sampai 2-10) di-merge ke `main` per pekerjaan (`--no-ff`), branch tugas dihapus | Selesai atas permintaan pemilik; 2-1 belum dikerjakan. Migrasi `main` sampai `0040`; berikutnya `0041` | 2026-12-03 | Claude (Developer 2) |
+| 34 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -2176,6 +2177,31 @@ Hash lama ada di bundle cadangan lokal Developer 2 (dibuat sebelum penyusunan ul
 
 ---
 
-## Pengerjaan 33: (belum diisi)
+## Pengerjaan 33: Rantai pekerjaan Developer 2 (2-2 sampai 2-10) di-merge ke `main`, branch tugas dihapus (2026-12-03, Claude untuk Developer 2)
+
+### Status
+
+Atas permintaan pemilik (2026-12-03), sembilan branch pekerjaan Developer 2 di-merge ke `main` (basis `117f3cc`) dan di-push, lalu branch tugasnya dihapus dari laptop dan `origin`. Pekerjaan 2-1 (tempat demo VPS + domain) **belum dikerjakan** dan tidak termasuk. Migrasi di `main` kini sampai `0040_track_master`; **migrasi berikutnya `0041`**.
+
+### Cara
+
+1. Satu merge `--no-ff` per pekerjaan, berurutan sesuai tumpukan: 2-3, 2-2, 2-4, 2-5, 2-6, 2-7, 2-8 (termasuk dua commit dokumen penyusunan ulang Pengerjaan 25), 2-10 (bagian a sampai e), 2-9 (termasuk dokumen Pengerjaan 32 dan bagian ini). Pola sama dengan merge `fix/*` dan `feat/1-assessment` Developer 1. Tanpa konflik: setiap branch sudah berbasis `main` `117f3cc` (Pengerjaan 32).
+2. Satu pekerjaan dapat dibatalkan utuh dengan `git revert -m 1 <merge pekerjaan itu>` (cari dengan `git log --merges --oneline main`). Membatalkan pekerjaan yang ditumpuki pekerjaan lain (mis. 2-3 sebelum 2-2) butuh revert berurutan dari yang terakhir. Migrasi tidak ikut terbatalkan: rollback = binary lama di skema baru (skema kompatibel mundur).
+3. Pohon `main` sesudah merge terakhir identik dengan ujung `feat/2-9-track-master-data` yang lulus gerbang di Pengerjaan 32 (`git diff` kosong); sesudah gerbang hanya ada commit dokumen.
+4. Branch dihapus dengan `git branch -d` (menolak bila belum ter-merge) dan `git push origin --delete` setelah dibuktikan setiap ujungnya leluhur `origin/main`. Riwayat lengkap tetap di `main`; bundle cadangan sebelum penyusunan ulang ada di laptop Developer 2.
+
+### Hasil verifikasi
+
+Gerbang dijalankan atas pohon yang sama di Pengerjaan 32: check-all 11/11, `sqlc diff` bersih, Playwright 85 lulus, `test-upgrade -FromRef origin/main` 29 ke 40 dengan data utuh. Tidak diulang karena pohonnya identik.
+
+### Untuk Developer 1
+
+- `git pull origin main` sebelum mulai kerja. `main` kini memuat semua pekerjaan Developer 2 kecuali 2-1; migrasi berikutnya `0041`.
+- Hal yang menyentuh wilayah Developer 1: Pengerjaan 31 bagian "Rencana perubahan bentuk data" dan "Untuk Developer 1" (track sebagai master data; battery tetap tiga track), Pengerjaan 32 bagian "Untuk Developer 1" (body PTK di spec E2E wajib `jobDescription`, `qualifications`, `contractMonths`).
+- Branch `feat/2-*` sudah tidak ada di `origin`. Bila masih ada salinan lokal: `git fetch --prune` lalu `git branch -D feat/2-...`.
+
+---
+
+## Pengerjaan 34: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._
