@@ -451,6 +451,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		return
 	}
 	actions := []actionDTO{}
+	capacities := []capacityDTO{} // kapasitas memutus approval: diri sendiri dan/atau atas nama pemberi delegasi
 	res := auth.Resource{Unit: app.UnitID, Job: &app.JobID}
 	if app.Status == "active" {
 		cur, _ := def.Stage(app.StageKey)
@@ -461,8 +462,12 @@ func (h *Handler) GetApplication(c *gin.Context) {
 			actions = append(actions, actionDTO{Kind: "reject", Label: "Tolak"})
 		}
 		if cur.Type == "approval" && cur.Approval != nil && p.Can(auth.PermApprovalsDecide, res) {
-			roles := p.RolesFor(auth.PermApprovalsDecide, res)
-			if slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(cur.Approval.Roles, r) }) {
+			// Aturan yang sama dengan antrean: pelaku yang sudah memutus, orang yang memindahkan ke tahap ini (bila
+			// setuju-sendiri dilarang), dan orang yang sudah diwakili tidak mendapat kapasitas.
+			if blockAll, excluded := decidedOrSelf(p.UserID, app.StageKey, cur.Approval.AllowSelfApproval, ts, approvals); !blockAll {
+				capacities = approvalCapacities(p, auth.PermApprovalsDecide, res, cur.Approval.Roles, excluded)
+			}
+			if len(capacities) > 0 {
 				actions = append(actions, actionDTO{Kind: "approve", Label: "Setujui"}, actionDTO{Kind: "decline", Label: "Tidak setujui"})
 			}
 		}
@@ -487,11 +492,12 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"stageEnteredAt": app.StageEnteredAt, "version": app.Version, "shortlisted": app.Shortlisted,
 		"candidate": gin.H{"id": app.CandidateUserID, "name": app.CandidateName, "email": app.CandidateEmail},
 		"snapshot":  json.RawMessage(snap.Profile), "snapshotAt": snap.CapturedAt,
-		"history": ts, "approvals": approvals, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
+		"history": ts, "approvals": approvals, "approvalCapacities": capacities, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,
 		"recruiter": recruiterOf(app), "canShortlist": p.Can(auth.PermApplicationsMove, res), "canAssign": p.Can(auth.PermApplicationsAssign, res), "talentPool": talentPool,
+		"canNotifyDecision": (app.Status == "hired" || app.Status == "rejected") && p.Can(auth.PermApplicationsMove, res),
 	})
 }
 
@@ -532,9 +538,10 @@ func (h *Handler) Transition(c *gin.Context) {
 }
 
 type approvalReq struct {
-	Decision        string `json:"decision"` // approve | reject
-	Comment         string `json:"comment"`
-	ExpectedVersion int32  `json:"expectedVersion"`
+	Decision        string     `json:"decision"` // approve | reject
+	Comment         string     `json:"comment"`
+	ExpectedVersion int32      `json:"expectedVersion"`
+	OnBehalfOf      *uuid.UUID `json:"onBehalfOf"` // opsional: memutus atas nama pemberi delegasi
 }
 
 // POST /applications/:id/approvals
@@ -552,9 +559,26 @@ func (h *Handler) Approve(c *gin.Context) {
 		platform.Fail(c, platform.ErrValidation(map[string]string{"comment": "Komentar maksimal 2000 karakter."}))
 		return
 	}
-	roles := p.RolesFor(auth.PermApprovalsDecide, auth.Resource{Unit: app.UnitID, Job: &app.JobID})
+	res := auth.Resource{Unit: app.UnitID, Job: &app.JobID}
+	actor := workflow.Actor{}
+	def, err := workflow.LoadVersion(c.Request.Context(), h.Q, app.WorkflowVersionID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	// Bukan tahap persetujuan: engine yang menjawab (not_in_approval). Selain itu pilih kapasitas: diri sendiri atau
+	// atas nama pemberi delegasi; peran yang dibawa ke engine adalah peran kapasitas itu.
+	if cur, _ := def.Stage(app.StageKey); cur.Type == "approval" && cur.Approval != nil {
+		caps := approvalCapacities(p, auth.PermApprovalsDecide, res, cur.Approval.Roles, func(uuid.UUID) bool { return false })
+		capa, err := pickCapacity(caps, req.OnBehalfOf)
+		if err != nil {
+			platform.Fail(c, err)
+			return
+		}
+		actor = workflow.Actor{Roles: p.RolesForAs(auth.PermApprovalsDecide, res, capa.OnBehalfOf), OnBehalfOf: capa.OnBehalfOf}
+	}
 	h.execute(c, p, app, workflow.Command{Kind: "approval", Decision: req.Decision, ExpectedVersion: &req.ExpectedVersion,
-		Reason: strings.TrimSpace(req.Comment), Actor: workflow.Actor{Roles: roles}}, "application.approval")
+		Reason: strings.TrimSpace(req.Comment), Actor: actor}, "application.approval")
 }
 
 func (h *Handler) execute(c *gin.Context, p *auth.Principal, app sqlc.GetApplicationRow, cmd workflow.Command, action string) {
@@ -578,7 +602,7 @@ func (h *Handler) execute(c *gin.Context, p *auth.Principal, app sqlc.GetApplica
 		}
 		return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff",
 			Action: action, TargetType: "application", TargetID: app.ID.String(), ScopeUnit: &app.UnitID, Reason: cmd.Reason,
-			RequestID: cmd.RequestID, Detail: map[string]any{"from": res.FromStage, "to": res.ToStage, "status": res.Status, "kind": cmd.Kind, "decision": cmd.Decision}})
+			RequestID: cmd.RequestID, Detail: onBehalfDetail(map[string]any{"from": res.FromStage, "to": res.ToStage, "status": res.Status, "kind": cmd.Kind, "decision": cmd.Decision}, cmd.Actor.OnBehalfOf)})
 	})
 	if err != nil {
 		platform.Fail(c, err)

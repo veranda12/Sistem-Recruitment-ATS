@@ -39,10 +39,11 @@ Terakhir diperbarui: 2026-11-30. Dokumen ini mencatat hasil **aktual** yang dija
 | Putaran 2026-11-22/23 (semua kecuali SSO) | Selesai: hasil CV untuk staf, shortlist + penugasan recruiter, peran per lowongan, papan kanban + kalender interview, editor template email/WhatsApp, kanal WhatsApp (penyedia dev), log perilaku ujian, peran kustom, migrasi lamaran antarversi workflow, privasi (ekspor, anonimisasi, legal hold, retensi otomatis bawaan mati), koreksi perspektif foto CV, SMTP dengan login/TLS | ca1cb09 sampai af3d35d |
 | Paket BRD ringan 1 sampai 5 (2026-11-27 sampai 2026-11-30) | Selesai: track/PTK/kuota/workflow sesuai track, pendidikan minimum + kategori histori, perangkat ujian + layar penuh + PIN sesi, pengumuman bertarget + talent pool, laporan MPP per PTK. Di `release/all-paket-ready`, belum di `main` | merge c0a1b18, a648a6f, d972a19, 2dd5f7a, 1c22ac0; rincian `docs/daily-report-working.md` Pengerjaan 1 sampai 8 |
 | Paket 6 BRD: psikotes Kraepelin/Pauli digital (2026-11-30) | Selesai: soal Kraepelin di bank soal, deret per peserta dari seed attempt, timer kolom di perangkat + tanda tinjauan server, metrik kurva kerja tanpa lulus otomatis, rilis tanpa transisi workflow, UI ponsel dan halaman hasil staf. Di `main` (Paket 1–6 di-merge ke `main` 2026-11-30) | cbc5bbb; rincian `docs/daily-report-working.md` Pengerjaan 10 |
+| Pekerjaan 2-3 Developer 2 (2026-12-01) | Selesai: SLA approval (lamaran per tahap workflow, PTK), pengingat + eskalasi sekali per entri tahap tanpa perpindahan otomatis, delegasi kewenangan atas nama dengan periode dan lingkup, antrean `/staf/persetujuan`, `/staf/delegasi`. Di `feat/2-3-sla-eskalasi`, belum di `main` | `docs/daily-report-working.md` Pengerjaan 18 |
 
 ## Migrasi terakhir
 
-`0022_kraepelin` (versi skema 22). Per 2026-11-30 `ats_demo_dev` sudah di versi 22; `ats_dev` di versi 21 (jalankan `backend\bin\migrate.exe up` lalu restart stack dev).
+`0030_sla_delegasi` (versi skema 30; `0023` sampai `0029` dari Pekerjaan 1 Assessment Developer 1 di `main`, `0030` (2-3) dari Developer 2 di `feat/2-3-sla-eskalasi`, belum di `main`). Nomor migrasi Developer 2 semula `0023` sampai `0028`; diberi nomor ulang saat rantai 2-x disusun ulang di atas `main` `54b133a` (2026-12-02). DB yang pernah menjalankan nomor lama (hanya DB uji lokal `ats_test`, `ats_e2e`) harus dibuat ulang, karena golang-migrate hanya mencatat versi tertinggi. `ats_dev` dan `ats_demo_dev`: jalankan `backend\bin\migrate.exe up` lalu restart.
 
 ## Hasil uji aktual
 

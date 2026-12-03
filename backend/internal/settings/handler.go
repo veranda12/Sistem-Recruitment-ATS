@@ -430,6 +430,10 @@ var Specs = map[string]settingSpec{
 	"ai.enabled.psikotes.OPERATOR": {"Interpretasi AI psikotes track Operator", boolValue},
 	"ai.enabled.psikotes.STAFF":    {"Interpretasi AI psikotes track Staff", boolValue},
 	"ai.enabled.psikotes.MT_S1_D4": {"Interpretasi AI psikotes track MT S1/D4", boolValue},
+	// SLA persetujuan (BRD 4.4, jam kalender). Bawaan 48 jam bila belum diatur (recruitment.DefaultSLAHours).
+	// Tahap persetujuan workflow boleh menimpa nilai bawaan lewat approval.slaHours.
+	"approval.sla_hours.default":     {"SLA persetujuan lamaran bawaan (jam)", intRange(1, 720)},
+	"approval.sla_hours.requisition": {"SLA persetujuan PTK (jam)", intRange(1, 720)},
 }
 
 // GET /admin/settings

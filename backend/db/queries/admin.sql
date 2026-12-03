@@ -71,9 +71,16 @@ FOR UPDATE OF a;
 UPDATE users SET status = $2, updated_at = now(), version = version + 1 WHERE id = $1;
 
 -- name: ListAudit :many
+-- detail hanya untuk allowlist aksi persetujuan (isinya ID, jumlah, dan waktu; tanpa PII). Aksi lain tidak mengirim
+-- detail karena isinya belum ditinjau untuk privasi.
 SELECT l.id, l.actor_user_id, l.actor_kind, l.action, l.target_type, l.target_id, l.outcome, l.reason, l.request_id, l.created_at,
-       u.display_name AS actor_name
+       u.display_name AS actor_name,
+       (CASE WHEN l.action = 'application.approval' OR l.action LIKE 'approval.%' OR l.action LIKE 'requisition.%' THEN l.detail END)::jsonb AS detail,
+       ob.display_name AS on_behalf_name, dg.display_name AS delegator_name, de.display_name AS delegate_name
 FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_user_id
+LEFT JOIN users ob ON ob.id::text = l.detail->>'onBehalfOf' AND l.org_id = ob.org_id
+LEFT JOIN users dg ON dg.id::text = l.detail->>'delegator' AND l.action LIKE 'approval.delegation%' AND l.org_id = dg.org_id
+LEFT JOIN users de ON de.id::text = l.detail->>'delegate' AND l.action LIKE 'approval.delegation%' AND l.org_id = de.org_id
 WHERE l.org_id = @org_id
   AND (@org_wide::bool OR l.scope_unit_id = ANY(@unit_ids::uuid[]))
   AND (sqlc.narg(action)::text IS NULL OR l.action LIKE sqlc.narg(action) || '%')

@@ -65,16 +65,46 @@ type ApplicationSnapshot struct {
 }
 
 type Approval struct {
-	ID             uuid.UUID  `json:"id"`
-	OrgID          uuid.UUID  `json:"orgId"`
-	ApplicationID  uuid.UUID  `json:"applicationId"`
-	StageKey       string     `json:"stageKey"`
-	StageEntrySeq  int64      `json:"stageEntrySeq"`
-	ApproverUserID uuid.UUID  `json:"approverUserId"`
-	Decision       string     `json:"decision"`
-	Comment        string     `json:"comment"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	InvalidatedAt  *time.Time `json:"invalidatedAt"`
+	ID               uuid.UUID  `json:"id"`
+	OrgID            uuid.UUID  `json:"orgId"`
+	ApplicationID    uuid.UUID  `json:"applicationId"`
+	StageKey         string     `json:"stageKey"`
+	StageEntrySeq    int64      `json:"stageEntrySeq"`
+	ApproverUserID   uuid.UUID  `json:"approverUserId"`
+	Decision         string     `json:"decision"`
+	Comment          string     `json:"comment"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	InvalidatedAt    *time.Time `json:"invalidatedAt"`
+	OnBehalfOfUserID *uuid.UUID `json:"onBehalfOfUserId"`
+}
+
+type ApprovalDelegation struct {
+	ID              uuid.UUID  `json:"id"`
+	OrgID           uuid.UUID  `json:"orgId"`
+	DelegatorUserID uuid.UUID  `json:"delegatorUserId"`
+	DelegateUserID  uuid.UUID  `json:"delegateUserId"`
+	ScopeKind       string     `json:"scopeKind"`
+	UnitID          *uuid.UUID `json:"unitId"`
+	StartsAt        time.Time  `json:"startsAt"`
+	EndsAt          time.Time  `json:"endsAt"`
+	Reason          string     `json:"reason"`
+	CreatedBy       uuid.UUID  `json:"createdBy"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	RevokedAt       *time.Time `json:"revokedAt"`
+	RevokedBy       *uuid.UUID `json:"revokedBy"`
+	RevokeReason    string     `json:"revokeReason"`
+}
+
+type ApprovalSlaBreach struct {
+	ID          int64     `json:"id"`
+	OrgID       uuid.UUID `json:"orgId"`
+	SubjectType string    `json:"subjectType"`
+	SubjectID   uuid.UUID `json:"subjectId"`
+	EntryRef    int64     `json:"entryRef"`
+	UnitID      uuid.UUID `json:"unitId"`
+	DueAt       time.Time `json:"dueAt"`
+	SlaHours    int32     `json:"slaHours"`
+	CreatedAt   time.Time `json:"createdAt"`
 }
 
 type AssessmentBattery struct {
@@ -782,27 +812,29 @@ type QuestionVersion struct {
 }
 
 type Requisition struct {
-	ID              uuid.UUID  `json:"id"`
-	OrgID           uuid.UUID  `json:"orgId"`
-	UnitID          uuid.UUID  `json:"unitId"`
-	LocationID      uuid.UUID  `json:"locationId"`
-	Title           string     `json:"title"`
-	Headcount       int32      `json:"headcount"`
-	EmploymentType  string     `json:"employmentType"`
-	Justification   string     `json:"justification"`
-	Status          string     `json:"status"`
-	RequestedBy     uuid.UUID  `json:"requestedBy"`
-	HiringManagerID *uuid.UUID `json:"hiringManagerId"`
-	DecidedBy       *uuid.UUID `json:"decidedBy"`
-	DecidedAt       *time.Time `json:"decidedAt"`
-	DecisionNote    string     `json:"decisionNote"`
-	Version         int32      `json:"version"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	UpdatedAt       time.Time  `json:"updatedAt"`
-	Track           string     `json:"track"`
-	Line            *string    `json:"line"`
-	TargetJoinDate  *time.Time `json:"targetJoinDate"`
-	ReasonCategory  *string    `json:"reasonCategory"`
+	ID                uuid.UUID  `json:"id"`
+	OrgID             uuid.UUID  `json:"orgId"`
+	UnitID            uuid.UUID  `json:"unitId"`
+	LocationID        uuid.UUID  `json:"locationId"`
+	Title             string     `json:"title"`
+	Headcount         int32      `json:"headcount"`
+	EmploymentType    string     `json:"employmentType"`
+	Justification     string     `json:"justification"`
+	Status            string     `json:"status"`
+	RequestedBy       uuid.UUID  `json:"requestedBy"`
+	HiringManagerID   *uuid.UUID `json:"hiringManagerId"`
+	DecidedBy         *uuid.UUID `json:"decidedBy"`
+	DecidedAt         *time.Time `json:"decidedAt"`
+	DecisionNote      string     `json:"decisionNote"`
+	Version           int32      `json:"version"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	UpdatedAt         time.Time  `json:"updatedAt"`
+	Track             string     `json:"track"`
+	Line              *string    `json:"line"`
+	TargetJoinDate    *time.Time `json:"targetJoinDate"`
+	ReasonCategory    *string    `json:"reasonCategory"`
+	SubmittedAt       *time.Time `json:"submittedAt"`
+	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
 }
 
 type Role struct {

@@ -125,6 +125,20 @@ func (s *Sessions) loadGrants(c *gin.Context, userID uuid.UUID) ([]Grant, error)
 	for _, r := range rows {
 		out = append(out, Grant{Perm: r.PermissionKey, Unit: r.UnitID, Job: r.JobID, Role: r.RoleKey})
 	}
+	// Delegasi approval aktif: grant pemberi ikut berlaku dengan tanda OnBehalfOf. Dibaca ulang tiap request, jadi
+	// pencabutan atau berakhirnya periode langsung berlaku.
+	del, err := s.Q.ListDelegatedGrants(c.Request.Context(), userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range del {
+		unit := r.UnitID
+		if unit == nil && r.JobID == nil && r.DelegationUnitID != nil {
+			unit = r.DelegationUnitID // grant organisasi dipersempit ke unit delegasi
+		}
+		by := r.DelegatorUserID
+		out = append(out, Grant{Perm: r.PermissionKey, Unit: unit, Job: r.JobID, Role: r.RoleKey, OnBehalfOf: &by, OnBehalfName: r.DelegatorName})
+	}
 	return out, nil
 }
 

@@ -142,8 +142,11 @@ test.describe.serial("vertical slice karier -> recruiter", () => {
     await page.keyboard.type(PASSWORD);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/staf/);
-    // HM hanya melihat lamaran, kalender interview, dan permintaan tenaga kerja; tidak ada lowongan/workflow/admin.
-    await expect(page.getByRole("navigation", { name: "Menu back office" }).getByRole("link")).toHaveText(["Lamaran", "Kalender interview", "Permintaan tenaga kerja", "Keamanan akun"]);
+    // HM hanya melihat lamaran, kalender interview, permintaan tenaga kerja, serta antrean persetujuan dan delegasi
+    // (pemegang approvals.decide, pekerjaan 2-3); tidak ada lowongan/workflow/admin.
+    await expect(page.getByRole("navigation", { name: "Menu back office" }).getByRole("link")).toHaveText([
+      "Lamaran", "Kalender interview", "Permintaan tenaga kerja", "Persetujuan", "Delegasi", "Keamanan akun",
+    ]);
   });
 });
 

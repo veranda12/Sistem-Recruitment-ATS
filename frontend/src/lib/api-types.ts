@@ -1784,6 +1784,11 @@ export interface paths {
                         decision: "approve" | "reject";
                         comment?: string;
                         expectedVersion: number;
+                        /**
+                         * Format: uuid
+                         * @description Memutus atas nama pemberi delegasi aktif (lihat approvalCapacities di detail). Kosong = diri sendiri, atau satu-satunya delegasi bila tidak punya peran sendiri. Kuorum dihitung per orang yang diwakili.
+                         */
+                        onBehalfOf?: string | null;
                     };
                 };
             };
@@ -1797,9 +1802,26 @@ export interface paths {
                         "application/json": components["schemas"]["TransitionResult"];
                     };
                 };
-                403: components["responses"]["Error"];
-                /** @description self_approval | already_decided | not_in_approval | application_inactive */
+                /** @description approval_not_permitted (bukan penyetuju tahap ini atau tidak memegang delegasi dari onBehalfOf) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description self_approval (termasuk bila orang yang diwakili memindahkan lamaran ke tahap ini) | already_decided | not_in_approval | application_inactive */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description onBehalfOf wajib dipilih bila memegang lebih dari satu delegasi tanpa peran sendiri */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5958,6 +5980,11 @@ export interface paths {
                     "application/json": {
                         version: number;
                         note?: string;
+                        /**
+                         * Format: uuid
+                         * @description approve/reject atas nama pemberi delegasi PTK; pemohon PTK tidak pernah dapat diwakili
+                         */
+                        onBehalfOf?: string | null;
                     };
                 };
             };
@@ -5968,6 +5995,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description approval_not_permitted (tidak memegang delegasi dari onBehalfOf) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
                 };
                 /** @description invalid_status | self_approval | stale_version */
                 409: {
@@ -5989,6 +6025,218 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Antrean persetujuan (lamaran di tahap approval dan PTK diajukan)
+         * @description items = yang dapat diputuskan pengguna, termasuk atas nama pemberi delegasi (capacities). escalated = yang lewat SLA dalam scope izin approvals.escalation. Lewat SLA tidak pernah memindahkan lamaran atau mengubah status PTK (BRD 4.4).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApprovalQueue"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delegasi tempat pengguna menjadi pemberi, penerima, atau pembuat; all=true untuk pengelola delegasi berlingkup organisasi */
+        get: {
+            parameters: {
+                query?: {
+                    all?: "true";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["ApprovalDelegationItem"][];
+                            canManage: boolean;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Mendelegasikan kewenangan approval untuk periode tertentu (BRD 4.4, UAT-05)
+         * @description Tanpa delegatorUserId = mendelegasikan kewenangan sendiri (harus memegang approvals.decide dan/atau requisitions.approve sendiri sesuai scopeKind). Dengan delegatorUserId orang lain = butuh approvals.delegate_manage (organisasi, atau unit bila unitCode diisi) dan penerima bukan diri sendiri. Tanpa delegasi berantai. Maksimal 90 hari.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DelegationInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApprovalDelegation"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/delegations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mencabut delegasi (pemberi, penerima, pembuat, atau pengelola); langsung berlaku */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApprovalDelegation"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description already_revoked */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/delegate-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staf aktif (id dan nama) untuk dipilih pada formulir delegasi */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            }[];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7026,6 +7274,98 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             invalidatedAt: string | null;
+            /** Format: uuid */
+            onBehalfOfUserId?: string | null;
+            /** @description Nama orang yang diwakili bila keputusan diberikan lewat delegasi */
+            onBehalfOfName?: string | null;
+        };
+        ApprovalCapacity: {
+            /**
+             * Format: uuid
+             * @description null = diri sendiri
+             */
+            onBehalfOf: string | null;
+            name: string;
+        };
+        ApprovalQueueItem: {
+            /** @enum {string} */
+            kind: "application" | "requisition";
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @description Judul lowongan atau PTK */
+            title: string;
+            /** @description Nama kandidat (lamaran) atau pemohon (PTK) */
+            subtitle: string;
+            unitName: string;
+            stageName: string;
+            /** Format: date-time */
+            enteredAt: string;
+            /**
+             * Format: date-time
+             * @description null = PTK diajukan sebelum fitur SLA
+             */
+            dueAt: string | null;
+            slaHours: number | null;
+            /** @description Sudah tercatat lewat SLA dan dieskalasi */
+            breached: boolean;
+            capacities: components["schemas"]["ApprovalCapacity"][];
+        };
+        ApprovalQueue: {
+            items: components["schemas"]["ApprovalQueueItem"][];
+            escalated: components["schemas"]["ApprovalQueueItem"][];
+            canEscalation: boolean;
+            /** Format: date-time */
+            now: string;
+        };
+        DelegationInput: {
+            /** Format: uuid */
+            delegatorUserId?: string | null;
+            /** Format: uuid */
+            delegateUserId: string;
+            /** @enum {string} */
+            scopeKind: "all" | "application" | "requisition";
+            unitCode?: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            reason: string;
+        };
+        ApprovalDelegation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            delegatorUserId: string;
+            /** Format: uuid */
+            delegateUserId: string;
+            /** @enum {string} */
+            scopeKind: "all" | "application" | "requisition";
+            /** Format: uuid */
+            unitId: string | null;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            reason: string;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** Format: uuid */
+            revokedBy: string | null;
+            revokeReason: string;
+        };
+        ApprovalDelegationItem: components["schemas"]["ApprovalDelegation"] & {
+            delegatorName: string;
+            delegateName: string;
+            createdByName: string;
+            unitName: string | null;
+            unitCode: string | null;
+            /** @enum {string} */
+            status: "scheduled" | "active" | "expired" | "revoked";
         };
         /** @description Kategori histori lamaran (BRD 4.2), hanya informasi untuk peninjau. Dihitung dari semua lamaran kandidat; KUNING bila ada lamaran ditolak di track yang sama dalam masa cooldown (history.cooldown_months.<TRACK>, bawaan 6 bulan). Tidak mengubah status lamaran. Alasan untuk lamaran di luar scope staf hanya memuat track dan tanggal. */
         HistoryCategory: {
@@ -7085,6 +7425,10 @@ export interface components {
             snapshotAt: string;
             history: components["schemas"]["TransitionHistory"][];
             approvals: components["schemas"]["Approval"][];
+            /** @description Pengguna boleh mengirim pemberitahuan keputusan (lamaran diterima/ditolak dan izin transisi dalam scope lamaran ini) */
+            canNotifyDecision: boolean;
+            /** @description Kapasitas memutus tahap approval saat ini (diri sendiri dan/atau atas nama pemberi delegasi); kosong bila tidak berwenang */
+            approvalCapacities: components["schemas"]["ApprovalCapacity"][];
             otherApplications: {
                 /** Format: uuid */
                 id: string;
@@ -7173,6 +7517,8 @@ export interface components {
                 roles: string[];
                 quorum: number;
                 allowSelfApproval: boolean;
+                /** @description Batas keputusan sejak masuk tahap (jam kalender); 0 atau kosong = pengaturan approval.sla_hours.default (bawaan 48). Lewat SLA hanya pengingat + eskalasi */
+                slaHours?: number;
             };
         };
         WorkflowEdge: {

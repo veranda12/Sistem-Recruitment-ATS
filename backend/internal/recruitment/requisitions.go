@@ -192,8 +192,9 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 			return
 		}
 		var req struct {
-			Version int32  `json:"version"`
-			Note    string `json:"note"`
+			Version    int32      `json:"version"`
+			Note       string     `json:"note"`
+			OnBehalfOf *uuid.UUID `json:"onBehalfOf"` // approve/reject atas nama pemberi delegasi
 		}
 		if err := platform.BindJSON(c, &req); err != nil {
 			platform.Fail(c, err)
@@ -201,6 +202,7 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 		}
 		ctx := c.Request.Context()
 		var out sqlc.Requisition
+		var onBehalf *uuid.UUID
 		err = platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 			q := h.Q.WithTx(tx)
 			r, err := q.LockRequisition(ctx, id)
@@ -231,6 +233,16 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 				if r.RequestedBy == p.UserID {
 					return platform.ErrConflict("self_approval", "Anda tidak dapat menyetujui permintaan Anda sendiri.")
 				}
+				// Diri sendiri atau atas nama pemberi delegasi; pemohon PTK tidak boleh diwakili.
+				caps := approvalCapacities(p, auth.PermRequisitionsApprove, auth.Resource{Unit: r.UnitID}, nil, func(u uuid.UUID) bool { return u == r.RequestedBy })
+				if len(caps) == 0 {
+					return platform.ErrConflict("self_approval", "Pemohon PTK tidak dapat diwakili dalam persetujuan PTK-nya sendiri.")
+				}
+				capa, err := pickCapacity(caps, req.OnBehalfOf)
+				if err != nil {
+					return err
+				}
+				onBehalf = capa.OnBehalfOf
 				if action == "reject" && len(strings.TrimSpace(req.Note)) < 5 {
 					return platform.ErrValidation(map[string]string{"note": "Alasan penolakan wajib diisi."})
 				}
@@ -244,7 +256,8 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 					return platform.ErrValidation(map[string]string{"targetJoinDate": "Tanggal target masuk tidak boleh di masa lalu."})
 				}
 			}
-			out, err = q.SetRequisitionStatus(ctx, sqlc.SetRequisitionStatusParams{ID: id, Status: to, DecidedBy: &p.UserID, Note: req.Note, ExpectedVersion: req.Version})
+			out, err = q.SetRequisitionStatus(ctx, sqlc.SetRequisitionStatusParams{ID: id, Status: to, DecidedBy: &p.UserID, Note: req.Note,
+				ExpectedVersion: req.Version, DecidedOnBehalfOf: onBehalf})
 			if platform.IsNoRows(err) {
 				return platform.ErrConflict("stale_version", "Permintaan sudah diubah orang lain. Muat ulang.")
 			}
@@ -252,7 +265,8 @@ func (h *Handler) RequisitionAction(action string) gin.HandlerFunc {
 				return err
 			}
 			return platform.WriteAudit(ctx, q, platform.AuditEntry{OrgID: h.OrgID, ActorID: &p.UserID, ActorKind: "staff", Action: "requisition." + action,
-				TargetType: "requisition", TargetID: id.String(), ScopeUnit: &r.UnitID, Reason: req.Note, RequestID: platform.RequestID(c)})
+				TargetType: "requisition", TargetID: id.String(), ScopeUnit: &r.UnitID, Reason: req.Note, RequestID: platform.RequestID(c),
+				Detail: onBehalfDetail(map[string]any{}, onBehalf)})
 		})
 		if err != nil {
 			platform.Fail(c, err)

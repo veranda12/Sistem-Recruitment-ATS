@@ -36,6 +36,9 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 - *Detail lamaran* menampilkan status talent pool kandidat (setuju/tidak); status itu hanya dapat diubah kandidat.
 - *Pengaturan*: masa cooldown histori per track (`history.cooldown_months.*`, bawaan 6 bulan). Perubahan beralasan, berversi, dan dapat dijadwalkan; nilai terjadwal baru berlaku pada waktunya.
 - *Permintaan tenaga kerja*: setujui/tolak (tidak untuk permintaan sendiri).
+- *Persetujuan*: antrean lamaran dan PTK yang menunggu keputusan Anda beserta batas waktunya (SLA, bawaan 2x24 jam). PTK diputus langsung dari antrean. Tab *Tereskalasi* memuat persetujuan di unit Anda yang lewat batas waktu: hubungi penyetujunya, atau buat delegasi atas nama penyetuju yang berhalangan. Sistem tidak pernah meloloskan atau menolak otomatis.
+- *Delegasi*: saat cuti, serahkan kewenangan persetujuan Anda kepada rekan (lingkup lamaran, PTK, atau keduanya, opsional satu unit, paling lama 90 hari, wajib alasan). Penerima memutus atas nama Anda dan tercatat di audit. Cabut kapan saja; berlaku seketika.
+- *Pengaturan*: SLA persetujuan lamaran dan PTK (jam). SLA per tahap persetujuan diatur di editor workflow.
 - *Ujian*: *Buat jadwal* (paket, waktu buka/tutup, kesempatan, perangkat peserta, wajib PIN sesi), undang peserta dari lamaran di tahap Ujian (akomodasi waktu beralasan), pantau, *Rilis nilai* (memicu perpindahan tahap otomatis sesuai workflow, kecuali hasil Kraepelin yang wajib ditinjau dan dipindahkan manual; lihat *Hasil Kraepelin* di bagian Examiner). Jadwal *Wajib Laptop/PC* menyaring perangkat dari laporan browser, yang dapat dipalsukan; tetap awasi sesi penting.
 - *Battery* (menu Battery): gabungkan beberapa paket ujian (mis. Kraepelin, Ketelitian, Logika, Sikap Kerja) untuk satu track. Isi bobot dan cut-off tiap subtes serta ambang lulus battery, lalu *Terbitkan versi battery*. Tulis kunci battery pada tahap Ujian di workflow. Undang peserta ke jadwal tiap subtes seperti biasa. Setelah semua subtes dirilis dan hasil yang wajib ditinjau diberi *Nilai tinjauan*, sistem menghitung battery sekali dan memindahkan tahap sesuai workflow. Lulus bila skor gabungan berbobot mencapai ambang dan setiap subtes mencapai cut-off-nya. Tombol *Hasil* menampilkan hasil battery per kandidat.
 - *Nilai tinjauan*: di halaman hasil tes (Kraepelin, atau hasil bertanda *perlu ditinjau*), pilih Kurang/Cukup/Baik/Baik Sekali lalu simpan. Nilai ini dipakai battery; perubahan tercatat di audit dan tidak mengubah hasil battery yang sudah dihitung.
@@ -51,6 +54,7 @@ Semua kemampuan recruiter dalam unitnya, ditambah:
 
 - Melihat lamaran lowongan yang ditugaskan, mengisi *penilaian interview* bila menjadi interviewer, *Setujui / Tidak setujui* pada tahap Persetujuan (tidak dapat menyetujui lamaran yang ia pindahkan sendiri ke tahap tersebut).
 - Mengajukan *permintaan tenaga kerja*.
+- Menu *Persetujuan* memuat lamaran yang menunggu keputusan Anda. Email pengingat dikirim bila lewat batas waktu. Saat cuti, buat *Delegasi* agar rekan dapat memutus atas nama Anda; di dialog persetujuan penerima memilih *Memutus sebagai* bila memegang lebih dari satu kewenangan.
 
 ## Examiner
 

@@ -1,7 +1,9 @@
 package workflow
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 
@@ -153,7 +155,19 @@ func (h *Handler) ValidateDraft(c *gin.Context) {
 	var req struct {
 		Definition *Definition `json:"definition"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	// Body kosong = validasi draft tersimpan. Body berisi tetapi tidak dapat diurai (mis. slaHours "abc") ditolak 400,
+	// sama dengan simpan draft, supaya hasil validasi tidak menyesatkan.
+	raw, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if err := json.Unmarshal(raw, &req); err != nil {
+			platform.Fail(c, platform.ErrBadRequest("Format data tidak valid."))
+			return
+		}
+	}
 	def := req.Definition
 	if def == nil {
 		def = &Definition{}

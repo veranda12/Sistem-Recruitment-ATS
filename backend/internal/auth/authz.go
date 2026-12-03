@@ -38,6 +38,8 @@ const (
 	PermPrivacyManage       = "privacy.manage"
 	PermAnnouncementsManage = "announcements.manage"
 	PermAIInterpretation    = "ai.interpretation"
+	PermApprovalsEscalation = "approvals.escalation"
+	PermDelegationsManage   = "approvals.delegate_manage"
 )
 
 var PermissionCatalog = map[string]string{
@@ -57,14 +59,25 @@ var PermissionCatalog = map[string]string{
 	PermPrivacyManage:       "Mengekspor dan menganonimkan data kandidat, legal hold, retensi",
 	PermAnnouncementsManage: "Mengelola pengumuman resmi",
 	PermAIInterpretation:    "Meminta dan meninjau interpretasi AI hasil psikotes",
+	PermApprovalsEscalation: "Menerima eskalasi persetujuan yang lewat SLA",
+	PermDelegationsManage:   "Mengelola delegasi persetujuan atas nama pengguna lain",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.
+// OnBehalfOf terisi bila grant berasal dari delegasi approval yang sedang aktif (milik pemberi delegasi itu).
 type Grant struct {
-	Perm string
-	Unit *uuid.UUID
-	Job  *uuid.UUID
-	Role string
+	Perm         string
+	Unit         *uuid.UUID
+	Job          *uuid.UUID
+	Role         string
+	OnBehalfOf   *uuid.UUID
+	OnBehalfName string
+}
+
+// Delegator: orang yang kewenangannya sedang dipegang principal lewat delegasi.
+type Delegator struct {
+	UserID uuid.UUID `json:"userId"`
+	Name   string    `json:"name"`
 }
 
 // Resource yang diperiksa. Job opsional; bila grant terbatas pada job, resource harus menyebut job tsb.
@@ -133,7 +146,7 @@ func (p *Principal) Scope(perm string) Scope {
 
 func (s Scope) Empty() bool { return !s.OrgWide && len(s.Units) == 0 && len(s.Jobs) == 0 }
 
-// RolesFor: peran yang memberi permission perm pada resource r (dipakai guard approval).
+// RolesFor: peran yang memberi permission perm pada resource r, termasuk lewat delegasi (dipakai guard approval).
 func (p *Principal) RolesFor(perm string, r Resource) []string {
 	var out []string
 	for _, g := range p.Grants {
@@ -148,10 +161,56 @@ func (p *Principal) RolesFor(perm string, r Resource) []string {
 	return out
 }
 
+// RolesForAs: seperti RolesFor, tetapi hanya grant milik sendiri (onBehalf nil) atau hanya grant hasil delegasi
+// dari orang tersebut.
+func (p *Principal) RolesForAs(perm string, r Resource, onBehalf *uuid.UUID) []string {
+	if p == nil {
+		return nil
+	}
+	sub := Principal{}
+	for _, g := range p.Grants {
+		if sameUser(g.OnBehalfOf, onBehalf) {
+			sub.Grants = append(sub.Grants, g)
+		}
+	}
+	return sub.RolesFor(perm, r)
+}
+
+// CanAs: Can terbatas pada grant milik sendiri (onBehalf nil) atau grant delegasi dari orang tersebut.
+func (p *Principal) CanAs(perm string, r Resource, onBehalf *uuid.UUID) bool {
+	return len(p.RolesForAs(perm, r, onBehalf)) > 0
+}
+
+// Delegators: pemberi delegasi yang grant-nya memberi perm pada r (urut sesuai grant, tanpa duplikat).
+func (p *Principal) Delegators(perm string, r Resource) []Delegator {
+	var out []Delegator
+	if p == nil {
+		return out
+	}
+	for _, g := range p.Grants {
+		if g.OnBehalfOf == nil || g.Perm != perm || slices.ContainsFunc(out, func(d Delegator) bool { return d.UserID == *g.OnBehalfOf }) {
+			continue
+		}
+		single := Principal{Grants: []Grant{g}}
+		if single.Can(perm, r) {
+			out = append(out, Delegator{UserID: *g.OnBehalfOf, Name: g.OnBehalfName})
+		}
+	}
+	return out
+}
+
+func sameUser(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// Roles: peran milik sendiri (tanpa delegasi). Dipakai untuk kewajiban MFA dan tampilan profil.
 func (p *Principal) Roles() []string {
 	var out []string
 	for _, g := range p.Grants {
-		if !slices.Contains(out, g.Role) {
+		if g.OnBehalfOf == nil && !slices.Contains(out, g.Role) {
 			out = append(out, g.Role)
 		}
 	}

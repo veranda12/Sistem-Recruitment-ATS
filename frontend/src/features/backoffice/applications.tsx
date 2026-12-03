@@ -196,9 +196,10 @@ export function ApplicationDetail() {
   const { id = "" } = useParams();
   const q = useQuery<Schemas["ApplicationDetail"]>(`/applications/${id}`);
   const toast = useToast();
-  const { can } = useSession();
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState("");
+  // Kapasitas memutus approval: "" = diri sendiri, selain itu ID pemberi delegasi (keputusan atas namanya).
+  const [capacity, setCapacity] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const [revealOpen, setRevealOpen] = useState(false);
@@ -241,7 +242,12 @@ export function ApplicationDetail() {
     setErr(null);
     try {
       if (action.kind === "approve" || action.kind === "decline") {
-        await post(`/applications/${id}/approvals`, { decision: action.kind === "approve" ? "approve" : "reject", comment: reason, expectedVersion: d.version });
+        await post(`/applications/${id}/approvals`, {
+          decision: action.kind === "approve" ? "approve" : "reject",
+          comment: reason,
+          expectedVersion: d.version,
+          onBehalfOf: capacity || null,
+        });
       } else {
         await post(`/applications/${id}/transitions`, { kind: action.kind, to: action.to, reason, expectedVersion: d.version });
       }
@@ -300,6 +306,8 @@ export function ApplicationDetail() {
                   onClick={() => {
                     setErr(null);
                     setReason("");
+                    const caps = d.approvalCapacities;
+                    setCapacity(caps.some((c) => c.onBehalfOf === null) ? "" : (caps[0]?.onBehalfOf ?? ""));
                     setAction(a);
                   }}
                 >
@@ -310,7 +318,7 @@ export function ApplicationDetail() {
           ) : (
             <div className="mb-6">
               <p className="text-ink-2">{d.status === "active" ? "Tidak ada tindakan yang tersedia untuk peran Anda pada tahap ini." : "Lamaran sudah tidak aktif."}</p>
-              {(d.status === "hired" || d.status === "rejected") && can("applications.transition") ? (
+              {d.canNotifyDecision ? (
                 d.decisionNotifiedAt ? (
                   <p className="mt-2 text-sm text-success">Pemberitahuan keputusan sudah dikirim {fmtDateTime(d.decisionNotifiedAt)}.</p>
                 ) : (
@@ -474,7 +482,9 @@ export function ApplicationDetail() {
                   <ul className="text-[15px]">
                     {d.approvals.map((a) => (
                       <li key={a.id}>
-                        {a.approverName}: {a.decision === "approve" ? "Setuju" : "Tidak setuju"} · {fmtDateTime(a.createdAt)}
+                        {a.approverName}
+                        {a.onBehalfOfName ? ` (atas nama ${a.onBehalfOfName})` : ""}: {a.decision === "approve" ? "Setuju" : "Tidak setuju"} ·{" "}
+                        {fmtDateTime(a.createdAt)}
                         {a.invalidatedAt ? " (tidak berlaku)" : ""}
                       </li>
                     ))}
@@ -492,6 +502,23 @@ export function ApplicationDetail() {
           >
             {err ? (
               <Alert tone="danger" title={err.message} action={err.code === "stale_version" ? <Button onClick={() => { setAction(null); q.reload(); }}>Muat ulang</Button> : null} />
+            ) : null}
+            {(action?.kind === "approve" || action?.kind === "decline") && d.approvalCapacities.length > 1 ? (
+              <Field label="Memutus sebagai" error={err?.fieldErrors.onBehalfOf}>
+                {({ id: fid }) => (
+                  <Select id={fid} value={capacity} onChange={(e) => setCapacity(e.target.value)}>
+                    {d.approvalCapacities.map((c) => (
+                      <option key={c.onBehalfOf ?? "self"} value={c.onBehalfOf ?? ""}>
+                        {c.onBehalfOf ? `Atas nama ${c.name} (delegasi)` : `Diri sendiri (${c.name})`}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            ) : (action?.kind === "approve" || action?.kind === "decline") && d.approvalCapacities[0]?.onBehalfOf ? (
+              <p className="mb-3 text-[15px]">
+                Anda memutus atas nama <span className="font-semibold">{d.approvalCapacities[0].name}</span> berdasarkan delegasi yang aktif.
+              </p>
             ) : null}
             <Field label={action?.kind === "reject" ? "Alasan penolakan" : "Catatan"} required={action?.kind === "reject"} error={err?.fieldErrors.reason}>
               {({ id: fid, invalid }) => <Textarea id={fid} invalid={invalid} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />}

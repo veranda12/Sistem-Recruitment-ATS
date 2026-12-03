@@ -39,7 +39,13 @@ type ApprovalPolicy struct {
 	Roles             []string `json:"roles"`
 	Quorum            int      `json:"quorum"`
 	AllowSelfApproval bool     `json:"allowSelfApproval"`
+	// SLAHours: batas waktu keputusan sejak lamaran masuk tahap ini (jam kalender). 0 = pengaturan
+	// approval.sla_hours.default. Lewat SLA hanya memicu pengingat dan eskalasi, tidak pernah memindahkan lamaran.
+	SLAHours int `json:"slaHours,omitempty"`
 }
+
+// MaxSLAHours: batas atas SLA tahap persetujuan (30 hari).
+const MaxSLAHours = 720
 
 type Edge struct {
 	ID      string `json:"id"`
@@ -150,6 +156,9 @@ func Validate(d Definition) []Issue {
 				add(p+".approval", "approval_roles_empty", "Tahap persetujuan wajib menyebut peran penyetuju.")
 			} else if s.Approval.Quorum < 1 || s.Approval.Quorum > 10 {
 				add(p+".approval.quorum", "approval_quorum", "Kuorum persetujuan harus 1 sampai 10.")
+			}
+			if s.Approval != nil && (s.Approval.SLAHours < 0 || s.Approval.SLAHours > MaxSLAHours) {
+				add(p+".approval.slaHours", "approval_sla", "SLA persetujuan harus 1 sampai 720 jam, atau kosong untuk memakai bawaan.")
 			}
 		}
 		if s.Type == "assessment" && s.AssessmentKey == "" {

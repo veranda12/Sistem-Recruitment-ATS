@@ -575,10 +575,17 @@ paths:
                 decision: { type: string, enum: [approve, reject] }
                 comment: { type: string, maxLength: 2000 }
                 expectedVersion: { type: integer }
+                onBehalfOf:
+                  type: [string, "null"]
+                  format: uuid
+                  description: >-
+                    Memutus atas nama pemberi delegasi aktif (lihat approvalCapacities di detail). Kosong = diri sendiri, atau
+                    satu-satunya delegasi bila tidak punya peran sendiri. Kuorum dihitung per orang yang diwakili.
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TransitionResult" } } } }
-        "403": { $ref: "#/components/responses/Error" }
-        "409": { description: self_approval | already_decided | not_in_approval | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "403": { description: approval_not_permitted (bukan penyetuju tahap ini atau tidak memegang delegasi dari onBehalfOf), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "409": { description: self_approval (termasuk bila orang yang diwakili memindahkan lamaran ke tahap ini) | already_decided | not_in_approval | application_inactive, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { description: onBehalfOf wajib dipilih bila memegang lebih dari satu delegasi tanpa peran sendiri, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /applications/{id}/reveal-identity:
     post:
       tags: [staf]
@@ -2066,11 +2073,92 @@ paths:
         - { $ref: "#/components/parameters/CSRF" }
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer }, note: { type: string } } } } }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
+                note: { type: string }
+                onBehalfOf: { type: [string, "null"], format: uuid, description: approve/reject atas nama pemberi delegasi PTK; pemohon PTK tidak pernah dapat diwakili }
       responses:
         "200": { description: OK }
+        "403": { description: approval_not_permitted (tidak memegang delegasi dari onBehalfOf), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "409": { description: invalid_status | self_approval | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { description: targetJoinDate sudah lewat saat submit, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /approvals/queue:
+    get:
+      tags: [staf]
+      summary: Antrean persetujuan (lamaran di tahap approval dan PTK diajukan)
+      description: >-
+        items = yang dapat diputuskan pengguna, termasuk atas nama pemberi delegasi (capacities). escalated = yang lewat SLA dalam
+        scope izin approvals.escalation. Lewat SLA tidak pernah memindahkan lamaran atau mengubah status PTK (BRD 4.4).
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ApprovalQueue" } } } }
+  /approvals/delegations:
+    get:
+      tags: [staf]
+      summary: Delegasi tempat pengguna menjadi pemberi, penerima, atau pembuat; all=true untuk pengelola delegasi berlingkup organisasi
+      parameters:
+        - { name: all, in: query, schema: { type: string, enum: ["true"] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, canManage]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ApprovalDelegationItem" } }
+                  canManage: { type: boolean }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Mendelegasikan kewenangan approval untuk periode tertentu (BRD 4.4, UAT-05)
+      description: >-
+        Tanpa delegatorUserId = mendelegasikan kewenangan sendiri (harus memegang approvals.decide dan/atau requisitions.approve sendiri
+        sesuai scopeKind). Dengan delegatorUserId orang lain = butuh approvals.delegate_manage (organisasi, atau unit bila unitCode
+        diisi) dan penerima bukan diri sendiri. Tanpa delegasi berantai. Maksimal 90 hari.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DelegationInput" } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/ApprovalDelegation" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /approvals/delegations/{id}/revoke:
+    post:
+      tags: [staf]
+      summary: Mencabut delegasi (pemberi, penerima, pembuat, atau pengelola); langsung berlaku
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ApprovalDelegation" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: already_revoked, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /approvals/delegate-candidates:
+    get:
+      tags: [staf]
+      summary: Staf aktif (id dan nama) untuk dipilih pada formulir delegasi
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, required: [id, displayName], properties: { id: { type: string, format: uuid }, displayName: { type: string } } }
+        "403": { $ref: "#/components/responses/Error" }
 components:
   parameters:
     Slug: { name: slug, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{3,120}$" } }
@@ -3055,6 +3143,78 @@ components:
         approverName: { type: string }
         createdAt: { type: string, format: date-time }
         invalidatedAt: { type: [string, "null"], format: date-time }
+        onBehalfOfUserId: { type: [string, "null"], format: uuid }
+        onBehalfOfName: { type: [string, "null"], description: Nama orang yang diwakili bila keputusan diberikan lewat delegasi }
+    ApprovalCapacity:
+      type: object
+      required: [onBehalfOf, name]
+      properties:
+        onBehalfOf: { type: [string, "null"], format: uuid, description: null = diri sendiri }
+        name: { type: string }
+    ApprovalQueueItem:
+      type: object
+      required: [kind, id, version, title, subtitle, unitName, stageName, enteredAt, dueAt, slaHours, breached, capacities]
+      properties:
+        kind: { type: string, enum: [application, requisition] }
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        title: { type: string, description: Judul lowongan atau PTK }
+        subtitle: { type: string, description: Nama kandidat (lamaran) atau pemohon (PTK) }
+        unitName: { type: string }
+        stageName: { type: string }
+        enteredAt: { type: string, format: date-time }
+        dueAt: { type: [string, "null"], format: date-time, description: null = PTK diajukan sebelum fitur SLA }
+        slaHours: { type: [integer, "null"] }
+        breached: { type: boolean, description: Sudah tercatat lewat SLA dan dieskalasi }
+        capacities: { type: array, items: { $ref: "#/components/schemas/ApprovalCapacity" } }
+    ApprovalQueue:
+      type: object
+      required: [items, escalated, canEscalation, now]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ApprovalQueueItem" } }
+        escalated: { type: array, items: { $ref: "#/components/schemas/ApprovalQueueItem" } }
+        canEscalation: { type: boolean }
+        now: { type: string, format: date-time }
+    DelegationInput:
+      type: object
+      required: [delegateUserId, scopeKind, startsAt, endsAt, reason]
+      properties:
+        delegatorUserId: { type: [string, "null"], format: uuid }
+        delegateUserId: { type: string, format: uuid }
+        scopeKind: { type: string, enum: [all, application, requisition] }
+        unitCode: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        reason: { type: string, minLength: 5, maxLength: 500 }
+    ApprovalDelegation:
+      type: object
+      required: [id, delegatorUserId, delegateUserId, scopeKind, unitId, startsAt, endsAt, reason, createdBy, createdAt, revokedAt, revokedBy, revokeReason]
+      properties:
+        id: { type: string, format: uuid }
+        delegatorUserId: { type: string, format: uuid }
+        delegateUserId: { type: string, format: uuid }
+        scopeKind: { type: string, enum: [all, application, requisition] }
+        unitId: { type: [string, "null"], format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        reason: { type: string }
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        revokedAt: { type: [string, "null"], format: date-time }
+        revokedBy: { type: [string, "null"], format: uuid }
+        revokeReason: { type: string }
+    ApprovalDelegationItem:
+      allOf:
+        - { $ref: "#/components/schemas/ApprovalDelegation" }
+        - type: object
+          required: [delegatorName, delegateName, createdByName, unitName, unitCode, status]
+          properties:
+            delegatorName: { type: string }
+            delegateName: { type: string }
+            createdByName: { type: string }
+            unitName: { type: [string, "null"] }
+            unitCode: { type: [string, "null"] }
+            status: { type: string, enum: [scheduled, active, expired, revoked] }
     HistoryCategory:
       type: object
       description: >-
@@ -3083,7 +3243,7 @@ components:
               stage: { type: string }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision]
       properties:
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
@@ -3113,6 +3273,11 @@ components:
         snapshotAt: { type: string, format: date-time }
         history: { type: array, items: { $ref: "#/components/schemas/TransitionHistory" } }
         approvals: { type: array, items: { $ref: "#/components/schemas/Approval" } }
+        canNotifyDecision: { type: boolean, description: Pengguna boleh mengirim pemberitahuan keputusan (lamaran diterima/ditolak dan izin transisi dalam scope lamaran ini) }
+        approvalCapacities:
+          type: array
+          description: Kapasitas memutus tahap approval saat ini (diri sendiri dan/atau atas nama pemberi delegasi); kosong bila tidak berwenang
+          items: { $ref: "#/components/schemas/ApprovalCapacity" }
         otherApplications:
           type: array
           items:
@@ -3211,6 +3376,7 @@ components:
             roles: { type: array, items: { type: string } }
             quorum: { type: integer, minimum: 1, maximum: 10 }
             allowSelfApproval: { type: boolean }
+            slaHours: { type: integer, minimum: 0, maximum: 720, description: "Batas keputusan sejak masuk tahap (jam kalender); 0 atau kosong = pengaturan approval.sla_hours.default (bawaan 48). Lewat SLA hanya pengingat + eskalasi" }
     WorkflowEdge:
       type: object
       required: [id, from, to, order, trigger, label]

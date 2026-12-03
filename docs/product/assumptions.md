@@ -39,6 +39,9 @@ Integrasi Dukcapil, SSO perusahaan, WhatsApp, proctoring video, dan keputusan hi
 | Pengumuman resmi | Teks polos; sasaran semua/track/lowongan; tanpa batas akhir bila kosong; tampil di portal (dan halaman lowongan/akun untuk sasaran lowongan), tidak dikirim lewat email/WhatsApp; HR Admin unit mana pun boleh membuat pengumuman umum/track | HR |
 | Teks persetujuan talent pool | Sementara `2026-11-v1` (lihat `privacy.md`); pemanfaatan talent pool oleh staf belum tersedia | HR + Legal |
 | Definisi laporan MPP | Time-to-fill = hari kalender dari persetujuan PTK ke hire yang mengisi kursi terakhir (bukan hire terakhir bila melebihi headcount); terpenuhi dibatasi 100 %; PTK dihitung menurut tanggal persetujuan | HR |
+| SLA persetujuan (BRD 4.4) | Jam kalender, bukan hari kerja (belum ada kalender libur); lamaran 48 jam bawaan (`approval.sla_hours.default`, dapat ditimpa per tahap workflow), PTK 48 jam (`approval.sla_hours.requisition`); Kuning 48 / Merah 72 menyusul bersama antrean Need Review (pekerjaan 2-2) | HR |
+| Pengingat dan eskalasi | Sekali per entri tahap saat lewat SLA (tanpa pengingat berulang); eskalasi ke pemegang `approvals.escalation` di scope (seed: HR Admin unit dan Super Admin); penerima eskalasi tidak otomatis berhak memutus | HR |
+| Delegasi approval | Maksimal 90 hari; lingkup lamaran, PTK, atau keduanya, opsional per unit; penerima ikut mendapat hak baca lamaran/PTK pemberi selama periode (tanpa buka NIK) | HR + Legal |
 | Kategori Merah (eks-karyawan) | Belum tersedia: butuh data disiplin eks-karyawan dan integrasi HRIS | HR + Legal |
 
 ## Organisasi fiktif seed

@@ -16,7 +16,7 @@ const createRequisition = `-- name: CreateRequisition :one
 INSERT INTO requisitions (org_id, unit_id, location_id, title, headcount, employment_type, justification, requested_by, hiring_manager_id,
                           track, line, target_join_date, reason_category)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category
+RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of
 `
 
 type CreateRequisitionParams struct {
@@ -74,12 +74,14 @@ func (q *Queries) CreateRequisition(ctx context.Context, arg CreateRequisitionPa
 		&i.Line,
 		&i.TargetJoinDate,
 		&i.ReasonCategory,
+		&i.SubmittedAt,
+		&i.DecidedOnBehalfOf,
 	)
 	return i, err
 }
 
 const listRequisitions = `-- name: ListRequisitions :many
-SELECT r.id, r.org_id, r.unit_id, r.location_id, r.title, r.headcount, r.employment_type, r.justification, r.status, r.requested_by, r.hiring_manager_id, r.decided_by, r.decided_at, r.decision_note, r.version, r.created_at, r.updated_at, r.track, r.line, r.target_join_date, r.reason_category, u.name AS unit_name, l.name AS location_name, rq.display_name AS requested_by_name, hm.display_name AS hiring_manager_name
+SELECT r.id, r.org_id, r.unit_id, r.location_id, r.title, r.headcount, r.employment_type, r.justification, r.status, r.requested_by, r.hiring_manager_id, r.decided_by, r.decided_at, r.decision_note, r.version, r.created_at, r.updated_at, r.track, r.line, r.target_join_date, r.reason_category, r.submitted_at, r.decided_on_behalf_of, u.name AS unit_name, l.name AS location_name, rq.display_name AS requested_by_name, hm.display_name AS hiring_manager_name
 FROM requisitions r
 JOIN units u ON u.id = r.unit_id
 JOIN locations l ON l.id = r.location_id
@@ -122,6 +124,8 @@ type ListRequisitionsRow struct {
 	Line              *string    `json:"line"`
 	TargetJoinDate    *time.Time `json:"targetJoinDate"`
 	ReasonCategory    *string    `json:"reasonCategory"`
+	SubmittedAt       *time.Time `json:"submittedAt"`
+	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
 	UnitName          string     `json:"unitName"`
 	LocationName      string     `json:"locationName"`
 	RequestedByName   string     `json:"requestedByName"`
@@ -167,6 +171,8 @@ func (q *Queries) ListRequisitions(ctx context.Context, arg ListRequisitionsPara
 			&i.Line,
 			&i.TargetJoinDate,
 			&i.ReasonCategory,
+			&i.SubmittedAt,
+			&i.DecidedOnBehalfOf,
 			&i.UnitName,
 			&i.LocationName,
 			&i.RequestedByName,
@@ -183,7 +189,7 @@ func (q *Queries) ListRequisitions(ctx context.Context, arg ListRequisitionsPara
 }
 
 const lockRequisition = `-- name: LockRequisition :one
-SELECT id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category FROM requisitions WHERE id = $1 FOR UPDATE
+SELECT id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of FROM requisitions WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockRequisition(ctx context.Context, id uuid.UUID) (Requisition, error) {
@@ -211,6 +217,8 @@ func (q *Queries) LockRequisition(ctx context.Context, id uuid.UUID) (Requisitio
 		&i.Line,
 		&i.TargetJoinDate,
 		&i.ReasonCategory,
+		&i.SubmittedAt,
+		&i.DecidedOnBehalfOf,
 	)
 	return i, err
 }
@@ -218,23 +226,27 @@ func (q *Queries) LockRequisition(ctx context.Context, id uuid.UUID) (Requisitio
 const setRequisitionStatus = `-- name: SetRequisitionStatus :one
 UPDATE requisitions SET status = $1, decided_by = CASE WHEN $1 IN ('approved', 'rejected') THEN $2 ELSE decided_by END,
        decided_at = CASE WHEN $1 IN ('approved', 'rejected') THEN now() ELSE decided_at END,
-       decision_note = $3, version = version + 1, updated_at = now()
-WHERE id = $4 AND version = $5
-RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category
+       decided_on_behalf_of = CASE WHEN $1 IN ('approved', 'rejected') THEN $3::uuid ELSE decided_on_behalf_of END,
+       submitted_at = CASE WHEN $1 = 'submitted' THEN now() ELSE submitted_at END,
+       decision_note = $4, version = version + 1, updated_at = now()
+WHERE id = $5 AND version = $6
+RETURNING id, org_id, unit_id, location_id, title, headcount, employment_type, justification, status, requested_by, hiring_manager_id, decided_by, decided_at, decision_note, version, created_at, updated_at, track, line, target_join_date, reason_category, submitted_at, decided_on_behalf_of
 `
 
 type SetRequisitionStatusParams struct {
-	Status          string     `json:"status"`
-	DecidedBy       *uuid.UUID `json:"decidedBy"`
-	Note            string     `json:"note"`
-	ID              uuid.UUID  `json:"id"`
-	ExpectedVersion int32      `json:"expectedVersion"`
+	Status            string     `json:"status"`
+	DecidedBy         *uuid.UUID `json:"decidedBy"`
+	DecidedOnBehalfOf *uuid.UUID `json:"decidedOnBehalfOf"`
+	Note              string     `json:"note"`
+	ID                uuid.UUID  `json:"id"`
+	ExpectedVersion   int32      `json:"expectedVersion"`
 }
 
 func (q *Queries) SetRequisitionStatus(ctx context.Context, arg SetRequisitionStatusParams) (Requisition, error) {
 	row := q.db.QueryRow(ctx, setRequisitionStatus,
 		arg.Status,
 		arg.DecidedBy,
+		arg.DecidedOnBehalfOf,
 		arg.Note,
 		arg.ID,
 		arg.ExpectedVersion,
@@ -262,6 +274,8 @@ func (q *Queries) SetRequisitionStatus(ctx context.Context, arg SetRequisitionSt
 		&i.Line,
 		&i.TargetJoinDate,
 		&i.ReasonCategory,
+		&i.SubmittedAt,
+		&i.DecidedOnBehalfOf,
 	)
 	return i, err
 }
