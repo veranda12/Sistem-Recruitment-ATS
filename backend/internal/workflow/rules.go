@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"ats/internal/platform"
 )
 
 // Rule adalah AST deklaratif. Node gabungan memakai All/Any; node daun memakai Field/Op/Value.
@@ -28,7 +30,7 @@ type fieldSpec struct {
 	Triggers []string `json:"triggers,omitempty"`
 }
 
-// Tipe fakta: string = kode tetap (Values wajib), ordinal = kode tetap berurutan (Values dari rendah ke tinggi),
+// Tipe fakta: string = kode tetap (Values, atau pola kode track bila Values kosong), ordinal = kode tetap berurutan (Values dari rendah ke tinggi),
 // text = teks bebas dari profil (dibandingkan tanpa membedakan huruf besar/kecil dan spasi berlebih).
 
 // EducationLevels: urutan jenjang untuk fakta education.level. D4 setara S1 (sama dengan syarat pendidikan lowongan).
@@ -36,12 +38,14 @@ var EducationLevels = []string{"SMA_SMK", "D3", "S1_D4", "S2", "S3"}
 
 // Fields adalah allowlist field fakta yang boleh dipakai rule.
 var Fields = map[string]fieldSpec{
-	"assessment.score":            {Type: "number", Label: "Nilai ujian", Triggers: []string{"event"}},
-	"assessment.status":           {Type: "string", Values: []string{"pending", "graded", "released"}, Label: "Status hasil ujian", Triggers: []string{"event"}},
-	"assessment.passed":           {Type: "bool", Label: "Lulus passing grade", Triggers: []string{"event"}},
-	"assessment.pending_manual":   {Type: "bool", Label: "Menunggu penilaian manual", Triggers: []string{"event"}},
-	"approval.outcome":            {Type: "string", Values: []string{"approved", "rejected"}, Label: "Hasil persetujuan", Triggers: []string{"approval"}},
-	"job.track":                   {Type: "string", Values: []string{"OPERATOR", "STAFF", "MT_S1_D4"}, Label: "Track lowongan"},
+	"assessment.score":          {Type: "number", Label: "Nilai ujian", Triggers: []string{"event"}},
+	"assessment.status":         {Type: "string", Values: []string{"pending", "graded", "released"}, Label: "Status hasil ujian", Triggers: []string{"event"}},
+	"assessment.passed":         {Type: "bool", Label: "Lulus passing grade", Triggers: []string{"event"}},
+	"assessment.pending_manual": {Type: "bool", Label: "Menunggu penilaian manual", Triggers: []string{"event"}},
+	"approval.outcome":          {Type: "string", Values: []string{"approved", "rejected"}, Label: "Hasil persetujuan", Triggers: []string{"approval"}},
+	// Track = master data organisasi (2-9): Values diisi handler katalog dari tabel tracks; validasi definisi
+	// hanya memeriksa pola kode supaya track yang ditambah admin dapat dipakai tanpa rilis baru.
+	"job.track":                   {Type: "string", Label: "Track lowongan"},
 	"education.level":             {Type: "ordinal", Values: EducationLevels, Label: "Jenjang pendidikan tertinggi", Personal: true},
 	"education.gpa":               {Type: "number", Label: "IPK jenjang tertinggi", Personal: true},
 	"education.major":             {Type: "text", Label: "Jurusan jenjang tertinggi", Personal: true},
@@ -142,6 +146,9 @@ func valueMatches(spec fieldSpec, op string, v any) bool {
 			if spec.Type == "text" {
 				n := NormalizeText(str)
 				return n != "" && len([]rune(n)) <= maxTextValue
+			}
+			if spec.Type == "string" && len(spec.Values) == 0 {
+				return platform.TrackCodePattern.MatchString(str)
 			}
 			return slices.Contains(spec.Values, str)
 		}

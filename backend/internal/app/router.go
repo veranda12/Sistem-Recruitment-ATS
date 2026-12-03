@@ -103,6 +103,7 @@ func NewRouter(d Deps) *gin.Engine {
 	api.GET("/jobs", interactive, rec.ListPublicJobs)
 	api.GET("/jobs/:slug", interactive, rec.GetPublicJob)
 	api.GET("/announcements", interactive, rec.ListPublicAnnouncements)
+	api.GET("/tracks", interactive, adm.PublicTracks)
 
 	a := api.Group("/auth", interactive)
 	a.GET("/session", authH.Session)
@@ -364,6 +365,9 @@ func NewRouter(d Deps) *gin.Engine {
 	admin.GET("/settings/:key/history", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SettingHistory)
 	admin.GET("/organization", auth.RequireAnyPerm(auth.PermSettingsManage), adm.GetOrganization)
 	admin.PUT("/organization", auth.RequireAnyPerm(auth.PermSettingsManage), adm.PutOrganization)
+	admin.GET("/tracks", auth.RequireAnyPerm(auth.PermSettingsManage), adm.ListTracks)
+	admin.POST("/tracks", auth.RequireAnyPerm(auth.PermSettingsManage), adm.CreateTrack)
+	admin.PUT("/tracks/:code", auth.RequireAnyPerm(auth.PermSettingsManage), adm.UpdateTrack)
 	admin.POST("/units/:id/active", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SetMasterActive("unit"))
 	admin.POST("/locations/:id/active", auth.RequireAnyPerm(auth.PermSettingsManage), adm.SetMasterActive("location"))
 	admin.GET("/privacy/candidates", auth.RequireAnyPerm(auth.PermPrivacyManage), priv.Find)

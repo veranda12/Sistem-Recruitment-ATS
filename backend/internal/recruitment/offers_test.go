@@ -14,7 +14,7 @@ func TestValidateContractTemplate(t *testing.T) {
 	}
 	cases := []struct{ name, kind, track, body, field, want string }{
 		{"jenis tak dikenal", "kontrak", "", pkwtOK, "kind", "Pilih jenis"},
-		{"track tak dikenal", "pkwt", "DIREKSI", pkwtOK, "track", "Track tidak dikenal"},
+		{"track tak dikenal", "pkwt", "direksi", pkwtOK, "track", "Track tidak dikenal"},
 		{"placeholder tak dikenal", "pkwt", "", pkwtOK + " {{gaji}}", "body", "{{gaji}} tidak dikenal"},
 		{"wajib hilang", "pkwt", "", strings.Replace(pkwtOK, "{{nik}}", "", 1), "body", "{{nik}} wajib"},
 		{"pkwtt tanpa lama kontrak", "pkwtt", "", pkwtOK, "body", "tidak berlaku untuk PKWTT"},

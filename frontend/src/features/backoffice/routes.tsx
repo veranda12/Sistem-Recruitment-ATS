@@ -8,6 +8,7 @@ import { CalendarPage } from "./calendar";
 import { TemplatesPage } from "./templates";
 import { PrivacyPage } from "./privacy";
 import { AuditPage, CommsPage, SettingsPage, UsersPage } from "./admin";
+import { TracksPage } from "./tracks";
 import { BanksPage } from "./banks";
 import { EssayGrading, ScheduleMonitor, SchedulesPage } from "./exams";
 import { PsikotesResultPage } from "./psikotesResult";
@@ -51,6 +52,7 @@ const items: NavItem[] = [
   { to: "/staf/laporan", label: "Laporan", perm: "reports.read" },
   { to: "/staf/pengguna", label: "Pengguna", perm: "users.manage" },
   { to: "/staf/pengaturan", label: "Pengaturan", perm: "settings.manage" },
+  { to: "/staf/track", label: "Track rekrutmen", perm: "settings.manage" },
   { to: "/staf/komunikasi", label: "Komunikasi", perm: "settings.manage" },
   { to: "/staf/template-pesan", label: "Template pesan", perm: "settings.manage" },
   { to: "/staf/privasi", label: "Privasi data", perm: "privacy.manage" },
@@ -154,6 +156,7 @@ export default function BackofficeRoutes() {
             <Route path="laporan" element={<ReportsPage />} />
             <Route path="pengguna" element={<UsersPage />} />
             <Route path="pengaturan" element={<SettingsPage />} />
+            <Route path="track" element={<TracksPage />} />
             <Route path="komunikasi" element={<CommsPage />} />
             <Route path="audit" element={<AuditPage />} />
           </Routes>

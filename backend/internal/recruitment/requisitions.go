@@ -60,7 +60,6 @@ func (h *Handler) ListRequisitions(c *gin.Context) {
 }
 
 // Track rekrutmen (BRD Bab 3.1): nilai tetap untuk requisition, lowongan, dan filter daftar.
-var tracks = []string{"OPERATOR", "STAFF", "MT_S1_D4"}
 
 // Alasan permintaan tenaga kerja (BRD Bab 3.2).
 var reasonCategories = []string{"penambahan", "penggantian", "proyek_baru"}
@@ -103,8 +102,11 @@ func (h *Handler) CreateRequisition(c *gin.Context) {
 	if len(req.Justification) > 4000 {
 		f["justification"] = "Alasan maksimal 4000 karakter."
 	}
-	if !slices.Contains(tracks, req.Track) {
-		f["track"] = "Pilih track: OPERATOR, STAFF, atau MT_S1_D4."
+	if ok, err := trackOK(c.Request.Context(), h.Q, h.OrgID, req.Track, true); err != nil {
+		platform.Fail(c, err)
+		return
+	} else if !ok {
+		f["track"] = msgTrackPick
 	}
 	if !slices.Contains(reasonCategories, req.ReasonCategory) {
 		f["reasonCategory"] = "Pilih alasan: penambahan, penggantian, atau proyek_baru."

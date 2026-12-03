@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, post, put, type Schemas } from "../../lib/api";
-import { fmtDateTime, trackLabel } from "../../lib/format";
+import { fmtDateTime } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useQuery } from "../../lib/useQuery";
 import {
   Alert,
@@ -39,15 +40,16 @@ const toLocal = (iso: string | null | undefined) => {
 };
 const toIso = (v: string) => (v ? new Date(v).toISOString() : null);
 
-function targetText(a: Ann): string {
+function targetText(a: Ann, label: (c: string | null) => string): string {
   if (a.targetType === "track")
-    return `Track ${trackLabel[a.targetTrack ?? ""] ?? a.targetTrack}`;
+    return `Track ${label(a.targetTrack)}`;
   if (a.targetType === "job") return `Lowongan ${a.jobTitle ?? ""}`;
   return "Semua pengunjung portal";
 }
 
 /** Pengumuman resmi (BRD 2.1): draft, terbit, tarik. Isi teks polos; tidak ada hapus permanen. */
 export function AnnouncementsPage() {
+  const tracks = useTracks();
   const q = useQuery<{ items: Ann[] }>("/staff/announcements");
   const [edit, setEdit] = useState<Ann | "new" | null>(null);
   const [withdraw, setWithdraw] = useState<Ann | null>(null);
@@ -113,7 +115,7 @@ export function AnnouncementsPage() {
                   </Badge>
                 </div>
                 <p className="text-sm text-ink-2">
-                  {targetText(a)} · Tampil {fmtDateTime(a.visibleFrom)}
+                  {targetText(a, tracks.label)} · Tampil {fmtDateTime(a.visibleFrom)}
                   {a.visibleUntil
                     ? ` sampai ${fmtDateTime(a.visibleUntil)}`
                     : ", tanpa batas akhir"}
@@ -186,7 +188,7 @@ export function AnnouncementsPage() {
           open
           onOpenChange={(o) => !o && setPub(null)}
           title={`Terbitkan ${pub.title}`}
-          description={`Pengumuman tampil untuk sasaran: ${targetText(pub)}, mulai ${fmtDateTime(pub.visibleFrom)}.`}
+          description={`Pengumuman tampil untuk sasaran: ${targetText(pub, tracks.label)}, mulai ${fmtDateTime(pub.visibleFrom)}.`}
         >
           {err ? <Alert tone="danger">{err.message}</Alert> : null}
           <label className="flex items-start gap-3">
@@ -238,6 +240,7 @@ function AnnouncementDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const tracks = useTracks();
   const jobs = useQuery<{ items: Schemas["StaffJob"][] }>("/staff/jobs");
   const toast = useToast();
   const [f, setF] = useState({
@@ -363,9 +366,9 @@ function AnnouncementDialog({
                   onChange={(e) => set("targetTrack", e.target.value)}
                 >
                   <option value="">Pilih track</option>
-                  {Object.entries(trackLabel).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
+                  {tracks.active.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.name}
                     </option>
                   ))}
                 </Select>

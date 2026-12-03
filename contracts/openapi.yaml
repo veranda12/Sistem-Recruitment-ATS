@@ -74,6 +74,17 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PublicJobDetail" }
         "404": { $ref: "#/components/responses/Error" }
+  /tracks:
+    get:
+      tags: [publik]
+      summary: Track rekrutmen organisasi (master data, urut sortOrder), termasuk nonaktif untuk label data lama
+      description: Hanya track aktif yang boleh dipilih untuk PTK, lowongan, workflow, pengumuman, dan template baru. Filter menerima track nonaktif.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/TrackPublic" } } } }
   /announcements:
     get:
       tags: [publik]
@@ -465,9 +476,10 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/JobInput" } } }
       description: >-
-        Workflow harus sesuai track lowongan. Workflow ber-track hanya untuk track yang sama; lowongan MT_S1_D4 wajib
-        memakai workflow track MT; workflow umum (tanpa track) boleh untuk OPERATOR dan STAFF. Pelanggaran memberi 422
-        dengan fieldErrors.workflowKey, diperiksa setelah track diwarisi dari permintaan tenaga kerja.
+        Track harus aktif di master (GET /tracks). Workflow harus sesuai track lowongan: workflow ber-track hanya untuk track
+        yang sama; track dengan requiresTrackWorkflow (bawaan MT_S1_D4) wajib memakai workflow khusus track itu; workflow umum
+        (tanpa track) boleh untuk track lain. Pelanggaran memberi 422 dengan fieldErrors.workflowKey, diperiksa setelah track
+        diwarisi dari permintaan tenaga kerja. minEducation track (bawaan MT_S1_D4 = S1_D4) wajib dipenuhi (fieldErrors.minEducation).
       responses:
         "201": { description: Dibuat sebagai draft }
         "403": { $ref: "#/components/responses/Error" }
@@ -2291,6 +2303,43 @@ paths:
                         toName: { type: string }
                         problem: { type: string }
                         warnings: { type: array, items: { type: string } }
+        "422": { $ref: "#/components/responses/Error" }
+  /admin/tracks:
+    get:
+      tags: [staf]
+      summary: Master track lengkap dengan jumlah pemakaian (settings.manage)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/TrackAdmin" } } } }
+    post:
+      tags: [staf]
+      summary: Tambah track (settings.manage); kode tidak dapat diubah sesudahnya dan track tidak dapat dihapus
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TrackInput" } } }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/TrackRecord" } } } }
+        "409": { description: track_exists, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /admin/tracks/{code}:
+    put:
+      tags: [staf]
+      summary: Ubah atribut atau status aktif track (settings.manage); aturan pendidikan dan workflow berlaku untuk lowongan baru
+      description: Field code di body diabaikan (kode dari path). requiresTrackWorkflow hanya boleh dinyalakan bila sudah ada workflow khusus track itu.
+      parameters:
+        - { name: code, in: path, required: true, schema: { $ref: "#/components/schemas/Track" } }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TrackInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TrackRecord" } } } }
+        "404": { description: Track tidak ada, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { $ref: "#/components/responses/Error" }
   /admin/roles:
     post:
@@ -4311,7 +4360,57 @@ components:
             details: {}
     EmploymentType: { type: string, enum: [full_time, contract, internship, part_time] }
     ApplicationStatus: { type: string, enum: [active, withdrawn, rejected, hired] }
-    Track: { type: string, enum: [OPERATOR, STAFF, MT_S1_D4] }
+    Track:
+      type: string
+      pattern: "^[A-Z][A-Z0-9_]{1,31}$"
+      description: Kode track dari master organisasi (GET /tracks). Bawaan OPERATOR, STAFF, MT_S1_D4; admin dapat menambah. Kode di luar master ditolak 422.
+    TrackPublic:
+      type: object
+      required: [code, name, description, minEducation, requiresTrackWorkflow, active]
+      properties:
+        code: { $ref: "#/components/schemas/Track" }
+        name: { type: string }
+        description: { type: string }
+        minEducation: { $ref: "#/components/schemas/MinEducationOrNull", description: Syarat pendidikan minimal wajib untuk lowongan track ini }
+        requiresTrackWorkflow: { type: boolean, description: Lowongan track ini wajib memakai workflow khusus track yang sama }
+        active: { type: boolean }
+    TrackRecord:
+      allOf:
+        - { $ref: "#/components/schemas/TrackPublic" }
+        - type: object
+          required: [orgId, programLabel, sortOrder, version, createdBy, updatedBy, createdAt, updatedAt]
+          properties:
+            orgId: { type: string, format: uuid }
+            programLabel: { type: string, description: "Isi placeholder {{program}} dokumen offer" }
+            sortOrder: { type: integer }
+            version: { type: integer }
+            createdBy: { type: [string, "null"], format: uuid }
+            updatedBy: { type: [string, "null"], format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    TrackAdmin:
+      allOf:
+        - { $ref: "#/components/schemas/TrackRecord" }
+        - type: object
+          required: [usage]
+          properties:
+            usage:
+              type: object
+              required: [requisitions, jobs, publishedJobs, workflows]
+              properties: { requisitions: { type: integer }, jobs: { type: integer }, publishedJobs: { type: integer }, workflows: { type: integer } }
+    TrackInput:
+      type: object
+      required: [name, programLabel, sortOrder, active]
+      properties:
+        code: { type: string, description: Wajib saat membuat; diabaikan saat mengubah }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        programLabel: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        minEducation: { $ref: "#/components/schemas/MinEducationOrNull" }
+        requiresTrackWorkflow: { type: boolean }
+        sortOrder: { type: integer, minimum: 0, maximum: 9999 }
+        active: { type: boolean, description: Diabaikan saat membuat (track baru selalu aktif) }
+        expectedVersion: { type: integer, description: Wajib saat mengubah }
     ReasonCategory: { type: string, enum: [penambahan, penggantian, proyek_baru] }
     CodeName:
       type: object
@@ -4360,7 +4459,7 @@ components:
         - type: object
           properties:
             targetType: { type: string, enum: [all, track] }
-            targetTrack: { type: [string, "null"], enum: [OPERATOR, STAFF, MT_S1_D4, null] }
+            targetTrack: { oneOf: [{ $ref: "#/components/schemas/Track" }, { type: "null" }] }
     AnnouncementInput:
       type: object
       required: [title, body, targetType, visibleFrom]
@@ -4368,7 +4467,7 @@ components:
         title: { type: string, minLength: 3, maxLength: 200 }
         body: { type: string, minLength: 1, maxLength: 5000 }
         targetType: { type: string, enum: [all, track, job] }
-        targetTrack: { type: [string, "null"], enum: [OPERATOR, STAFF, MT_S1_D4, null], description: Wajib bila targetType = track }
+        targetTrack: { oneOf: [{ $ref: "#/components/schemas/Track" }, { type: "null" }], description: Wajib bila targetType = track; harus track aktif }
         targetJobId: { type: [string, "null"], format: uuid, description: Wajib bila targetType = job; lowongan organisasi ini dalam scope pengelola }
         visibleFrom: { type: string, format: date-time }
         visibleUntil: { type: [string, "null"], format: date-time, description: Kosong = tanpa batas akhir; bila diisi harus setelah visibleFrom }
@@ -4822,9 +4921,9 @@ components:
         requirements: { type: string }
         closesAt: { type: [string, "null"], format: date-time }
         requisitionId: { type: [string, "null"], format: uuid, description: Permintaan tenaga kerja yang sudah disetujui di unit yang sama }
-        track: { type: string, enum: [OPERATOR, STAFF, MT_S1_D4], description: Wajib bila requisitionId kosong. Bila requisitionId diisi, kosong berarti diwarisi dan nilai lain harus sama }
+        track: { type: string, description: Kode track aktif (GET /tracks). Wajib bila requisitionId kosong. Bila requisitionId diisi, kosong berarti diwarisi dan nilai lain harus sama }
         quota: { type: integer, minimum: 1, description: Total kuota lowongan draft dan published dalam satu requisition tidak boleh melebihi headcount }
-        minEducation: { $ref: "#/components/schemas/MinEducationOrNull", description: Wajib minimal S1_D4 untuk track MT_S1_D4 (juga bila track diwarisi). Tidak dapat diubah setelah lowongan dibuat }
+        minEducation: { $ref: "#/components/schemas/MinEducationOrNull", description: Wajib minimal sesuai minEducation track (bawaan MT_S1_D4 = S1_D4), juga bila track diwarisi. Tidak dapat diubah setelah lowongan dibuat }
         minGpa: { type: [number, "null"], minimum: 0, maximum: 4, description: IPK minimum pada riwayat pendidikan yang memenuhi jenjang; wajib bersama minEducation }
     WorkflowMigrationRequest:
       type: object
@@ -5418,7 +5517,7 @@ components:
       required: [kind, track, body]
       properties:
         kind: { $ref: "#/components/schemas/ContractKind" }
-        track: { type: string, description: Kosong = semua track; OPERATOR, STAFF, MT_S1_D4 }
+        track: { type: string, description: Kosong = semua track; selain itu kode track aktif (GET /tracks) }
         title: { type: string, minLength: 3, maxLength: 200 }
         body: { type: string, maxLength: 20000, description: "Teks dengan placeholder {{nama}}; {{nik}} diisi saat dokumen dibuka" }
         note: { type: string, maxLength: 500 }

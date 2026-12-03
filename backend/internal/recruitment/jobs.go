@@ -165,9 +165,14 @@ func (h *Handler) ListPublicJobs(c *gin.Context) {
 		return
 	}
 	track := optStr(c, "track")
-	if track != nil && !slices.Contains(tracks, *track) {
-		platform.Fail(c, platform.ErrValidation(map[string]string{"track": "Track tidak dikenal."}))
-		return
+	if track != nil {
+		if ok, err := trackOK(ctx, h.Q, h.OrgID, *track, false); err != nil {
+			platform.Fail(c, err)
+			return
+		} else if !ok {
+			platform.Fail(c, platform.ErrValidation(map[string]string{"track": msgTrackUnknown}))
+			return
+		}
 	}
 	q := optStr(c, "q")
 	if q != nil && len(*q) > 100 {
@@ -285,8 +290,8 @@ func (r jobReq) validate(create bool) map[string]string {
 	if r.Quota < 1 {
 		f["quota"] = "Kuota minimal 1."
 	}
-	if r.Track != "" && !slices.Contains(tracks, r.Track) {
-		f["track"] = "Pilih track: OPERATOR, STAFF, atau MT_S1_D4."
+	if r.Track != "" && !trackCodeRe.MatchString(r.Track) {
+		f["track"] = msgTrackPick
 	}
 	if r.MinEducation != nil && !slices.Contains(minEducations, *r.MinEducation) {
 		f["minEducation"] = "Pilih jenjang minimum: SMA_SMK, D3, S1_D4, atau S2."
@@ -392,12 +397,20 @@ func (h *Handler) CreateJob(c *gin.Context) {
 				return err
 			}
 		}
-		if msg := workflowTidakCocok(wf, track); msg != "" {
+		// Aturan track dari master (2-9): track aktif, workflow sesuai, dan pendidikan minimal track (MT: S1/D4, BRD 3.3),
+		// juga bila track diwarisi dari requisition.
+		tr, err := q.GetTrack(ctx, sqlc.GetTrackParams{OrgID: h.OrgID, Code: track})
+		if platform.IsNoRows(err) || (err == nil && !tr.Active) {
+			return platform.ErrValidation(map[string]string{"track": msgTrackPick})
+		}
+		if err != nil {
+			return err
+		}
+		if msg := workflowTidakCocok(wf, tr); msg != "" {
 			return platform.ErrValidation(map[string]string{"workflowKey": msg})
 		}
-		// MT S1/D4 wajib syarat pendidikan minimal S1/D4 (BRD 3.3), juga bila track diwarisi dari requisition.
-		if track == "MT_S1_D4" && (req.MinEducation == nil || minEducationRank[*req.MinEducation] < minEducationRank["S1_D4"]) {
-			return platform.ErrValidation(map[string]string{"minEducation": "Lowongan MT_S1_D4 wajib syarat pendidikan minimal S1/D4."})
+		if tr.MinEducation != nil && (req.MinEducation == nil || minEducationRank[*req.MinEducation] < minEducationRank[*tr.MinEducation]) {
+			return platform.ErrValidation(map[string]string{"minEducation": fmt.Sprintf("Lowongan track %s wajib syarat pendidikan minimal %s.", tr.Code, minEducationLabel[*tr.MinEducation])})
 		}
 		job, err = q.CreateJob(ctx, sqlc.CreateJobParams{OrgID: h.OrgID, RequisitionID: req.RequisitionID, UnitID: unit.ID, LocationID: loc.ID, WorkflowID: wf.ID,
 			Slug: req.Slug, Title: strings.TrimSpace(req.Title), EmploymentType: req.EmploymentType, Description: req.Description,
@@ -431,14 +444,14 @@ func kunciRequisition(ctx context.Context, q *sqlc.Queries, orgID, unitID, reqID
 }
 
 // workflowTidakCocok mengembalikan alasan bila workflow tidak boleh dipakai lowongan ber-track itu, atau "" bila boleh.
-// Workflow ber-track hanya untuk track yang sama; lowongan MT_S1_D4 wajib memakai workflow track MT (BRD 3.3, 8.3).
-// Workflow umum (track NULL) boleh untuk OPERATOR dan STAFF.
-func workflowTidakCocok(wf sqlc.Workflow, track string) string {
-	if wf.Track != nil && *wf.Track != track {
-		return fmt.Sprintf("Workflow %q khusus track %s, sedangkan track lowongan %s.", wf.Key, *wf.Track, track)
+// Workflow ber-track hanya untuk track yang sama; track dengan requires_track_workflow (MT_S1_D4: tes PC dan tiga
+// interview, BRD 3.3, 8.3) wajib memakai workflow ber-track itu. Workflow umum (track NULL) boleh untuk track lain.
+func workflowTidakCocok(wf sqlc.Workflow, t sqlc.Track) string {
+	if wf.Track != nil && *wf.Track != t.Code {
+		return fmt.Sprintf("Workflow %q khusus track %s, sedangkan track lowongan %s.", wf.Key, *wf.Track, t.Code)
 	}
-	if wf.Track == nil && track == "MT_S1_D4" {
-		return "Lowongan MT_S1_D4 wajib memakai workflow track MT (tes PC dan tiga tahap interview)."
+	if wf.Track == nil && t.RequiresTrackWorkflow {
+		return fmt.Sprintf("Lowongan track %s wajib memakai workflow khusus track %s.", t.Code, t.Code)
 	}
 	return ""
 }
@@ -461,7 +474,14 @@ func syaratTerbit(ctx context.Context, q *sqlc.Queries, orgID uuid.UUID, j sqlc.
 	if err != nil {
 		return err
 	}
-	if msg := workflowTidakCocok(wf, j.Track); msg != "" {
+	tr, err := q.GetTrack(ctx, sqlc.GetTrackParams{OrgID: orgID, Code: j.Track})
+	if err != nil {
+		return err
+	}
+	if !tr.Active {
+		return platform.ErrConflict("track_inactive", "Track lowongan ini sudah dinonaktifkan. Pilih track yang aktif sebelum menerbitkan.")
+	}
+	if msg := workflowTidakCocok(wf, tr); msg != "" {
 		return platform.ErrConflict("workflow_track_mismatch", msg)
 	}
 	return nil

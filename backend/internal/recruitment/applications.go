@@ -330,8 +330,11 @@ func (h *Handler) ListApplications(c *gin.Context) {
 		return
 	}
 	if t := optStr(c, "track"); t != nil {
-		if !slices.Contains(tracks, *t) {
-			platform.Fail(c, platform.ErrValidation(map[string]string{"track": "Track tidak dikenal."}))
+		if ok, err := trackOK(c.Request.Context(), h.Q, h.OrgID, *t, false); err != nil {
+			platform.Fail(c, err)
+			return
+		} else if !ok {
+			platform.Fail(c, platform.ErrValidation(map[string]string{"track": msgTrackUnknown}))
 			return
 		}
 		params.Track = t

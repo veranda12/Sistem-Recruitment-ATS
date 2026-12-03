@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError, post, put, type Schemas } from "../../lib/api";
-import { fmtDate, fmtDateTime, trackLabel } from "../../lib/format";
+import { fmtDate, fmtDateTime } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
@@ -24,6 +25,7 @@ export const noShowReasonText: Record<Schemas["NoShowReason"], string> = {
 };
 
 function ReasonItem({ r }: { r: Reason }) {
+  const tracks = useTracks();
   const app = r.visible && r.applicationId ? (
     <>
       {" "}
@@ -41,14 +43,14 @@ function ReasonItem({ r }: { r: Reason }) {
     <li>
       <span className="font-semibold">{r.brdRule}</span>{" "}
       {r.rule === "rejected_in_cooldown" ? (
-        <>Ditolak di track {trackLabel[r.track]} pada {fmtDate(r.rejectedAt)}{app}.{cooldown}</>
+        <>Ditolak di track {tracks.label(r.track)} pada {fmtDate(r.rejectedAt)}{app}.{cooldown}</>
       ) : r.rule === "no_show_unconfirmed" ? (
         <>Tidak hadir tanpa konfirmasi ({r.noShowKind === "exam" ? "ujian" : "interview"}) pada {fmtDate(r.noShowAt)}{app}.{cooldown}</>
       ) : r.rule === "former_employee_review" ? (
         <>Eks-karyawan, berakhir {fmtDate(r.endedOn)} ({endReasonText[r.endReason ?? ""] ?? r.endReason}), {rehireText[r.rehireStatus ?? ""]}. Perlu verifikasi riwayat kerja.</>
       ) : (
         <>
-          Catatan disiplin eks-karyawan terverifikasi{r.affectedTrack ? ` untuk track ${trackLabel[r.affectedTrack]}` : " (semua track)"}
+          Catatan disiplin eks-karyawan terverifikasi{r.affectedTrack ? ` untuk track ${tracks.label(r.affectedTrack)}` : " (semua track)"}
           {r.validUntil ? `, berlaku sampai ${fmtDate(r.validUntil)}` : ""}.{" "}
           {r.masked ? "Rincian hanya untuk peninjau berwenang." : `${r.disciplinaryNote} (bukti: ${r.evidenceRef}).`}
         </>
@@ -285,6 +287,7 @@ const emptyForm: FormerForm = {
 const dateOnly = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
 
 export function FormerEmployeesPage() {
+  const tracks = useTracks();
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
   const [archived, setArchived] = useState(false);
@@ -333,7 +336,7 @@ export function FormerEmployeesPage() {
               </div>
               <p className="text-sm text-ink-2">
                 {[f.lastPosition, f.lastUnit].filter(Boolean).join(", ")} · berakhir {fmtDate(f.endedOn)} ({endReasonText[f.endReason] ?? f.endReason})
-                {f.affectedTrack ? ` · track ${trackLabel[f.affectedTrack]}` : ""}
+                {f.affectedTrack ? ` · track ${tracks.label(f.affectedTrack)}` : ""}
                 {f.validUntil ? ` · berlaku sampai ${fmtDate(f.validUntil)}` : ""} · sumber {f.source === "import" ? "impor" : "manual"} · diubah {f.updatedByName},{" "}
                 {fmtDateTime(f.updatedAt)}
               </p>
@@ -361,6 +364,7 @@ export function FormerEmployeesPage() {
 }
 
 function FormerDialog({ current, onClose, onDone }: { current: Former | null; onClose: () => void; onDone: () => void }) {
+  const tracks = useTracks();
   const toast = useToast();
   const [f, setF] = useState<FormerForm>(
     current
@@ -455,9 +459,9 @@ function FormerDialog({ current, onClose, onDone }: { current: Former | null; on
               {({ id }) => (
                 <Select id={id} value={f.affectedTrack} onChange={(e) => set("affectedTrack", e.target.value)}>
                   <option value="">Semua track</option>
-                  {Object.entries(trackLabel).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
+                  {tracks.all.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.name}
                     </option>
                   ))}
                 </Select>

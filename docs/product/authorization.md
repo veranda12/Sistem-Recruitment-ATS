@@ -43,6 +43,7 @@ Scope seed: HR Admin per unit (OPS, TI); Recruiter OPS per unit, Recruiter TI pe
 | Aturan | Implementasi | Tes |
 |---|---|---|
 | HM hanya requisition dan keputusan miliknya | Grant lowongan; requisition terlihat bila unit dalam scope atau pemohon/HM = dirinya | `TestRequisitionApprovalAndJob`, `TestCandidateToRecruiterSlice` |
+| Master track | Tambah/ubah/nonaktif `settings.manage` (tanpa scope unit: berlaku seluruh organisasi); daftar publik `GET /tracks` tanpa login (tanpa data pribadi) | `TestTrackMasterAdminCRUD`, `track-master.spec.ts` |
 | Examiner tidak mendapat NIK/identitas | Tidak punya `applications.read`; review esai memakai kode peserta | `TestExamProtocolOnRealDB` |
 | Reveal NIK | `identity.reveal` + alasan >= 10 karakter + audit | `TestCandidateToRecruiterSlice` |
 | Talent pool staf | Daftar `talentpool.use` scope apa pun (anggota pool tingkat organisasi, data terbatas); undangan ke lowongan di luar scope 422 `jobId`; kandidat bukan anggota 404; examiner/kandidat 403 | `TestTalentPoolStaffSearchAndInvite` |

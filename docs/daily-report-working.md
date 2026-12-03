@@ -35,8 +35,11 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `73b7a15` dan di-push. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
 | 28 | Pekerjaan 2-10 (Developer 2) bagian c: status penyedia email, kirim ulang per kandidat, ringkasan per template | Selesai dan lulus gerbang (Playwright 81, upgrade 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `e55b33f` dan di-push. Migrasi `0038`; berikutnya `0039` | 2026-12-02 | Claude (Developer 2) |
 | 29 | Pekerjaan 2-10 (Developer 2) bagian d: talent pool untuk staf (cari + undang melamar), pengumuman lewat email/WhatsApp | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `2df792c` dan di-push. Migrasi `0039`; berikutnya `0040` | 2026-12-02 | Claude (Developer 2) |
-| 30 | Pekerjaan 2-10 (Developer 2) bagian e: SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT, patch dependency | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Tanpa migrasi; berikutnya `0040` | 2026-12-03 | Claude (Developer 2) |
-| 31 | (belum diisi) | | | |
+| 30 | Pekerjaan 2-10 (Developer 2) bagian e: SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT, patch dependency | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, commit `fe37138`, di-push. Tanpa migrasi; berikutnya `0040` | 2026-12-03 | Claude (Developer 2) |
+| 31 | Pekerjaan 2-9 (Developer 2): track sebagai master data yang dapat ditambah admin, aturan MT menjadi atribut track | Selesai dan lulus gerbang (Playwright 83, upgrade 29 ke 40, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-9-track-master-data`, commit `b328f89` (sesudah penyusunan ulang Pengerjaan 32), di-push. Migrasi `0040`; berikutnya `0041` | 2026-12-03 | Claude (Developer 2) |
+| 32 | Rantai 2-x (Developer 2) disusun ulang di atas `main` `117f3cc` (perbaikan formulir lowongan dan bank soal Developer 1); tanpa perubahan nomor migrasi | Selesai dan lulus gerbang (Playwright 85, upgrade 29 ke 40, data utuh). Branch `feat/2-*` di-push dengan `--force-with-lease` | 2026-12-03 | Claude (Developer 2) |
+| 33 | Rantai Developer 2 (2-2 sampai 2-10) di-merge ke `main` per pekerjaan (`--no-ff`), branch tugas dihapus | Selesai atas permintaan pemilik; 2-1 belum dikerjakan. Migrasi `main` sampai `0040`; berikutnya `0041` | 2026-12-03 | Claude (Developer 2) |
+| 34 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1986,7 +1989,7 @@ Selesai dan lulus gerbang, di-commit `2df792c` dan di-push ke `origin/feat/2-10-
 
 ### Status
 
-Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian d (`2df792c`), **belum di-commit**. Tanpa migrasi; migrasi berikutnya tetap `0040`. Bagian terakhir Pekerjaan 2-10. Menutup BRD 7.3 (dependency scanning, secret management, patching, kesiapan VAPT), K-29 (SBOM), K-30 (kriteria VAPT dan defect closure), K-31 (pengungkapan seluruh komponen dan lisensi).
+Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian d (`2df792c`), commit `fe37138`, di-push 2026-12-03. Tanpa migrasi; migrasi berikutnya tetap `0040`. Bagian terakhir Pekerjaan 2-10. Menutup BRD 7.3 (dependency scanning, secret management, patching, kesiapan VAPT), K-29 (SBOM), K-30 (kriteria VAPT dan defect closure), K-31 (pengungkapan seluruh komponen dan lisensi).
 
 ### Keputusan desain
 
@@ -2041,6 +2044,164 @@ Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas
 
 ---
 
-## Pengerjaan 31: (belum diisi)
+## Pengerjaan 31: Pekerjaan 2-9, track sebagai master data yang dapat ditambah admin (2026-12-03, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal, branch `feat/2-9-track-master-data` di atas 2-10 bagian e (`fe37138`), commit `17116ed`, di-push 2026-12-03; sesudah penyusunan ulang Pengerjaan 32 menjadi `b328f89`. Migrasi `0040_track_master`; migrasi berikutnya `0041`. Menutup BRD Bab 3 ("Track: jenis jalur rekrutmen, minimal OPERATOR, STAFF/PROFESSIONAL, dan MT_S1_D4"): daftar track kini dapat ditambah admin tanpa rilis.
+
+### Rencana perubahan bentuk data (untuk Developer 1, sebelum merge)
+
+| Sebelum | Sesudah (0040) | Dampak ke kode lain |
+|---|---|---|
+| CHECK `track IN ('OPERATOR','STAFF','MT_S1_D4')` di `requisitions`, `job_openings`, `workflows`, `announcements.target_track`, `former_employees.affected_track` | Tabel `tracks` (PK `(org_id, code)`) + FK komposit `(org_id, kolom) -> tracks` (`NOT VALID` lalu `VALIDATE`). Tiga kode lama diisi untuk setiap organisasi; organisasi baru mendapatkannya lewat trigger | `job_openings.track` dapat berisi kode baru (mis. `SUPERVISOR`). Kode yang membaca track lowongan untuk ujian harus menerima kode di luar tiga nilai |
+| Aturan MT di kode (`track == "MT_S1_D4"`) | Atribut `tracks.min_education` dan `tracks.requires_track_workflow` (MT: `S1_D4`, `true`) | Perilaku tiga track bawaan sama persis (test lama lulus tanpa diubah, kecuali dua unit test yang memakai kode berformat sah sebagai contoh "tidak dikenal") |
+| Label program offer di peta kode | `tracks.program_label` lewat `OfferContext` | Tidak ada |
+| Pengaturan `history.cooldown_months.<TRACK>`, `ai.enabled.psikotes.<TRACK>` statis untuk tiga track | Kunci dibangkitkan per track master (termasuk nonaktif). Nilai lama tetap terbaca | `exam/ai.go` tetap membaca `ai.enabled.psikotes.<track>`; untuk track baru kuncinya kini ada dan bawaan mati |
+| Field rule `job.track` dengan Values tetap | Values kosong di katalog statis (validasi = pola kode); `GET /workflows/{id}` mengisi pilihan dari master | Rule lama dengan tiga kode tetap sah |
+| `assessment_batteries.track` CHECK tiga nilai | **Tidak diubah** (wilayah Developer 1) | Battery tidak dapat diberi label track tambahan; battery tanpa track tetap dipakai. Bila Developer 1 ingin label track tambahan: ganti CHECK dengan FK yang sama di migrasi berikutnya dan validasi `exam/battery.go:209` lewat master |
+
+Rollback: binary sebelum 0040 tetap berjalan di skema 0040 selama tidak ada track tambahan yang dipakai (tiga kode lama tetap ada, kolom tidak berubah). Bila track tambahan sudah dipakai, binary lama menolak kode itu di validasi aplikasi, tetapi data tetap utuh.
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| T1 | Tabel `tracks` per organisasi dengan PK komposit, FK komposit di tabel pemakai | Pola yang sama dengan `job_openings_requisition_track_fk`; DB menjadi penjaga terakhir untuk kode di luar master |
+| T2 | Kode tidak dapat diubah, track tidak dapat dihapus, hanya nonaktif | Kode tersimpan di data bukti (snapshot, audit, `transition_history`); mengubah atau menghapus akan memutus histori |
+| T3 | Aturan MT menjadi atribut (`min_education`, `requires_track_workflow`), bukan tabel aturan umum | KISS: hanya dua aturan yang memang bergantung pada track; aturan lain lewat rule engine workflow (2-8) |
+| T4 | `requires_track_workflow` hanya dapat dinyalakan bila sudah ada workflow khusus track itu | Workflow ber-track saat ini hanya dari seed; tanpa penjaga ini lowongan track tersebut tidak akan pernah dapat dibuat |
+| T5 | Track nonaktif: ditolak untuk data baru (PTK, lowongan, pengumuman, template kontrak, tugas onboarding) dan saat terbit (409 `track_inactive`); diterima filter, laporan, data histori eks-karyawan | Menutup jalur baru tanpa merusak lowongan tayang, lamaran, dan laporan lama |
+| T6 | Validasi murni (`jobReq.validate`, `validateFormer`, `validateContractTemplate`, `normalize`) hanya memeriksa pola kode; keberadaan di master diperiksa handler (`trackOK`) | Fungsi murni tetap tanpa DB dan teruji unit; satu pola kode di `platform.TrackCodePattern` (sama dengan CHECK) |
+| T7 | `GET /tracks` publik memuat track nonaktif dengan flag `active` | Portal dan back office butuh label untuk data lama; tidak ada data pribadi |
+| T8 | Izin `settings.manage` (tanpa izin baru) | Track adalah master data organisasi seperti unit/lokasi yang sudah di bawah izin ini; menghindari migrasi izin dan perubahan matriks peran |
+| T9 | Frontend: hook `useTracks()` dengan cache modul satu permintaan per muat halaman, dimuat ulang setelah admin menyimpan; `trackLabel` statis tetap ada sebagai cadangan dan untuk halaman modul ujian | Satu sumber label; halaman Developer 1 (`battery.tsx`, `testsReport.tsx`) tidak disentuh |
+| T10 | Laporan hasil tes (`reporting/tests.go`, Developer 1) tetap memakai tiga track | Filter laporan itu terkait battery yang tetap tiga track |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Migrasi dan query | `backend/db/migrations/0040_track_master.up.sql`, `backend/db/queries/tracks.sql` (baru), `backend/db/queries/offers.sql` (`track_program_label`), hasil sqlc |
+| Backend | `internal/platform/tracks.go` (pola kode + `TrackCodes`), `internal/recruitment/tracks.go` (`trackOK`, `formerTrackKnown`), `internal/settings/tracks.go` (API publik dan admin), `recruitment/{requisitions,jobs,announcements,applications,talentpool_staff,historyhandlers,offers,onboarding}.go`, `reporting/mpp.go`, `workflow/{rules,handler}.go`, `settings/handler.go` (kunci per track), `app/router.go` |
+| Kontrak | `contracts/openapi.yaml`: `Track` jadi pola, skema `TrackPublic/TrackRecord/TrackAdmin/TrackInput`, `GET /tracks`, `GET|POST /admin/tracks`, `PUT /admin/tracks/{code}` |
+| Frontend | `src/lib/tracks.ts` (baru), `features/backoffice/tracks.tsx` (baru, `/staf/track`), pemakai label/pilihan track di back office dan portal |
+| Tes | `internal/app/track_master_test.go` (baru, 4 test), `tests/e2e/track-master.spec.ts` (baru) |
+| Dokumen | `erd.md` (0040), `modules.md`, `authorization.md`, `assumptions.md`, `admin-manual.md`, `known-issues.md`, `PEMBAGIAN-KERJA-2.md`, `STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-03)
+
+| Gerbang | Hasil |
+|---|---|
+| Test integrasi baru (`TestTrackMasterDefaults`, `TestTrackMasterAdminCRUD`, `TestTrackMasterNewTrackUsable`, `TestTrackMasterMTRuleFromAttributes`) + test track lama (`TestTrackValidation`, `TestJobWorkflowMatchesTrack`, `TestPublishRequiresApprovedRequisition`) | 7 lulus |
+| `go test ./... -count=1 -p 1` (PostgreSQL riil `ats_test`) | Semua paket lulus (`internal/app` 300 detik) |
+| `check-all.ps1 -SkipE2E` | 11/11 lulus (pindai rahasia, gofmt, vet, go test, build backend, typecheck + kontrak, lint, Vitest 66/66, build frontend); `sqlc diff` dilewati skrip karena sqlc tidak di PATH |
+| `tools/sqlc/sqlc.exe diff` | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 83 lulus (6,3 menit), termasuk `track-master.spec.ts` baru |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 40, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4); FK baru tervalidasi atas data seed lama |
+| Sesudah gerbang: hapus helper `platform.TrackChoiceMsg` yang tidak terpakai | build, vet, unit `platform`/`recruitment`/`workflow` lulus |
+
+### Untuk Developer 1
+
+- Sesudah merge, `job_openings.track` dapat berisi kode selain tiga kode lama. Kode ujian yang mencocokkan track lowongan (battery, AI interpretasi, laporan hasil tes) tetap benar untuk tiga track lama; untuk track tambahan battery dibuat tanpa label track dan pengaturan AI-nya `ai.enabled.psikotes.<KODE>` (bawaan mati).
+- `assessment_batteries.track`, `exam/battery.go:209`, `frontend/src/features/backoffice/battery.tsx`, `reporting/tests.go` tidak diubah. Bila ingin track tambahan di battery: satu migrasi (ganti CHECK dengan FK `(org_id, track) -> tracks(org_id, code)`, `NOT VALID` lalu `VALIDATE`), validasi lewat master (`platform.TrackCodes`), dan label dari `useTracks()`.
+- `trackLabel` di `frontend/src/lib/format.ts` tetap ada (cadangan dan dipakai `testsReport.tsx`).
+
+### Catatan
+
+- Belum ada API membuat workflow baru, jadi track tambahan belum dapat diberi workflow khusus (tercatat di `known-issues.md`).
+- Label nilai rule (`frontend/src/features/backoffice/rules.tsx`) menampilkan kode mentah untuk track tambahan pada pesan syarat gagal.
+
+---
+
+## Pengerjaan 32: Rantai pekerjaan 2-x disusun ulang di atas `main` `117f3cc` (perbaikan formulir lowongan dan bank soal Developer 1) (2026-12-03, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal. Rantai 15 commit 2-x kini berbasis `main` `117f3cc` (Pengerjaan 16 dan 17 milik Developer 1). Branch `feat/2-*` dipindahkan ke commit baru dan di-push per branch dengan `--force-with-lease`. **Tanpa perubahan nomor migrasi**: `main` tetap sampai `0029`, rantai 2-x tetap `0030` sampai `0040`, berikutnya `0041`. Merge ke `main` tetap ditahan sampai semua pekerjaan Developer 2 selesai.
+
+### Latar
+
+`main` menerima dua perbaikan Developer 1 sesudah penyusunan ulang Pengerjaan 25: `e4f60f3` (formulir lowongan: PTK wajib dipilih, track mengikuti PTK; dialog *Undang peserta* menyaring menurut jenis tahap `stageType`, bukan kunci tahap) dan `117f3cc` (kunci di daftar bank soal tampil dengan teks opsi). Keduanya menyentuh berkas yang juga diubah rantai 2-x (`jobs.tsx`, `applications.go`, `recruitment.sql`, `openapi.yaml`, `uat-template.md`, `track.spec.ts`, daily report). Tanpa migrasi baru.
+
+### Pemetaan
+
+| Pekerjaan | Commit lama | Commit baru | Pengerjaan lama | Pengerjaan baru |
+|---|---|---|---|---|
+| 2-3 | `92459c1` | `d624fca` | 16 | 18 |
+| 2-2 | `788ffb2` | `15938d3` | 17 | 19 |
+| 2-4 | `a6df736` | `0a8abb7` | 18 | 20 |
+| 2-5 | `7c887e6` | `3f99da3` | 19 | 21 |
+| 2-6 | `8e0347b` | `d6d9064` | 20 | 22 |
+| 2-7 | `70b28bb` | `7fc9b1b` | 21 | 23 |
+| 2-8 | `33ed03c` | `d37747c` | 22 | 24 |
+| Dokumen penyusunan ulang | `17cd82b`, `56124b9` | `a89ec12`, `1a4ab79` | 23 | 25 |
+| 2-10 a sampai e | `2d908bd`, `73b7a15`, `e55b33f`, `2df792c`, `fe37138` | `f7fa40f`, `52bb682`, `8435d67`, `09721d8`, `31a27e4` | 24 sampai 28 | 26 sampai 30 |
+| 2-9 | `17116ed` | `b328f89` | 29 | 31 |
+
+Hash lama ada di bundle cadangan lokal Developer 2 (dibuat sebelum penyusunan ulang). Bagian pengerjaan 2-x sebelum bagian ini menyebut hash lama; pakai tabel ini untuk hash yang berlaku. Penomoran pengerjaan di dokumen 2-x (`STATUS.md`, `PEMBAGIAN-KERJA-2.md`, `erd.md`, daily report) sudah digeser +2 di setiap commit.
+
+### Cara
+
+1. Cadangan `git bundle --all` dulu, lalu setiap commit di-cherry-pick ke `origin/main` berurutan. Berkas hasil generate (`db/sqlc`, `api-types.ts`) dibangkitkan ulang dari sumbernya, bukan digabung tangan.
+2. Daily report disusun per commit dari versi commit lama: baris indeks dan bagian 16 dan 17 milik Developer 1 disisipkan utuh (tidak diubah), bagian 2-x digeser +2. Dibuktikan: selain penomoran, isi sama dengan versi lama.
+3. Hanya satu konflik kode, di commit 2-9:
+
+| Berkas | Penyelesaian |
+|---|---|
+| `frontend/src/features/backoffice/jobs.tsx` | Struktur Developer 1 dipakai utuh (PTK wajib, track `(otomatis)` dinonaktifkan, tombol simpan mati tanpa PTK, peringatan unit tanpa PTK disetujui). Dari 2-9 hanya: opsi track dari master (`tracks.all`, karena track warisan PTK bisa sudah dinonaktifkan) dan label PTK lewat `tracks.label`. Pemilih track manual `pilihTrack` dari 2-9 dibuang |
+
+`applications.go` tergabung otomatis: filter `stageType` Developer 1 dan pemeriksaan track lewat master (2-9) sama-sama ada.
+
+### Perubahan semantik
+
+- `tests/e2e/undang-peserta.spec.ts` dan `tests/e2e/track.spec.ts` ("form lowongan kosong lagi"): body PTK dari Developer 1 ditambah `jobDescription`, `qualifications`, `contractMonths` (wajib sejak 2-4; tanpa itu 422). Dilipat ke commit 2-4 (`0a8abb7`), commit yang memperkenalkan aturan itu, agar setiap commit tetap hijau. Test Go `invite_stage_test.go` lulus tanpa diubah (helper sudah membawa field itu).
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `go build` + `go vet` di setiap 15 commit | Semua lulus |
+| Test Go `TestInvite*`, `TestTrack*`, `TestJob*` (termasuk `invite_stage_test.go` Developer 1) | 14 lulus |
+| Spec E2E `undang-peserta`, `kunci-bank`, `track`, `track-master` | 9 lulus (sebelum perbaikan body PTK: 2 gagal 422) |
+| `check-all.ps1 -SkipE2E` di ujung rantai | 11/11 lulus (`sqlc diff` dilewati skrip) |
+| `tools/sqlc/sqlc.exe diff` | Bersih |
+| Playwright penuh (tanpa cvworker dan `cv.spec.ts`) | 85 lulus (7,2 menit; 83 sebelumnya + 2 spec baru Developer 1) |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 40, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+| Isi pohon ujung baru dibanding ujung lama | Selisih = perubahan `main` (jumlah baris per berkas sama) + penomoran pengerjaan di dokumen + perbaikan dua spec |
+
+### Untuk Developer 1
+
+- Perbaikan `e4f60f3` dan `117f3cc` utuh di rantai 2-x. Sesudah merge, formulir lowongan menampilkan nama track dari master (`GET /tracks`), bukan `trackLabel` statis.
+- Spec E2E baru yang membuat PTK lewat API perlu `jobDescription`, `qualifications`, dan `contractMonths` (untuk `contract`), atau PTK ditolak 422. PTK `headcount` >= 10 butuh persetujuan level Manajemen.
+
+---
+
+## Pengerjaan 33: Rantai pekerjaan Developer 2 (2-2 sampai 2-10) di-merge ke `main`, branch tugas dihapus (2026-12-03, Claude untuk Developer 2)
+
+### Status
+
+Atas permintaan pemilik (2026-12-03), sembilan branch pekerjaan Developer 2 di-merge ke `main` (basis `117f3cc`) dan di-push, lalu branch tugasnya dihapus dari laptop dan `origin`. Pekerjaan 2-1 (tempat demo VPS + domain) **belum dikerjakan** dan tidak termasuk. Migrasi di `main` kini sampai `0040_track_master`; **migrasi berikutnya `0041`**.
+
+### Cara
+
+1. Satu merge `--no-ff` per pekerjaan, berurutan sesuai tumpukan: 2-3, 2-2, 2-4, 2-5, 2-6, 2-7, 2-8 (termasuk dua commit dokumen penyusunan ulang Pengerjaan 25), 2-10 (bagian a sampai e), 2-9 (termasuk dokumen Pengerjaan 32 dan bagian ini). Pola sama dengan merge `fix/*` dan `feat/1-assessment` Developer 1. Tanpa konflik: setiap branch sudah berbasis `main` `117f3cc` (Pengerjaan 32).
+2. Satu pekerjaan dapat dibatalkan utuh dengan `git revert -m 1 <merge pekerjaan itu>` (cari dengan `git log --merges --oneline main`). Membatalkan pekerjaan yang ditumpuki pekerjaan lain (mis. 2-3 sebelum 2-2) butuh revert berurutan dari yang terakhir. Migrasi tidak ikut terbatalkan: rollback = binary lama di skema baru (skema kompatibel mundur).
+3. Pohon `main` sesudah merge terakhir identik dengan ujung `feat/2-9-track-master-data` yang lulus gerbang di Pengerjaan 32 (`git diff` kosong); sesudah gerbang hanya ada commit dokumen.
+4. Branch dihapus dengan `git branch -d` (menolak bila belum ter-merge) dan `git push origin --delete` setelah dibuktikan setiap ujungnya leluhur `origin/main`. Riwayat lengkap tetap di `main`; bundle cadangan sebelum penyusunan ulang ada di laptop Developer 2.
+
+### Hasil verifikasi
+
+Gerbang dijalankan atas pohon yang sama di Pengerjaan 32: check-all 11/11, `sqlc diff` bersih, Playwright 85 lulus, `test-upgrade -FromRef origin/main` 29 ke 40 dengan data utuh. Tidak diulang karena pohonnya identik.
+
+### Untuk Developer 1
+
+- `git pull origin main` sebelum mulai kerja. `main` kini memuat semua pekerjaan Developer 2 kecuali 2-1; migrasi berikutnya `0041`.
+- Hal yang menyentuh wilayah Developer 1: Pengerjaan 31 bagian "Rencana perubahan bentuk data" dan "Untuk Developer 1" (track sebagai master data; battery tetap tiga track), Pengerjaan 32 bagian "Untuk Developer 1" (body PTK di spec E2E wajib `jobDescription`, `qualifications`, `contractMonths`).
+- Branch `feat/2-*` sudah tidak ada di `origin`. Bila masih ada salinan lokal: `git fetch --prune` lalu `git branch -D feat/2-...`.
+
+---
+
+## Pengerjaan 34: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

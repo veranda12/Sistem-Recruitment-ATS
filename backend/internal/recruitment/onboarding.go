@@ -429,7 +429,7 @@ type taskTemplateReq struct {
 func (r *taskTemplateReq) normalize() map[string]string {
 	r.Label, r.Description = strings.TrimSpace(r.Label), strings.TrimSpace(r.Description)
 	f := map[string]string{}
-	if r.Track != "" && !slices.Contains(trackValues, r.Track) {
+	if r.Track != "" && !trackCodeRe.MatchString(r.Track) {
 		f["track"] = "Track tidak dikenal (kosongkan untuk semua track)."
 	}
 	if n := runeLen(r.Label); n < 3 || n > 200 {
@@ -455,7 +455,12 @@ func (h *Handler) ListTaskTemplates(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"items": rows, "tracks": trackValues, "canEdit": auth.Current(c).CanAny(auth.PermOffersTemplates)})
+	tracks, err := platform.TrackCodes(c.Request.Context(), h.Q, h.OrgID, true)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows, "tracks": tracks, "canEdit": auth.Current(c).CanAny(auth.PermOffersTemplates)})
 }
 
 // POST /onboarding/task-templates (offers.templates). Track tidak dapat diubah sesudah dibuat.
@@ -466,7 +471,16 @@ func (h *Handler) CreateTaskTemplate(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
-	if f := req.normalize(); len(f) > 0 {
+	f := req.normalize()
+	if req.Track != "" && f["track"] == "" {
+		if ok, err := trackOK(c.Request.Context(), h.Q, h.OrgID, req.Track, true); err != nil {
+			platform.Fail(c, err)
+			return
+		} else if !ok {
+			f["track"] = "Pilih track yang aktif (kosongkan untuk semua track)."
+		}
+	}
+	if len(f) > 0 {
 		platform.Fail(c, platform.ErrValidation(f))
 		return
 	}

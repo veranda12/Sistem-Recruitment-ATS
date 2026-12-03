@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, post, put, type Schemas } from "../../lib/api";
-import { fmtDateTime, trackLabel } from "../../lib/format";
+import { fmtDateTime } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
@@ -23,10 +24,14 @@ type TaskTpl = Schemas["OnboardingTaskTemplate"];
 type DraftForm = { kind: string; track: string; title: string; body: string; note: string; expectedVersion: number };
 
 const kindLabel: Record<string, string> = { offering_letter: "Offering Letter", pkwt: "PKWT", pkwtt: "PKWTT" };
-const trackName = (t: string) => (t ? (trackLabel[t] ?? t) : "Semua track");
+function useTrackName() {
+  const { label } = useTracks();
+  return (t: string) => (t ? label(t) : "Semua track");
+}
 const keyOf = (kind: string, track: string) => `${kind}|${track}`;
 
 export function ContractTemplatesPage() {
+  const trackName = useTrackName();
   const q = useQuery<Listing>("/offer-templates");
   const [edit, setEdit] = useState<DraftForm | null>(null);
   const [history, setHistory] = useState<string | null>(null);
@@ -127,6 +132,7 @@ export function ContractTemplatesPage() {
 }
 
 function DraftDialog({ init, listing, onClose, onSaved }: { init: DraftForm; listing: Listing; onClose: () => void; onSaved: () => void }) {
+  const trackName = useTrackName();
   const toast = useToast();
   const [f, setF] = useState(init);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -229,6 +235,7 @@ function DraftDialog({ init, listing, onClose, onSaved }: { init: DraftForm; lis
 const emptyTask = { track: "", label: "", description: "", required: true, active: true, sortOrder: 100, expectedVersion: 0 };
 
 function TaskTemplates() {
+  const trackName = useTrackName();
   const q = useQuery<{ items: TaskTpl[]; tracks: string[]; canEdit: boolean }>("/onboarding/task-templates");
   const toast = useToast();
   const [edit, setEdit] = useState<{ id: string | null; f: typeof emptyTask } | null>(null);

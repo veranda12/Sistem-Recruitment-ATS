@@ -81,13 +81,26 @@ func (h *Handler) Get(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
+	// Pilihan job.track di editor = track organisasi (termasuk nonaktif: rule lama tetap terbaca).
+	tracks, err := platform.TrackCodes(ctx, h.Q, h.OrgID, false)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	fields := make(map[string]fieldSpec, len(Fields))
+	for k, v := range Fields {
+		fields[k] = v
+	}
+	jt := fields["job.track"]
+	jt.Values = tracks
+	fields["job.track"] = jt
 	issues := Validate(def)
 	if issues == nil {
 		issues = []Issue{}
 	}
 	c.JSON(http.StatusOK, gin.H{"id": w.ID, "key": w.Key, "name": w.Name, "draft": def, "draftRevision": w.DraftRevision,
 		"activeVersionId": w.ActiveVersionID, "issues": issues, "versions": versions, "activations": acts,
-		"catalog": gin.H{"stageTypes": StageTypes, "triggers": Triggers, "events": Events, "fields": Fields, "ops": opsByType}})
+		"catalog": gin.H{"stageTypes": StageTypes, "triggers": Triggers, "events": Events, "fields": fields, "ops": opsByType}})
 }
 
 type draftReq struct {
