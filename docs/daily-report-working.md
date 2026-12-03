@@ -22,7 +22,8 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 14 | Pembagian kerja 1: 1-6 (kartu peserta QR dan absensi sesi) dan 1-7 (laporan hasil tes dan ekspor metrik psikotes) | Selesai dan lulus gerbang. Migrasi `0028`, `0029`. Dependency frontend baru `qrcode-generator` | 2026-12-02 | Claude (Developer 1) |
 | 15 | UAT jalur Assessment dan merge `feat/1-assessment` ke `main` | UAT otomatis 59 kasus lulus; merge ke `main` sesuai persetujuan pemilik | 2026-12-02 | Claude (Developer 1) |
 | 16 | Formulir lowongan: PTK wajib dipilih; perbaikan dialog Undang peserta untuk workflow track | Selesai dan diuji di `fix/lowongan-ptk-wajib-form`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-02 | Claude (Developer 1) |
-| 17 | (belum diisi) | | | |
+| 17 | Kunci di daftar bank soal tampil dengan teks opsi (opsi diacak per peserta) | Selesai dan diuji di `fix/kunci-bank-teks-opsi`; belum di-commit (menunggu persetujuan pemilik) | 2026-12-03 | Claude (Developer 1) |
+| 18 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1101,6 +1102,40 @@ Ditemukan pemilik saat menguji di PC lain: pelamar yang sudah dipindah ke "Tes K
 
 ---
 
-## Pengerjaan 17: (belum diisi)
+## Pengerjaan 17: Kunci di daftar bank soal tampil dengan teks opsi (2026-12-03, Claude, Developer 1)
+
+### Status
+
+Selesai dan diuji di `fix/kunci-bank-teks-opsi` (dari `main` `e4f60f3`); belum di-commit menunggu persetujuan pemilik.
+
+### Latar
+
+Pemilik menguji paket "Senior Developer" dengan mengikuti kunci yang tampil di daftar bank soal, tetapi skor di bawah ambang 75 (Tamu Satu 20, Tamu Dua 46,67). Penyebab (ditemukan sesi lain, diverifikasi di kode): paket yang diterbitkan lewat UI selalu `shuffleOptions: true`; ruang ujian memberi huruf A-J menurut urutan tampil yang diacak (`ExamRoom.tsx`), sedangkan kolom Kunci di bank menampilkan huruf menurut urutan asli CSV. Memilih huruf sesuai kunci memilih opsi yang salah. Penilaian sendiri benar (jawaban disimpan sebagai id opsi dan dipetakan per percobaan). Dugaan awal sesi ini (bobot esai, kunci jamak, pindah tab) meleset karena tidak menanyakan cara pemilik "mengikuti kunci". Pindah tab/salin tidak memengaruhi skor (hanya catatan perilaku).
+
+### Yang diubah
+
+| File | Isi |
+|---|---|
+| `frontend/src/features/backoffice/banks.tsx` | Kolom Kunci menampilkan huruf + teks opsi (token gambar disingkat `[gambar]`); catatan di atas tabel bahwa huruf mengikuti urutan bank dan peserta melihat opsi diacak |
+| `tests/e2e/kunci-bank.spec.ts` | Kunci tunggal dan jamak tampil dengan teks opsi |
+
+### Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| typecheck, lint | lulus |
+| Playwright `kunci-bank`, `gambar`, `sikap` | 3 lulus |
+| Tangkapan layar daftar bank | Kunci "B. Hooks / D. Komposisi" dan "B. useRef" tampil benar |
+
+### Belum dikerjakan (diusulkan, belum dipilih pemilik)
+
+- Pilihan "Acak opsi" pada formulir terbit paket (bawaan tetap acak).
+- Pratinjau dan impor CSV menolak token `[gambar:...]` yang bukan UUID (mis. `GANTI-TOKEN-JAVA` lolos diam-diam dan tampil sebagai teks mentah).
+- Rincian skor per butir di halaman hasil.
+- Paket `senior-developer` perlu diterbitkan ulang setelah token gambar diganti; hasil Tamu Satu/Dua adalah uji.
+
+---
+
+## Pengerjaan 18: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._
