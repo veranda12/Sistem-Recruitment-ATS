@@ -34,8 +34,9 @@ Catatan kerja bersama untuk semua sesi dan agent yang mengerjakan repo ats. Seti
 | 26 | Pekerjaan 2-10 (Developer 2) bagian a: permintaan hak subjek data, consent log, pembekuan akun | Selesai dan lulus gerbang (Playwright 79, upgrade 29 ke 36). Branch `feat/2-10-privasi-kepatuhan` (di atas 2-8), di-commit `2d908bd` dan di-push ke `origin/feat/2-10-privasi-kepatuhan`. Migrasi `0036` | 2026-12-02 | Claude (untuk Developer 2) |
 | 27 | Pekerjaan 2-10 (Developer 2) bagian b: koreksi NIK berapproval empat mata | Selesai dan lulus gerbang (Playwright 80, upgrade 29 ke 37, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `73b7a15` dan di-push. Migrasi `0037`; berikutnya `0038` | 2026-12-02 | Claude (Developer 2) |
 | 28 | Pekerjaan 2-10 (Developer 2) bagian c: status penyedia email, kirim ulang per kandidat, ringkasan per template | Selesai dan lulus gerbang (Playwright 81, upgrade 29 ke 38, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `e55b33f` dan di-push. Migrasi `0038`; berikutnya `0039` | 2026-12-02 | Claude (Developer 2) |
-| 29 | Pekerjaan 2-10 (Developer 2) bagian d: talent pool untuk staf (cari + undang melamar), pengumuman lewat email/WhatsApp | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Migrasi `0039`; berikutnya `0040` | 2026-12-02 | Claude (Developer 2) |
-| 30 | (belum diisi) | | | |
+| 29 | Pekerjaan 2-10 (Developer 2) bagian d: talent pool untuk staf (cari + undang melamar), pengumuman lewat email/WhatsApp | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, di-commit `2df792c` dan di-push. Migrasi `0039`; berikutnya `0040` | 2026-12-02 | Claude (Developer 2) |
+| 30 | Pekerjaan 2-10 (Developer 2) bagian e: SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT, patch dependency | Selesai dan lulus gerbang (Playwright 82, upgrade 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4)). Branch `feat/2-10-privasi-kepatuhan`, belum di-commit. Tanpa migrasi; berikutnya `0040` | 2026-12-03 | Claude (Developer 2) |
+| 31 | (belum diisi) | | | |
 
 ## Cara menambah pengerjaan
 
@@ -1932,7 +1933,7 @@ Selesai dan lulus gerbang, di-commit `e55b33f` dan di-push ke `origin/feat/2-10-
 
 ### Status
 
-Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian c (`e55b33f`), **belum di-commit**. Migrasi `0039_talent_pool_pengumuman`; migrasi berikutnya `0040`. Menutup sisa BRD 7.5 dan UAT-23 (talent pool dapat dimanfaatkan, tetap atas persetujuan terpisah) dan BRD 2.1/2.5 (pengumuman dikirim lewat email sebagai kanal utama).
+Selesai dan lulus gerbang, di-commit `2df792c` dan di-push ke `origin/feat/2-10-privasi-kepatuhan` (di atas bagian c `e55b33f`). Migrasi `0039_talent_pool_pengumuman`; migrasi berikutnya `0040`. Menutup sisa BRD 7.5 dan UAT-23 (talent pool dapat dimanfaatkan, tetap atas persetujuan terpisah) dan BRD 2.1/2.5 (pengumuman dikirim lewat email sebagai kanal utama).
 
 ### Keputusan desain
 
@@ -1981,6 +1982,65 @@ Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas
 
 ---
 
-## Pengerjaan 30: (belum diisi)
+## Pengerjaan 30: Pekerjaan 2-10 bagian e, SBOM CycloneDX, pindai kerentanan dan rahasia, paket kesiapan VAPT (2026-12-03, Claude untuk Developer 2)
+
+### Status
+
+Selesai dan lulus gerbang di lokal, branch `feat/2-10-privasi-kepatuhan` di atas bagian d (`2df792c`), **belum di-commit**. Tanpa migrasi; migrasi berikutnya tetap `0040`. Bagian terakhir Pekerjaan 2-10. Menutup BRD 7.3 (dependency scanning, secret management, patching, kesiapan VAPT), K-29 (SBOM), K-30 (kriteria VAPT dan defect closure), K-31 (pengungkapan seluruh komponen dan lisensi).
+
+### Keputusan desain
+
+| No | Keputusan | Alasan |
+|---|---|---|
+| E1 | SBOM CycloneDX 1.5 dibuat oleh `ops/tools/dependency-inventory.mjs` yang sudah ada, dari daftar komponen yang sama dengan `dependencies.md` | Satu sumber, Markdown dan SBOM tidak bisa berbeda; tanpa biner tambahan (`syft`, `cyclonedx-gomod`) yang harus diunduh dan dipelihara |
+| E2 | Komponen Go = `go list -deps` target linux/amd64 dengan CGO mati (sama dengan `build-release.sh`), termasuk `std`; hash dari `go.sum` (h1), hash npm dari `integrity` lockfile | SBOM menggambarkan yang benar-benar terhubung ke artefak rilis, bukan seluruh grafik modul |
+| E3 | Setiap tarball rilis memuat `sbom.cdx.json` miliknya (`build-release.sh`); salinan di `docs/handover/` adalah potret saat serah terima | Pelanggan dan penguji VAPT menerima SBOM yang cocok dengan biner yang dijalankan |
+| E4 | Pemindai rahasia sendiri (`ops/tools/secret-scan.mjs`, 13 pola berkeyakinan tinggi, `--history`, `--self-test`) dipasang di `check-all.ps1` | `gitleaks` tidak ada di mesin ini; pola sempit tanpa positif palsu lebih berguna sebagai gerbang daripada pola umum yang bising. Keluaran hanya lokasi + panjang + 8 hex SHA-256, nilai tidak pernah tercetak |
+| E5 | DSN ke database lokal sekali pakai (`localhost`, nama berakhiran `_test/_e2e/_load/_dev`) = peringatan, bukan gagal | Rahasia dev yang tidak berlaku di server mana pun, berkasnya milik Developer 1; tetap terlihat dan masuk register (INT-10) |
+| E6 | Semua kerentanan Go yang terjangkau dan semua temuan npm produksi ditutup sekarang dengan versi perbaikan minimum: `toolchain go1.26.11` (tetap seri 1.26), pgx v5.9.2, x/net v0.62.0 (ikut x/crypto v0.58.0), react-router 7.18.7 | K-30: Critical/High wajib ditutup sebelum go-live; kenaikan patch/minor dibuktikan gerbang penuh. `go get` per modul, bukan `go mod tidy` (mengubah `asynq // indirect`) |
+| E7 | Alat pengembangan: yang bisa diperbaiki dalam seri yang sama dinaikkan (vite 6.4.6, vitest 3.2.7, `npm audit fix` untuk cross-spawn); yang butuh major (vitest 5, Playwright 1.65, Tailwind/tar, typescript-eslint) masuk register INT-06 sampai INT-08 dengan target sebelum go-live | Tidak ikut artefak rilis; mengubah alat bersama tanpa kesepakatan Developer 1 berisiko memecah E2E/Vitest kedua developer |
+| E8 | `govulncheck` dan `npm audit` tidak dimasukkan ke `check-all.ps1`, tetapi wajib sebelum setiap rilis dan sebelum VAPT (kriteria masuk) | Keduanya butuh internet dan hasilnya berubah setiap hari mengikuti basis data kerentanan; check-all harus deterministik dan bisa offline |
+| E9 | Inventaris memuat komponen yang dipasang terpisah (PostgreSQL, Nginx, Valkey/Redis, ClamAV, Poppler, Tesseract, LibreOffice, Ollama, SMTP, WhatsApp) | K-31 meminta seluruh runtime/service diungkap. Redis 8 (dipakai skrip dev) berlisensi RSALv2/SSPLv1/AGPLv3; disarankan Valkey (BSD-3-Clause) untuk produksi, diserahkan ke Legal |
+
+### Berkas
+
+| Lapisan | Berkas |
+|---|---|
+| Alat | `ops/tools/dependency-inventory.mjs` (SBOM + komponen eksternal), `ops/tools/secret-scan.mjs` (baru) |
+| Gerbang dan rilis | `ops/windows/check-all.ps1` (pindai rahasia), `ops/linux/build-release.sh` (SBOM di tarball) |
+| Dependency | `backend/go.mod`, `backend/go.sum`, `frontend/package.json`, `frontend/package-lock.json` |
+| Dokumen | `docs/handover/vapt-readiness.md` (ditulis ulang: aturan main, lingkup termasuk API bertoken, akun uji seed, checklist 2-x, kriteria masuk/keluar K-30, target perbaikan per severity, register, pindai internal, cara mengulang), `docs/handover/sbom.cdx.json` (baru), `docs/handover/dependencies.md` (dibangkitkan ulang), `known-issues.md`, `handover.md`, `docs/security/asvs-mapping.md` (A06), `docs/operations/windows-dev.md`, `README.md`, `docs/PEMBAGIAN-KERJA-2.md`, `docs/STATUS.md` |
+
+### Verifikasi (dijalankan 2026-12-03)
+
+| Gerbang | Hasil |
+|---|---|
+| `govulncheck` v1.10.0 (DB 2026-11-24), GOOS=linux dan windows | Sebelum: 34 kerentanan terjangkau (33 melibatkan stdlib go1.26.0, 7 x/net, 1 pgx). Sesudah: 0 terjangkau, 0 di paket yang diimpor, 1 di modul yang tidak diimpor (x/crypto GO-2026-5932, perbaikan belum dirilis) |
+| `npm audit --omit=dev` | Sebelum 1 High (react-router), sesudah 0 |
+| `npm audit` (semua) | 16 menjadi 13 (2 Critical, 3 High, 8 Moderate), seluruhnya alat pengembangan, ditriase INT-06 sampai INT-08 |
+| `secret-scan.mjs --self-test` | Lulus: 13 aturan terdeteksi, 6 placeholder diabaikan, DSN lokal = peringatan |
+| `secret-scan.mjs` dan `--history` (82 commit, semua ref) | Bersih; 3 peringatan DSN lokal (INT-10). Dua temuan awal adalah placeholder (`user:pass` di komentar, `sandi-aplikasi-16-karakter` di panduan; dicocokkan lewat hash, nilai tidak dicetak) |
+| SBOM | 91 komponen (Go 42 termasuk `std` go1.26.11, npm 49), semua berlisensi SPDX, 90 berhash; mode `--sbom` untuk rilis tidak menyentuh dokumen |
+| Frontend sesudah kenaikan | typecheck, lint, Vitest 66/66, build lulus |
+| `check-all.ps1 -SkipE2E` (termasuk pindai rahasia) | 11/11 lulus (termasuk pindai rahasia) |
+| `sqlc diff` (`tools/sqlc/sqlc.exe`) | Bersih |
+| Playwright (tanpa cvworker dan `cv.spec.ts`) | 82 lulus (6,3 menit; run pertama 81 lulus + 1 gagal: test pertama suite, admin.spec.ts, email verifikasi melewati batas tunggu 15 detik saat stack baru menyala; spec itu diulang sendiri 3 kali lulus, lalu suite penuh diulang dan lulus semua) dengan pgx v5.9.2, go1.26.11, react-router 7.18.7 |
+| `test-upgrade.ps1 -FromRef origin/main` | 29 ke 39, data utuh (users, jobs, identities, workflow_versions = 9, 8, 2, 4) |
+
+### Untuk Developer 1
+
+- `backend/go.mod` kini memuat `toolchain go1.26.11`: build pertama mengunduh toolchain itu otomatis (sekitar 70 MB); mesin tanpa internet memasang go1.26.11 langsung.
+- `react-router` 7.18.7, `vite` 6.4.6, `vitest` 3.2.7 berlaku juga untuk modul ujian; seluruh spec ujian ada di Playwright penuh yang lulus.
+- Usulan paket pembaruan alat pengembangan bersama sebelum go-live (INT-06 sampai INT-08): vitest 5, Playwright 1.65 (unduh ulang browser), Tailwind 4 terbaru, typescript-eslint 8.74. Juga INT-10: nilai bawaan DSN di `frontend/playwright.config.ts` dan `tests/load/run-load.ps1` diganti variabel wajib. Keduanya menunggu kesepakatan karena mengubah alur kerja bersama.
+
+### Catatan
+
+- SBOM belum divalidasi dengan validator skema resmi CycloneDX (tidak terpasang); skrip memeriksa struktur minimal (purl unik dan berformat, versi terisi). Validasi resmi: `cyclonedx validate --input-file sbom.cdx.json` di mesin pelanggan.
+- Hasil pindai kerentanan berlaku untuk tanggal pindai; pindai diulang tiap rilis (`vapt-readiness.md` bagian 9).
+- Belum: VAPT oleh pihak ketiga (butuh staging, Pekerjaan 2-1).
+
+---
+
+## Pengerjaan 31: (belum diisi)
 
 _Sesi atau agent yang mengerjakan pengerjaan berikutnya mengganti judul ini dengan judul pengerjaannya, mengisi indeks, dan menulis bagiannya di sini._

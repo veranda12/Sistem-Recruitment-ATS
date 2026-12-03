@@ -21,7 +21,7 @@ Status implementasi, hasil uji aktual, dan keterbatasan: [`docs/STATUS.md`](docs
 
 Panduan langkah demi langkah dari awal, termasuk migrasi database: [`docs/MENJALANKAN-APLIKASI.md`](docs/MENJALANKAN-APLIKASI.md).
 
-Prasyarat: Go 1.24+ (`go.mod` meminta 1.26; Go 1.24/1.25 mengunduh toolchain itu otomatis saat build), Node.js 20.19+ (diuji 24), PostgreSQL 17 (psql di PATH). Redis opsional.
+Prasyarat: Go 1.24+ (`go.mod` meminta toolchain go1.26.11; versi yang lebih lama mengunduhnya otomatis saat build pertama), Node.js 20.19+ (diuji 24), PostgreSQL 17 (psql di PATH). Redis opsional.
 
 ```powershell
 # 1. Buat .env dengan kunci acak baru (ganti USER/SANDI sesuai PostgreSQL Anda)

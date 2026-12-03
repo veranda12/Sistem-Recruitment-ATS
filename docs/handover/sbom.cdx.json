@@ -1,0 +1,2592 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:c2a6e8ce-5870-4e32-ae1b-52f6f77d33d9",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-03T02:25:27Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "ops/tools/dependency-inventory.mjs"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "ats",
+      "name": "ats",
+      "version": "2df792c",
+      "description": "Sistem Rekrutmen Terintegrasi: binary Go linux/amd64 + aset frontend"
+    },
+    "properties": [
+      {
+        "name": "ats:go-target",
+        "value": "linux/amd64, CGO_ENABLED=0"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/std@go1.26.11",
+      "name": "std",
+      "version": "go1.26.11",
+      "description": "Pustaka standar Go yang ikut terhubung ke binary",
+      "purl": "pkg:golang/std@go1.26.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/google/uuid@v1.6.0",
+      "name": "github.com/google/uuid",
+      "version": "v1.6.0",
+      "purl": "pkg:golang/github.com/google/uuid@v1.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "348bda24330eb231c0f27d630212d2833ac0cf2d4782bfa136b6f9edefbde05d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgx/v5@v5.9.2",
+      "name": "github.com/jackc/pgx/v5",
+      "version": "v5.9.2",
+      "purl": "pkg:golang/github.com/jackc/pgx/v5@v5.9.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dd984eccc5a7478c89f915b55c89883ec0f568d4b3e13e1fc8fef39506f9ea1c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+      "name": "github.com/jackc/pgpassfile",
+      "version": "v1.0.0",
+      "purl": "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ffa1e6ab2d774acdb30aaeb655d346f2d335c1c867f338d218e049ea2729b083"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+      "name": "github.com/jackc/pgservicefile",
+      "version": "v0.0.0-20240606120523-5a60cdf6a761",
+      "purl": "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "882127a287bb525c0e418a4a16105a6cf322e1a3407e83833c414d8809c2971a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/text@v0.44.0",
+      "name": "golang.org/x/text",
+      "version": "v0.44.0",
+      "purl": "pkg:golang/golang.org/x/text@v0.44.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "608b5da7f9903469ec9ab82971d039c90ddb9d1c427e8fd38ff881c865bd186a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/gin-contrib/sse@v0.1.0",
+      "name": "github.com/gin-contrib/sse",
+      "version": "v0.1.0",
+      "purl": "pkg:golang/github.com/gin-contrib/sse@v0.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63fca5ffe60d3bc1994a30218ccb12b8bb76f6e5911477476146f9958395f6a1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/gin-gonic/gin@v1.10.1",
+      "name": "github.com/gin-gonic/gin",
+      "version": "v1.10.1",
+      "purl": "pkg:golang/github.com/gin-gonic/gin@v1.10.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f4ba3beac824aa468a400e980f8224d3eb70d441549fa23c8c139f448bade94"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/net@v0.62.0",
+      "name": "golang.org/x/net",
+      "version": "v0.62.0",
+      "purl": "pkg:golang/golang.org/x/net@v0.62.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d7c10b6a57cce7e5cd470cccda762a5ec650f41c92d6e863d8efd4efee63a916"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/gabriel-vasile/mimetype@v1.4.3",
+      "name": "github.com/gabriel-vasile/mimetype",
+      "version": "v1.4.3",
+      "purl": "pkg:golang/github.com/gabriel-vasile/mimetype@v1.4.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8a7dae51c89d0ae15c0cab5d701c65474ac9d7e7eca2459ffaeab18141636c8d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/go-playground/locales@v0.14.1",
+      "name": "github.com/go-playground/locales",
+      "version": "v0.14.1",
+      "purl": "pkg:golang/github.com/go-playground/locales@v0.14.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "116690ff0b308e295f28b4c40a25f3ed187edc18c585f0c52affe85ec9448c90"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/go-playground/universal-translator@v0.18.1",
+      "name": "github.com/go-playground/universal-translator",
+      "version": "v0.18.1",
+      "purl": "pkg:golang/github.com/go-playground/universal-translator@v0.18.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "05c9e6d19c2c1b259b0b32265effa90099d82bd4b8ef72d016ecc26c36df4856"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/leodido/go-urn@v1.4.0",
+      "name": "github.com/leodido/go-urn",
+      "version": "v1.4.0",
+      "purl": "pkg:golang/github.com/leodido/go-urn@v1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "593f47c04f521840aede583877f74803e8f19658c46b5fdf7d72a6463a9d9884"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/sys@v0.50.0",
+      "name": "golang.org/x/sys",
+      "version": "v0.50.0",
+      "purl": "pkg:golang/golang.org/x/sys@v0.50.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7642991054c429a2ebd6c8e1b345a22aaa22f098f99c76d2dcd8e6c75528309b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/crypto@v0.58.0",
+      "name": "golang.org/x/crypto",
+      "version": "v0.58.0",
+      "purl": "pkg:golang/golang.org/x/crypto@v0.58.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "08e9182ebe24ee70c8e2be90b4c30bd807f3788b30587009b612d2e8afccff9e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/go-playground/validator/v10@v10.20.0",
+      "name": "github.com/go-playground/validator/v10",
+      "version": "v10.20.0",
+      "purl": "pkg:golang/github.com/go-playground/validator/v10@v10.20.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2bd2121db49a23497207679630f268fa4392fc5044c55c2312f8894e2c6ac4bf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/pelletier/go-toml/v2@v2.2.2",
+      "name": "github.com/pelletier/go-toml/v2",
+      "version": "v2.2.2",
+      "purl": "pkg:golang/github.com/pelletier/go-toml/v2@v2.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "698522753ee4ef73dc97d9dbda049cbbb352aca0921c80c4f3d6f7fba5aaf8b3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/ugorji/go/codec@v1.2.12",
+      "name": "github.com/ugorji/go/codec",
+      "version": "v1.2.12",
+      "purl": "pkg:golang/github.com/ugorji/go/codec@v1.2.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f4b0bcdf31ab1e1b9403d975e82f401d702a115ff6c014389e4bee98013ae441"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/google.golang.org/protobuf@v1.36.10",
+      "name": "google.golang.org/protobuf",
+      "version": "v1.36.10",
+      "purl": "pkg:golang/google.golang.org/protobuf@v1.36.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "01877b703fee0128c82fa43d2e24e3cfc24b72b87ff3cab950e6e7998dda38e1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+      "name": "gopkg.in/yaml.v3",
+      "version": "v3.0.1",
+      "purl": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f1566fc6cc0cc45aa2c7baf72d23dd4a4bd8613669963a85aed174d8252ec20"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/mattn/go-isatty@v0.0.20",
+      "name": "github.com/mattn/go-isatty",
+      "version": "v0.0.20",
+      "purl": "pkg:golang/github.com/mattn/go-isatty@v0.0.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c5f0f4883b842a70e4974deae258a607ebc7f86c4b12d2ff8dbe315494965846"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+      "name": "github.com/jackc/puddle/v2",
+      "version": "v2.2.2",
+      "purl": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3d1f27c3e13fd70d062ee4454a68a2a18e94a28329e8a26fd3feb59c1ee2707a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/sync@v0.25.0",
+      "name": "golang.org/x/sync",
+      "version": "v0.25.0",
+      "purl": "pkg:golang/golang.org/x/sync@v0.25.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7499e27ebd27315f3f4819c1bdda387921869eb7373b8145c7a22abed2dc991b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/beorn7/perks@v1.0.1",
+      "name": "github.com/beorn7/perks",
+      "version": "v1.0.1",
+      "purl": "pkg:golang/github.com/beorn7/perks@v1.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5656ca2a735f57c6c9cdeaa86b870e2aa3ba6d8af75a0299c4ef19d7afa1b0e3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+      "name": "github.com/cespare/xxhash/v2",
+      "version": "v2.3.0",
+      "purl": "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50bf35e7153d4aab059626f3ba08338d786883b6cbea85fd05b3599cbd9416fb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/prometheus/client_model@v0.6.1",
+      "name": "github.com/prometheus/client_model",
+      "version": "v0.6.1",
+      "purl": "pkg:golang/github.com/prometheus/client_model@v0.6.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "64a4a1feb7a433e9f709e4bde7630b440745c082aa798f1beb6a7c6a2b367bd1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/prometheus/common@v0.62.0",
+      "name": "github.com/prometheus/common",
+      "version": "v0.62.0",
+      "purl": "pkg:golang/github.com/prometheus/common@v0.62.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c5ab096909675807b21dd5017868d79aeb5e95f24758c46bf8583842ccd9d88a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/prometheus/client_golang@v1.22.0",
+      "name": "github.com/prometheus/client_golang",
+      "version": "v1.22.0",
+      "purl": "pkg:golang/github.com/prometheus/client_golang@v1.22.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "adbf77a7d96890512c72d4f2b38e959d5d642c20e9559d1afd8f76566d1973a4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/munnerz/goautoneg@v0.0.0-20191010083416-a7dc8b61c822",
+      "name": "github.com/munnerz/goautoneg",
+      "version": "v0.0.0-20191010083416-a7dc8b61c822",
+      "purl": "pkg:golang/github.com/munnerz/goautoneg@v0.0.0-20191010083416-a7dc8b61c822",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0b7c3d3ea208d35fceab57359d4026f3c30e1dc402f65e6622548c02964cac70"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/prometheus/procfs@v0.15.1",
+      "name": "github.com/prometheus/procfs",
+      "version": "v0.15.1",
+      "purl": "pkg:golang/github.com/prometheus/procfs@v0.15.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "61a830385cd48187ca2875fa0ebfac1d3ee49bf8710bbe9407495e6ab8207a97"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/dgryski/go-rendezvous@v0.0.0-20200823014737-9f7001d12a5f",
+      "name": "github.com/dgryski/go-rendezvous",
+      "version": "v0.0.0-20200823014737-9f7001d12a5f",
+      "purl": "pkg:golang/github.com/dgryski/go-rendezvous@v0.0.0-20200823014737-9f7001d12a5f",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "94ee160f817fad5342bb71ea10b95ed2388f2cb06cef471639db99a644b513bf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/redis/go-redis/v9@v9.14.1",
+      "name": "github.com/redis/go-redis/v9",
+      "version": "v9.14.1",
+      "purl": "pkg:golang/github.com/redis/go-redis/v9@v9.14.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9c30ab1222667ce5a10fbeb195ac3e1d74f473d85f356797825d2f2116120ef4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/image@v0.47.0",
+      "name": "golang.org/x/image",
+      "version": "v0.47.0",
+      "purl": "pkg:golang/golang.org/x/image@v0.47.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cdaffc815cfef8f3d9aa664904d48848808de51ae3e738b13fff0afbe7e09aaa"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/hibiken/asynq@v0.26.0",
+      "name": "github.com/hibiken/asynq",
+      "version": "v0.26.0",
+      "purl": "pkg:golang/github.com/hibiken/asynq@v0.26.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d59c6bf763250e76f566dfd0479836bd20aa512d378bde6551fab1e57effc2bc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/spf13/cast@v1.10.0",
+      "name": "github.com/spf13/cast",
+      "version": "v1.10.0",
+      "purl": "pkg:golang/github.com/spf13/cast@v1.10.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "876c74bb6b2173542e2c77f18be71326fb37d3e6401ce19189cf2ec864c35b16"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/robfig/cron/v3@v3.0.1",
+      "name": "github.com/robfig/cron/v3",
+      "version": "v3.0.1",
+      "purl": "pkg:golang/github.com/robfig/cron/v3@v3.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "59d47192f6c9ced9fc2cccff404bcb379b0153ec4aa52ab0c143b53e3af8a83b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/time@v0.14.0",
+      "name": "golang.org/x/time",
+      "version": "v0.14.0",
+      "purl": "pkg:golang/golang.org/x/time@v0.14.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "311c7851a2eb0e8b5429474222accf0b8f2dd58f6100d14a211a4dc7e4def0f2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/golang-migrate/migrate/v4@v4.18.3",
+      "name": "github.com/golang-migrate/migrate/v4",
+      "version": "v4.18.3",
+      "purl": "pkg:golang/github.com/golang-migrate/migrate/v4@v4.18.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1181a4a0eb2f8071df9b953f9da4b544fffa3cbfd7bf74b807fb303220260cbb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/go.uber.org/atomic@v1.7.0",
+      "name": "go.uber.org/atomic",
+      "version": "v1.7.0",
+      "purl": "pkg:golang/go.uber.org/atomic@v1.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "00352a9991a02c30df6d22fd6663f1293c9b7281181e0a587c42cda0dfbb86cc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/hashicorp/errwrap@v1.1.0",
+      "name": "github.com/hashicorp/errwrap",
+      "version": "v1.1.0",
+      "purl": "pkg:golang/github.com/hashicorp/errwrap@v1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b1ace7a1ef91145cc63c4c18da8367f35c6678d0b07a20ac38e587865036362"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/hashicorp/go-multierror@v1.1.1",
+      "name": "github.com/hashicorp/go-multierror",
+      "version": "v1.1.1",
+      "purl": "pkg:golang/github.com/hashicorp/go-multierror@v1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1f90e412d7fa097745a74374126e540b04295cc5a47bc200d3e943e3c6b0318a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgerrcode@v0.0.0-20220416144525-469b46aa5efa",
+      "name": "github.com/jackc/pgerrcode",
+      "version": "v0.0.0-20220416144525-469b46aa5efa",
+      "purl": "pkg:golang/github.com/jackc/pgerrcode@v0.0.0-20220416144525-469b46aa5efa",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b3ee0c84243a62bce2b0aea1149517e7776b0d3e14b125b70c484a9f489fb87c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "ats:hash-source",
+          "value": "go.sum h1 (dirhash)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40fontsource/plus-jakarta-sans@5.2.6",
+      "group": "@fontsource",
+      "name": "plus-jakarta-sans",
+      "version": "5.2.6",
+      "purl": "pkg:npm/%40fontsource/plus-jakarta-sans@5.2.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9af522cf5b5addb09584ffc33e600e9aece11d08ba75d3a8d4681a5b9f2ba688ebe75d11c7d064a97a9c9cc84610e319641dfef387ebbdf166c3f8ca09cb472f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-dialog@1.1.14",
+      "group": "@radix-ui",
+      "name": "react-dialog",
+      "version": "1.1.14",
+      "purl": "pkg:npm/%40radix-ui/react-dialog@1.1.14",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f82a7078a8eaa734e6c11c1c60409070d61b23c57d55242dd1234529e1012e07ee71bb0bb2c53a3e9abbc1474d5c419be7bddb323161563295965f2b995eb333"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/primitive@1.1.2",
+      "group": "@radix-ui",
+      "name": "primitive",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40radix-ui/primitive@1.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5e76c7aeba6bb0da99290852b6b4b0811510ce8088d6094bcddc3bf718993e8a1f846202799452437748c40287d606f73877cd7f877a7febc0bf79229767a080"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-compose-refs@1.1.2",
+      "group": "@radix-ui",
+      "name": "react-compose-refs",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40radix-ui/react-compose-refs@1.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cf87aa26f7e236714c1c822f5cfdc2639ef2d9626ce60dafdd7d339bd984264ae436fe2b0f1bbeb20f4987c1245f27aa06407b48e71ba28f5d315aa1cab00222"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/react@19.1.8",
+      "group": "@types",
+      "name": "react",
+      "version": "19.1.8",
+      "purl": "pkg:npm/%40types/react@19.1.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "03001f43659ae5b0b1f563fc9d92f6b8c656a1dec9eff252a65c5b4e6050e66b3a429a8d626ebbd87d15bbd6552959e043e8a2e11fdbca0b95114650c9e838e2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react@19.1.0",
+      "name": "react",
+      "version": "19.1.0",
+      "purl": "pkg:npm/react@19.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "152f9714136f9f7193016ab6ea3a2c95081636816ed3c178925d09e0281d34a00391d4865d0c930a72ad788009cbde81afa61ba445352d2cd5e5d62d8cc90c0e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-context@1.1.2",
+      "group": "@radix-ui",
+      "name": "react-context",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40radix-ui/react-context@1.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8c28bf40a50cdabd49bb96b727ae131f60394a9280821d0ba649f2a9d4389ba0c2574c49d871b5c40451c0d18f41f8b548b74b599d4e273e85e0e30104d88624"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-dismissable-layer@1.1.10",
+      "group": "@radix-ui",
+      "name": "react-dismissable-layer",
+      "version": "1.1.10",
+      "purl": "pkg:npm/%40radix-ui/react-dismissable-layer@1.1.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "20cd73cd15785b71ed5607ed7508a23a603401d2650ad30b7b4d055da1f082ddeb02736c2320eab21be4216de18ff8aee61bbc1113fb2886248ba364a83c40c1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-primitive@2.1.3",
+      "group": "@radix-ui",
+      "name": "react-primitive",
+      "version": "2.1.3",
+      "purl": "pkg:npm/%40radix-ui/react-primitive@2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9bd813c11921cb696f08f7ba409a787771b54d81141e7fc5cc952dabd3231f8e9a9f5c0953e19da060b954ba1ff115fc16dfc3969b21029921b300cb6731c871"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-callback-ref@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-use-callback-ref",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-use-callback-ref@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "16404cc03faa6c641e32ed5c3879ee181eb1e32ccf8e1a3c6a9e56b5b109dbaba6860a955db85e90a5103be85910bd6f53dd9adf01f0769d0701ca80505e620e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-escape-keydown@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-use-escape-keydown",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-use-escape-keydown@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "225d3e6e813bc3f5de6d41f2063ae813e0db072391191f4a2a6213cdb47b3324386a4a4e4583ff6666e102bd031bb466981aa83a765dcb6425bda8c9d90039f6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/react-dom@19.1.6",
+      "group": "@types",
+      "name": "react-dom",
+      "version": "19.1.6",
+      "purl": "pkg:npm/%40types/react-dom@19.1.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e213a24ff7703bc2a8d205759bf4c9658937cb42819d8f6fcc387b5be0c7d7b6f61c548e1a0763df77618a13debb2de5d2adb7fb87be8685c757a8420b87425f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-dom@19.1.0",
+      "name": "react-dom",
+      "version": "19.1.0",
+      "purl": "pkg:npm/react-dom@19.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5ecd6176713e0f22a078725e2739d0998308046dd32881c9253f79439f271cb4ab1252a5190a834d1d8743d7f1e4237f1a4e9587f92ea414c32d4d75fe70e4fe"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-focus-guards@1.1.2",
+      "group": "@radix-ui",
+      "name": "react-focus-guards",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40radix-ui/react-focus-guards@1.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7f28c000257ada83d5f76e71142ac7f03479c56860f4a62d253e2cdeee788f1a7e2ff85ba536369087841456c57be6bf1c213de331903192c8a554cf5590e168"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-focus-scope@1.1.7",
+      "group": "@radix-ui",
+      "name": "react-focus-scope",
+      "version": "1.1.7",
+      "purl": "pkg:npm/%40radix-ui/react-focus-scope@1.1.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b763839645c14329fb8e497a4cd6b0fccb55115bc819e9490c21b8d4e92afcac14b090704385d566c1c055490ae2606fddec22012dcf1ae516b98d81a0ae1953"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-id@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-id",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-id@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9069067a0608750b0e6f85e3b1f33deeb5ec887681c1ca3e84523aea83b8b3d2d4f8f2c00b9a09ee485d395171921b2695ba54a8302f5f0d750a5b973fe8e41e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-layout-effect@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-use-layout-effect",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-use-layout-effect@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45b2514b85164059331d34f057298c4d4bfc12a6213a9f1d38ebe22e3dae82d4e25d1691412ec62c6c594cb2f58d684c7a84827f9ce671992a4e5f488987d771"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-portal@1.1.9",
+      "group": "@radix-ui",
+      "name": "react-portal",
+      "version": "1.1.9",
+      "purl": "pkg:npm/%40radix-ui/react-portal@1.1.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6e9231bead3789fe943705d9f874caef524b87800fbe75e7b4373a5ce5fc515ab85d039597b970a24d00bc897e6fcce00b0ddf49a55364ca403cf6a05db2a61d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-presence@1.1.4",
+      "group": "@radix-ui",
+      "name": "react-presence",
+      "version": "1.1.4",
+      "purl": "pkg:npm/%40radix-ui/react-presence@1.1.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b9e0ea45b75ce3f6e46904f7188a4b42cb1194581668bfd4db3fd2df5a91c302d6a311cb82bcb74887c2c21c5e40d6e2ac451715afa5ab744bde80585ed72620"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-slot@1.2.3",
+      "group": "@radix-ui",
+      "name": "react-slot",
+      "version": "1.2.3",
+      "purl": "pkg:npm/%40radix-ui/react-slot@1.2.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "69e3661e70716e2d92b746aee950550bb25716584b94e9ef20895e3cd9e2c943400a5ce6b4050463cfe90622b78878ee7ce97003e736d3ff239e0a3bc5cae0f0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-controllable-state@1.2.2",
+      "group": "@radix-ui",
+      "name": "react-use-controllable-state",
+      "version": "1.2.2",
+      "purl": "pkg:npm/%40radix-ui/react-use-controllable-state@1.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0636ac5238b13c5752f8d2a4ca9732c8de4f9a0f373a5b2dd3e73abc6a2fd1d8b04c4a3a9a076a551ea1c5c12016e87842b02ced173ef4ab8627d4d50a3d19ce"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-effect-event@0.0.2",
+      "group": "@radix-ui",
+      "name": "react-use-effect-event",
+      "version": "0.0.2",
+      "purl": "pkg:npm/%40radix-ui/react-use-effect-event@0.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "429f166d93817be6e5829b944fe970db185e2cff2ad286ad73d5299a27a61080b11af14b6261e6f50a30559187b499466d2e80eb227789589a77fd9c5639ce88"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/aria-hidden@1.2.6",
+      "name": "aria-hidden",
+      "version": "1.2.6",
+      "purl": "pkg:npm/aria-hidden@1.2.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8a4dd9802f5d63f95855533ef8e212b1a6037a0d6d6f456d3f9b8bde8ba1d64a0639a50c0cfa5b1487a2e099058a659414f9fdd2c6cc34c5d000854e96760a24"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tslib@2.9.1",
+      "name": "tslib",
+      "version": "2.9.1",
+      "purl": "pkg:npm/tslib@2.9.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6b8531f552ae20c1ec392ec435b12aea12b66466084f6ed1b65d04e1e0fd2aac3184a89078c644ffdc5bdc8758c166923b220140b1318508170d3628882c6758"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-remove-scroll@2.7.2",
+      "name": "react-remove-scroll",
+      "version": "2.7.2",
+      "purl": "pkg:npm/react-remove-scroll@2.7.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "22a6fd3630824ede877febce74d21919d4e21f5412aabdbb1ff124f6cbff6bdee07ee788ff9875b37c918b59e783331468e393a229f9748d5d5ca757885faed1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-remove-scroll-bar@2.3.8",
+      "name": "react-remove-scroll-bar",
+      "version": "2.3.8",
+      "purl": "pkg:npm/react-remove-scroll-bar@2.3.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f6bfb28bdfa6814df700a723e886d3f684423bbf16ae24a3eadfdc17c0d605927d68e18f393103bdd503cf51702a29bb4175b0987aad7479d125f840c441b8e9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-style-singleton@2.2.3",
+      "name": "react-style-singleton",
+      "version": "2.2.3",
+      "purl": "pkg:npm/react-style-singleton@2.2.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6fa8d2bf1bd59f2a6d0222e36e458b13f94e9d1e257d3b43025f9e502ed1672f9041673ac11cc8576084eb106e3260f1736a888a1b430990f934f38597b7d105"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/use-callback-ref@1.3.3",
+      "name": "use-callback-ref",
+      "version": "1.3.3",
+      "purl": "pkg:npm/use-callback-ref@1.3.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8d02f79519e871a16dbb7574d094e8633ff8424356b30c628c368254d6518914cedc74032ec76ed59b66214bd5e323e9fabbd69b98f4cb44c6fd2eb572e8a34e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/use-sidecar@1.1.3",
+      "name": "use-sidecar",
+      "version": "1.1.3",
+      "purl": "pkg:npm/use-sidecar@1.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "15e770d1a66f921ca7a0f625039597acc080326fa7496759b7a973250ece93c4ba43e56c1e61e94569dd55127c05ed196e47cf7392d1607fb95ebcd770478b45"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/detect-node-es@1.1.0",
+      "name": "detect-node-es",
+      "version": "1.1.0",
+      "purl": "pkg:npm/detect-node-es@1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ca9766254fd36c16f2d83c626eebfb64b5b706cd5012633b9c78c400d7e88492ef1345d5ba38ac9f5a8f25c67183ea83b9cb2bf9b3fa7cb0f5acf4b702127b11"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-dropdown-menu@2.1.15",
+      "group": "@radix-ui",
+      "name": "react-dropdown-menu",
+      "version": "2.1.15",
+      "purl": "pkg:npm/%40radix-ui/react-dropdown-menu@2.1.15",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9880673a3830a3d007dc5c8a6925a84aefdd623e9576127b7eb10f8864de5c27541478e5f61de6161db0c2112d20d3a66175a17697f5ad8da68a716c99a36055"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-menu@2.1.15",
+      "group": "@radix-ui",
+      "name": "react-menu",
+      "version": "2.1.15",
+      "purl": "pkg:npm/%40radix-ui/react-menu@2.1.15",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b5596603755bf67f1265277e6126ee151eba97ced68b2e1dbbe604fb4873290100340fbb716287d5682a7045f8a57ab150540aad64061ddbc47f0d344e31627b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-collection@1.1.7",
+      "group": "@radix-ui",
+      "name": "react-collection",
+      "version": "1.1.7",
+      "purl": "pkg:npm/%40radix-ui/react-collection@1.1.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "161f6b18dd0ca08e191543727c554d538cbd2d4cfddeef7fd0afb22e00366f04688f133c254d43cafbcc05a6e764f060316444009bd4da38d5ceaf8bac552097"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-direction@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-direction",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-direction@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d54116457ea39ce036cb81f959ccd9e3880e3a34c49a5aafd6e356e0600910ee7e6dab82061bfcb2763ae48c39fd5392fe084a37d82bd8a8e72cac6bb2fa0c57"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-popper@1.2.7",
+      "group": "@radix-ui",
+      "name": "react-popper",
+      "version": "1.2.7",
+      "purl": "pkg:npm/%40radix-ui/react-popper@1.2.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "21414071ccf527229c7ff463079e763e55b0c63782241f3fe0ac53ec48411ce24cfa637b2dd5be07791a7095c82e6df6c5ac1c30c8dbda2d1c219a68f9ff6489"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40floating-ui/react-dom@2.1.9",
+      "group": "@floating-ui",
+      "name": "react-dom",
+      "version": "2.1.9",
+      "purl": "pkg:npm/%40floating-ui/react-dom@2.1.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2438c41460a9226c43080ec924abe203433df91b6625d8f49bf35553920c8012be026668b80410efffb618b1f41975d8d18330f685cf07c84a75b3d883940b62"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40floating-ui/dom@1.8.0",
+      "group": "@floating-ui",
+      "name": "dom",
+      "version": "1.8.0",
+      "purl": "pkg:npm/%40floating-ui/dom@1.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c974abcde1d905365a74b3a57f28429091cd78b2671d19d1227c1d678d0bed989a02dac1c28625b03ad7defe7307552d93b08b7f370e5675555a85c4932ec27a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40floating-ui/core@1.8.0",
+      "group": "@floating-ui",
+      "name": "core",
+      "version": "1.8.0",
+      "purl": "pkg:npm/%40floating-ui/core@1.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d02219e62b69b3ff31ec11bc744221b39dc1bc2507d8f0a8a20b5a930453badf80ae6e7cb09a2827402e6612f0d87258211e5c30b34f0524bbdbcb0f868da485"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40floating-ui/utils@0.2.12",
+      "group": "@floating-ui",
+      "name": "utils",
+      "version": "0.2.12",
+      "purl": "pkg:npm/%40floating-ui/utils@0.2.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1e90a8f2d996ccb55a779b36775f44840cf9ceaaeb43ab3af6a77a9a83cc42f90eb92c034f562045f59256e7387a79eaae0bf7387a6988e18c43ba02d77c88c3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-arrow@1.1.7",
+      "group": "@radix-ui",
+      "name": "react-arrow",
+      "version": "1.1.7",
+      "purl": "pkg:npm/%40radix-ui/react-arrow@1.1.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "17e335b4b84efa695068e5aca44f16b2d83ecfa3f0c7045df2843c21771e5b3f7691f0266a54d17f4123ae8b907a8ed0b2c10f7c29f4e41e0886cd4af5643fef"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-rect@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-use-rect",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-use-rect@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "41362e0deb12d15b6e1cd36f321f828e5289e0b26272408c500aa3944dfe8fcc3e465469c325f76a91102861736d919da3b5cd1b5b576be6d0a8813b1c85d3db"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/rect@1.1.1",
+      "group": "@radix-ui",
+      "name": "rect",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/rect@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1cfc29188ce4976f265b266a1b9da38aa0c9d76c1a3f5d4f6b5946a22c9490812e30b04fd2878afc2f3d7ac6d7af1b24cb9c1eedd7ddf14e7c9e6d128005a957"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-use-size@1.1.1",
+      "group": "@radix-ui",
+      "name": "react-use-size",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40radix-ui/react-use-size@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7b0ad74434c0a805e5925eadfdf91758d021157f48f8290a970eb38c4c24f3a4523cac19af7c69051b28eb9e5aa9869fc2d9dba472e3eada05ce677ac5d569b5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-roving-focus@1.1.10",
+      "group": "@radix-ui",
+      "name": "react-roving-focus",
+      "version": "1.1.10",
+      "purl": "pkg:npm/%40radix-ui/react-roving-focus@1.1.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "753f5a39751e9fd252b319cc3efff456ac9241fe5e0d0e8b0a4e52c36f246a6cfcc12396d9b25d957d81839554208715fba5e51e959322e4cf09ffd4348caaf1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40radix-ui/react-tabs@1.1.12",
+      "group": "@radix-ui",
+      "name": "react-tabs",
+      "version": "1.1.12",
+      "purl": "pkg:npm/%40radix-ui/react-tabs@1.1.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "19354095156b42b4b0ddc10044cd27031ef78b1ad60cf35902bb844e7de81c234fe926d9fe1371771a7ebbb564204bf7fec1682ead4f7dc1eb97b3e7a74083a7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/qrcode-generator@1.4.4",
+      "name": "qrcode-generator",
+      "version": "1.4.4",
+      "purl": "pkg:npm/qrcode-generator@1.4.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1ccef263c3b68a5aa19942f118ca5c1d2175121249f72063f20bc312e67a33e286274618da12a99d7bd10fe8593cbac355c9371312068663ed49d7230be82ebb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-router@7.18.7",
+      "name": "react-router",
+      "version": "7.18.7",
+      "purl": "pkg:npm/react-router@7.18.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9d797aef6145a1bca6558fd8c1ba340e795757ff955ce079a4eb2509eb95aa87a0c302fbb1abb6c8049dc86a161ef3d1c40a2a501ac08856517658b89d3ed6a3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/cookie@1.1.1",
+      "name": "cookie",
+      "version": "1.1.1",
+      "purl": "pkg:npm/cookie@1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7a2f00a2cee36b4c1e469173267100f541c9ffb5d09aa8256d1c277f60138dc07d5aaf3be15287f647e38e2acce94854dbf1397c561a77297284595d72a4a275"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/set-cookie-parser@2.7.3",
+      "name": "set-cookie-parser",
+      "version": "2.7.3",
+      "purl": "pkg:npm/set-cookie-parser@2.7.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8ab647b53aaeacb9dae7b2901bfb3e7f33b0bff27a5d21f872cf0cfefb2b637b82690dd2ebe40982e007d1674de3b497964f36be8319e276963107fc7dd12822"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ats:ecosystem",
+          "value": "npm"
+        }
+      ]
+    }
+  ]
+}
