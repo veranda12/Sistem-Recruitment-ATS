@@ -33,6 +33,9 @@ var exportSections = []struct{ name, sql string }{
 	                 '****' || p.bpjs_tk_last4 AS bpjs_tk, '****' || p.bpjs_kes_last4 AS bpjs_kes, '****' || p.npwp_last4 AS npwp,
 	                 p.uniform_size, p.shoe_size, p.emergency_name, p.emergency_relation, p.emergency_phone, p.updated_at
 	                 FROM onboarding_profiles p JOIN job_applications a ON a.id = p.application_id WHERE a.candidate_user_id = $1`},
+	{"migrasi_hris", `SELECT x.application_id, b.number AS batch, x.status, x.employee_id, x.result_at, x.cancelled_at
+	                  FROM hris_items x JOIN hris_batches b ON b.id = x.batch_id JOIN job_applications a ON a.id = x.application_id
+	                  WHERE a.candidate_user_id = $1`},
 	{"riwayat_tahap", `SELECT t.application_id, t.from_stage, t.to_stage, t.to_status, t.trigger, t.created_at
 	                   FROM transition_history t JOIN job_applications a ON a.id = t.application_id WHERE a.candidate_user_id = $1`},
 	{"ujian", `SELECT a.id, a.status, a.started_at, a.finalized_at, r.score, r.status AS status_nilai

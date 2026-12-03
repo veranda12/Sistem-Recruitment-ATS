@@ -21,6 +21,7 @@ import { ApprovalsPage, DelegationsPage } from "./approvals";
 import { FormerEmployeesPage, ObjectionsPage } from "./history";
 import { McuClinicsPage } from "./mcu";
 import { ContractTemplatesPage } from "./offerTemplates";
+import { HrisBatchPage, HrisPage, HrisSettingsPage } from "./hris";
 import { WorkflowEditor, WorkflowsPage } from "./workflows";
 
 // perm: cukup salah satu izin (array) untuk menampilkan menu.
@@ -38,6 +39,8 @@ const items: NavItem[] = [
   { to: "/staf/eks-karyawan", label: "Data eks-karyawan", perm: "history.manage" },
   { to: "/staf/klinik-mcu", label: "Klinik MCU", perm: "mcu.manage" },
   { to: "/staf/template-kontrak", label: "Template kontrak", perm: ["offers.templates", "offers.templates_publish"] },
+  { to: "/staf/hris", label: "Migrasi HRIS", perm: ["hris.manage", "hris.approve"] },
+  { to: "/staf/pengaturan-hris", label: "Pengaturan HRIS", perm: ["settings.manage", "credentials.manage"] },
   { to: "/staf/delegasi", label: "Delegasi", perm: ["approvals.decide", "requisitions.approve", "requisitions.approve_mgmt", "approvals.delegate_manage"] },
   { to: "/staf/workflow", label: "Workflow", perm: "workflows.read" },
   { to: "/staf/ujian", label: "Ujian", perm: "exams.manage" },
@@ -133,6 +136,9 @@ export default function BackofficeRoutes() {
             <Route path="eks-karyawan" element={<FormerEmployeesPage />} />
             <Route path="klinik-mcu" element={<McuClinicsPage />} />
             <Route path="template-kontrak" element={<ContractTemplatesPage />} />
+            <Route path="hris" element={<HrisPage />} />
+            <Route path="hris/:id" element={<HrisBatchPage />} />
+            <Route path="pengaturan-hris" element={<HrisSettingsPage />} />
             <Route path="workflow" element={<WorkflowsPage />} />
             <Route path="workflow/:id" element={<WorkflowEditor />} />
             <Route path="ujian" element={<SchedulesPage />} />

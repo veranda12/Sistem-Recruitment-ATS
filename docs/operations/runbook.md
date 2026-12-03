@@ -16,7 +16,7 @@
 | Rate limit | Lokal per replika, kuota dibagi 2 | Nginx `limit_req` tetap aktif sebagai lapis edge |
 | Login/registrasi/reset | Tetap melayani dengan limiter lokal | Diterima |
 | Ujian (start/save/submit) | Tidak terpengaruh: Redis tidak di jalur durability | Diterima |
-| Ekspor data pribadi | Ditolak 503 bila `STRICT_SENSITIVE_LIMITS=true` | Endpoint sensitif menolak bila perlindungan global tidak tersedia |
+| Ekspor data pribadi, berkas CSV dan API tarik migrasi HRIS | Ditolak 503 bila `STRICT_SENSITIVE_LIMITS=true` | Endpoint sensitif menolak bila perlindungan global tidak tersedia |
 | Outbox | Tetap berjalan (worker membaca PostgreSQL langsung, ADR-0003) | - |
 
 ## Antrean dan dead-letter

@@ -53,6 +53,8 @@ const (
 	PermOffersPublish       = "offers.templates_publish"
 	PermOnboardingManage    = "onboarding.manage"
 	PermOnboardingReveal    = "onboarding.reveal"
+	PermHRISManage          = "hris.manage"
+	PermHRISApprove         = "hris.approve"
 )
 
 var PermissionCatalog = map[string]string{
@@ -87,6 +89,8 @@ var PermissionCatalog = map[string]string{
 	PermOffersPublish:       "Menerbitkan versi template Offering/PKWT/PKWTT (HR Manager/Legal, empat mata)",
 	PermOnboardingManage:    "Melihat data karyawan tersamar dan menyelesaikan tugas onboarding",
 	PermOnboardingReveal:    "Membuka nomor rekening/BPJS/NPWP lengkap dengan alasan (diaudit)",
+	PermHRISManage:          "Membuat batch migrasi HRIS, mengunduh berkas, dan mencatat hasil migrasi",
+	PermHRISApprove:         "Menyetujui batch migrasi HRIS dan membatalkan migrasi yang sudah tercatat (HR Manager, empat mata)",
 }
 
 // Grant adalah satu permission pada satu scope. Unit nil dan Job nil = seluruh organisasi.

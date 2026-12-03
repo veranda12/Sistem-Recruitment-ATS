@@ -118,6 +118,10 @@ func Anonymize(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		 WHERE application_id IN (SELECT id FROM job_applications WHERE candidate_user_id = $1)`,
 		`DELETE FROM onboarding_profiles WHERE application_id IN (SELECT id FROM job_applications WHERE candidate_user_id = $1)`,
 		`UPDATE onboarding_tasks SET note = '' WHERE application_id IN (SELECT id FROM job_applications WHERE candidate_user_id = $1)`,
+		// Migrasi HRIS: item antre dibatalkan (data karyawan sudah dihapus); employee ID item yang sudah pindah tetap sebagai tautan ke HRIS.
+		`UPDATE hris_items SET status = 'cancelled', cancel_reason = 'Data kandidat dianonimkan', cancelled_at = now(), version = version + 1
+		 WHERE status = 'queued' AND application_id IN (SELECT id FROM job_applications WHERE candidate_user_id = $1)`,
+		`UPDATE hris_items SET message = CASE WHEN status = 'failed' THEN '[dihapus]' ELSE '' END WHERE application_id IN (SELECT id FROM job_applications WHERE candidate_user_id = $1)`,
 		// Isi jawaban esai bisa memuat data pribadi; nilai dan struktur jawaban tetap ada.
 		`UPDATE exam_answers SET value = jsonb_set(value, '{text}', '"[dihapus atas permintaan subjek data]"')
 		 WHERE value ? 'text' AND attempt_id IN (SELECT id FROM exam_attempts WHERE candidate_user_id = $1)`,

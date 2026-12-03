@@ -543,6 +543,11 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		platform.Fail(c, err)
 		return
 	}
+	hris, err := hrisSummary(ctx, h.Q, app.ID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	talentPool, err := h.talentPoolStatus(c, app)
 	if err != nil {
 		platform.Fail(c, err)
@@ -555,7 +560,7 @@ func (h *Handler) GetApplication(c *gin.Context) {
 		"candidate": gin.H{"id": app.CandidateUserID, "name": app.CandidateName, "email": app.CandidateEmail},
 		"snapshot":  json.RawMessage(snap.Profile), "snapshotAt": snap.CapturedAt,
 		"history": ts, "approvals": approvals, "approvalCapacities": capacities, "historyReview": review, "onHold": onHold,
-		"noShows": noShows, "noShowOptions": noShowOptions, "mcu": mcu, "offer": offer, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
+		"noShows": noShows, "noShowOptions": noShowOptions, "mcu": mcu, "offer": offer, "hris": hris, "otherApplications": visible, "hiddenOtherApplications": hidden, "historyCategory": history,
 		"actions": actions, "stages": stages, "canRevealIdentity": p.Can(auth.PermIdentityReveal, res), "documents": docs,
 		"interviews": ivs, "evaluations": evals, "canSchedule": app.Status == "active" && p.Can(auth.PermApplicationsMove, res),
 		"decisionNotifiedAt": app.DecisionNotifiedAt, "cvParses": cvParses,

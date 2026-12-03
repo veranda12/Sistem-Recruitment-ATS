@@ -244,6 +244,32 @@ func NewRouter(d Deps) *gin.Engine {
 	staff.GET("/objections", rec.ListObjections)
 	staff.POST("/objections/:id/start", rec.StartObjection)
 	staff.POST("/objections/:id/resolve", rec.ResolveObjection)
+	// Migrasi HRIS (pekerjaan 2-7). Berkas CSV memuat data pribadi lengkap: limiter global + batas per pengguna.
+	staffKey := func(c *gin.Context) string {
+		if p := auth.Current(c); p != nil {
+			return p.UserID.String()
+		}
+		return c.ClientIP()
+	}
+	staff.GET("/hris/ready", rec.ListHRISReady)
+	staff.GET("/hris/batches", rec.ListHRISBatches)
+	staff.POST("/hris/batches", rec.CreateHRISBatch)
+	staff.GET("/hris/batches/:id", rec.GetHRISBatch)
+	staff.POST("/hris/batches/:id/decision", rec.DecideHRISBatch)
+	staff.GET("/hris/batches/:id/csv", d.Limiter.RequireGlobalLimiter(d.Cfg.StrictSensitiveLimits), rl("hris_csv", 30, staffKey), rec.DownloadHRISBatch)
+	staff.POST("/hris/batches/:id/results/import", rec.ImportHRISResults)
+	staff.POST("/hris/items/:id/result", rec.RecordHRISResult)
+	staff.POST("/hris/items/:id/cancel", rec.CancelHRISItem)
+	staff.GET("/hris/mapping", rec.GetHRISMapping)
+	staff.PUT("/hris/mapping", rec.PutHRISMapping)
+	staff.GET("/hris/clients", rec.ListIntegrationClients)
+	staff.POST("/hris/clients", rec.CreateIntegrationClient)
+	staff.POST("/hris/clients/:id/revoke", rec.RevokeIntegrationClient)
+	// API tarik HRIS: token Bearer klien integrasi, tanpa sesi; limiter global + per klien.
+	integ := api.Group("/integrations/hris", rec.IntegrationAuth(), d.Limiter.RequireGlobalLimiter(d.Cfg.StrictSensitiveLimits),
+		rl("hris_api", 120, recruitment.IntegrationClientKey), interactive)
+	integ.GET("/items", rec.PullHRISItems)
+	integ.POST("/items/:ref/result", rec.PushHRISResult)
 
 	staff.GET("/workflows", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.List)
 	staff.GET("/workflows/:id", auth.RequireAnyPerm(auth.PermWorkflowsRead), wf.Get)

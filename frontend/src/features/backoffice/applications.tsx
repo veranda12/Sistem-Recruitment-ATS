@@ -10,6 +10,7 @@ import { BoardView } from "./board";
 import { HistoryCategorySection, NeedReviewSection, NoShowSection } from "./history";
 import { McuSection } from "./mcu";
 import { OfferSection } from "./offers";
+import { HrisSummarySection } from "./hris";
 import { Alert, Badge, Button, DL, Dialog, Field, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
 
 type List = { items: Schemas["StaffApplication"][]; nextCursor: string | null };
@@ -452,6 +453,7 @@ export function ApplicationDetail() {
               />
               <McuSection applicationId={d.id} summary={d.mcu} onChanged={q.reload} />
               <OfferSection applicationId={d.id} summary={d.offer} onChanged={q.reload} />
+              <HrisSummarySection summary={d.hris} />
               <NoShowSection d={d} onDone={q.reload} />
               <HistoryCategorySection h={d.historyCategory} />
               {d.otherApplications.length > 0 || d.hiddenOtherApplications > 0 ? (

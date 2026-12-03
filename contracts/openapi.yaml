@@ -25,6 +25,8 @@ tags:
   - name: workflow
   - name: ujian
   - name: ujian-staf
+  - name: integrasi
+    description: API server-ke-server untuk HRIS (token Bearer, tanpa sesi)
 paths:
   /org:
     get:
@@ -2869,7 +2871,303 @@ paths:
                     type: array
                     items: { type: object, required: [id, displayName], properties: { id: { type: string, format: uuid }, displayName: { type: string } } }
         "403": { $ref: "#/components/responses/Error" }
+  /hris/ready:
+    get:
+      tags: [staf]
+      summary: Lamaran hired tanpa item migrasi aktif (hris.manage, dalam scope) beserta kekurangan data menurut mapping yang berlaku. NIK tersamar.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, mappingVersion]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/HrisReadyItem" } }
+                  mappingVersion: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+  /hris/batches:
+    get:
+      tags: [staf]
+      summary: Batch migrasi yang seluruh isinya dalam scope hris.manage atau hris.approve
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/HrisBatchListItem" } } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: >
+        Buat batch dari 1-200 lamaran hired (hris.manage). Semua lamaran divalidasi dulu (status hired, tugas onboarding
+        wajib selesai, field wajib mapping terisi, belum di batch aktif, NIK belum dimigrasi lewat lamaran lain); satu saja
+        bermasalah = tidak ada yang dibuat (422 hris_validation_failed, details.items berisi daftar per lamaran). Batch
+        menyimpan salinan mapping dan menunggu persetujuan orang lain.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicationIds]
+              properties:
+                applicationIds: { type: array, minItems: 1, maxItems: 200, items: { type: string, format: uuid } }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "201": { description: Dibuat, content: { application/json: { schema: { $ref: "#/components/schemas/HrisBatchRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: already_batched (balapan dengan batch lain), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { description: validation_failed | hris_validation_failed, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /hris/batches/{id}:
+    get:
+      tags: [staf]
+      summary: Detail batch dan item (NIK tersamar). Di luar scope = 404.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HrisBatch" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /hris/batches/{id}/decision:
+    post:
+      tags: [staf]
+      summary: Setujui atau tolak batch (hris.approve, empat mata). Tolak wajib catatan dan membatalkan item yang antre.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                note: { type: string, maxLength: 500, description: Wajib (min 5) untuk reject }
+                version: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HrisBatchRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: same_approver | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /hris/batches/{id}/csv:
+    get:
+      tags: [staf]
+      summary: >
+        Berkas CSV untuk HRIS (hris.manage) berisi item yang masih antre, kolom sesuai mapping batch, BOM UTF-8, akhiran
+        CRLF, sel teks bebas dinetralkan dari formula. Memuat NIK, rekening, BPJS, NPWP lengkap: dibuat saat diunduh (tidak
+        disimpan), diaudit hris.csv_download, Cache-Control private, no-store, dibatasi 30/menit per pengguna; 503 bila
+        STRICT_SENSITIVE_LIMITS=true dan limiter global (Redis) tidak tersedia.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Berkas CSV, content: { text/csv: { schema: { type: string } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: batch_not_approved | nothing_queued, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /hris/batches/{id}/results/import:
+    post:
+      tags: [staf]
+      summary: >
+        Impor CSV hasil dari HRIS (hris.manage). Kolom ref, status (berhasil/gagal), employee_id, pesan; pemisah koma
+        atau titik koma; maksimal 2000 baris. commit=false = pratinjau dengan aturan yang sama tanpa menyimpan; baris
+        bermasalah dilewati, baris lain diterapkan dalam satu transaksi. Hasil yang sama = unchanged.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [csv, commit], properties: { csv: { type: string }, commit: { type: boolean } } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [committed, rows, migrated, failed, unchanged, errors]
+                properties:
+                  committed: { type: boolean }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [row, ref, outcome]
+                      properties:
+                        row: { type: integer, description: Nomor baris berkas (judul = 1) }
+                        ref: { type: string }
+                        outcome: { type: string, enum: [migrated, failed, unchanged, error] }
+                        employeeId: { type: string }
+                        message: { type: string }
+                  migrated: { type: integer }
+                  failed: { type: integer }
+                  unchanged: { type: integer }
+                  errors: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /hris/items/{id}/result:
+    post:
+      tags: [staf]
+      summary: Catat hasil migrasi satu item secara manual (hris.manage)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HrisResultInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HrisResultOutcome" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: batch_not_approved | item_cancelled | already_migrated | duplicate_employee_id | application_rebatched, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /hris/items/{id}/cancel:
+    post:
+      tags: [staf]
+      summary: Batalkan migrasi yang sudah tercatat berhasil (hris.approve), alasan wajib; lamaran dapat dimigrasi ulang
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason, version], properties: { reason: { type: string, minLength: 10, maxLength: 500 }, version: { type: integer } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HrisItemRef" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: invalid_status | stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /hris/mapping:
+    get:
+      tags: [staf]
+      summary: Katalog field sumber dan mapping kolom HRIS yang berlaku (bawaan bila version = 0). hris.manage, hris.approve, atau settings.manage.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HrisMapping" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [staf]
+      summary: Simpan mapping (settings.manage) sebagai versi baru dengan riwayat dan audit. Batch yang sudah dibuat tetap memakai salinannya.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, expectedVersion, reason]
+              properties:
+                items: { type: array, minItems: 1, maxItems: 60, items: { $ref: "#/components/schemas/HrisColumn" } }
+                expectedVersion: { type: integer }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HrisMapping" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: stale_version, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /hris/clients:
+    get:
+      tags: [staf]
+      summary: Klien integrasi HRIS (credentials.manage). Token tidak pernah ditampilkan ulang; hanya 4 karakter terakhir.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/IntegrationClient" } } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [staf]
+      summary: Buat klien integrasi (credentials.manage). Token hanya ada di respons ini; yang disimpan hanya hash SHA-256.
+      parameters: [{ $ref: "#/components/parameters/CSRF" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 3, maxLength: 100 } } } } }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, tokenHint, token]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  tokenHint: { type: string }
+                  token: { type: string, description: "atsh_ + 43 karakter base64url; tampil sekali" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /hris/clients/{id}/revoke:
+    post:
+      tags: [staf]
+      summary: Cabut token klien integrasi (credentials.manage); berlaku seketika
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/CSRF" }]
+      responses:
+        "204": { description: Dicabut }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /integrations/hris/items:
+    get:
+      tags: [integrasi]
+      summary: >
+        API tarik HRIS: item antre dari batch yang sudah disetujui (maks 500, terlama dulu). record berisi kolom sesuai
+        mapping batch dengan nilai mentah (NIK, rekening, BPJS, NPWP lengkap). Tanpa sesi dan CSRF; token Bearer klien
+        integrasi. Diaudit hris.pull; Cache-Control private, no-store; 120/menit per klien; 503 bila
+        STRICT_SENSITIVE_LIMITS=true dan limiter global tidak tersedia. Item tetap tampil sampai hasilnya dilaporkan.
+      security: [{ hrisToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [ref, batchNumber, record]
+                      properties:
+                        ref: { type: string, format: uuid, description: Referensi migrasi sekaligus kunci idempotensi }
+                        batchNumber: { type: string }
+                        record: { type: object, additionalProperties: { type: string } }
+        "401": { description: integration_unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /integrations/hris/items/{ref}/result:
+    post:
+      tags: [integrasi]
+      summary: >
+        Laporkan hasil migrasi satu referensi. Idempoten: hasil yang sama = outcome unchanged. Item berhasil tidak dapat
+        diganti (409 already_migrated); item gagal boleh dilaporkan berhasil sesudah HRIS mencoba ulang.
+      security: [{ hrisToken: [] }]
+      parameters: [{ name: ref, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, description: "berhasil|migrated|success|ok atau gagal|failed|error" }
+                employeeId: { type: string, maxLength: 50, pattern: "^[A-Za-z0-9][A-Za-z0-9._/-]{0,49}$", description: Wajib untuk berhasil; unik tanpa membedakan huruf besar/kecil }
+                message: { type: string, maxLength: 500, description: Wajib (min 3) untuk gagal }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref, status, employeeId, outcome]
+                properties:
+                  ref: { type: string, format: uuid }
+                  status: { type: string, enum: [migrated, failed] }
+                  employeeId: { type: string }
+                  outcome: { type: string, enum: [migrated, failed, unchanged] }
+        "401": { description: integration_unauthorized, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: batch_not_approved | item_cancelled | already_migrated | duplicate_employee_id | application_rebatched, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/Error" }
 components:
+  securitySchemes:
+    hrisToken:
+      type: http
+      scheme: bearer
+      description: Token klien integrasi HRIS (atsh_...), dibuat di Pengaturan HRIS; hanya untuk /integrations/hris
   parameters:
     Slug: { name: slug, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{3,120}$" } }
     Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3105,6 +3403,158 @@ components:
         perMinute: { type: number }
         score: { type: number }
         flags: { $ref: "#/components/schemas/KraepelinMetrics/properties/flags" }
+    HrisSummary:
+      type: object
+      description: Status migrasi HRIS terakhir lamaran (tanpa data pribadi)
+      required: [id, status, employeeId, resultAt, batchNumber, batchStatus, batchId]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, migrated, failed, cancelled] }
+        employeeId: { type: string }
+        resultAt: { type: [string, "null"], format: date-time }
+        batchNumber: { type: string }
+        batchStatus: { type: string, enum: [pending_approval, rejected, approved, closed] }
+        batchId: { type: string, format: uuid }
+    HrisReadyItem:
+      type: object
+      required: [applicationId, unitId, jobId, jobTitle, track, unitCode, fullName, hiredAt, lastItemStatus, nikMasked, problems, rehire]
+      properties:
+        applicationId: { type: string, format: uuid }
+        unitId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        jobTitle: { type: string }
+        track: { type: string }
+        unitCode: { type: string }
+        fullName: { type: string }
+        hiredAt: { type: string, format: date-time }
+        lastItemStatus: { type: string, description: Status item terakhir (failed/cancelled) atau kosong bila belum pernah dibatch }
+        nikMasked: { type: string }
+        problems: { type: array, items: { type: string }, description: Kosong = siap dimigrasi }
+        rehire: { type: boolean, description: NIK terdaftar sebagai mantan karyawan }
+    HrisBatchRef:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { type: string, enum: [pending_approval, rejected, approved, closed] }
+        version: { type: integer }
+    HrisItemRef:
+      type: object
+      required: [id, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, migrated, failed, cancelled] }
+        version: { type: integer }
+    HrisBatchListItem:
+      type: object
+      required: [id, number, status, note, mappingVersion, createdBy, createdByName, createdAt, decidedByName, decidedAt, decisionNote, closedAt, version, total, queued, migrated, failed, cancelled, canApprove]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { type: string, enum: [pending_approval, rejected, approved, closed] }
+        note: { type: string }
+        mappingVersion: { type: integer }
+        createdBy: { type: string, format: uuid }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        decidedByName: { type: [string, "null"] }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decisionNote: { type: string }
+        closedAt: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        total: { type: integer }
+        queued: { type: integer }
+        migrated: { type: integer }
+        failed: { type: integer }
+        cancelled: { type: integer }
+        canApprove: { type: boolean }
+    HrisBatchItem:
+      type: object
+      required: [id, applicationId, fullName, nikMasked, jobTitle, status, employeeId, message, resultSource, resultAt, resultByName, resultClientName, cancelReason, cancelledAt, version, canCancel, createdAt]
+      properties:
+        id: { type: string, format: uuid, description: Referensi migrasi }
+        applicationId: { type: string, format: uuid }
+        fullName: { type: string }
+        nikMasked: { type: string }
+        jobTitle: { type: string }
+        status: { type: string, enum: [queued, migrated, failed, cancelled] }
+        employeeId: { type: string }
+        message: { type: string }
+        resultSource: { type: string, enum: ["", csv, api, manual] }
+        resultAt: { type: [string, "null"], format: date-time }
+        resultByName: { type: [string, "null"] }
+        resultClientName: { type: [string, "null"] }
+        cancelReason: { type: string }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        canCancel: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    HrisBatch:
+      type: object
+      required: [id, number, status, note, mappingVersion, columns, createdByName, createdAt, decidedByName, decidedAt, decisionNote, closedAt, version, items, canApprove, canDownload, canRecord]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { type: string, enum: [pending_approval, rejected, approved, closed] }
+        note: { type: string }
+        mappingVersion: { type: integer }
+        columns: { type: array, items: { type: string }, description: Kolom berkas/API sesuai salinan mapping batch }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        decidedByName: { type: [string, "null"] }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decisionNote: { type: string }
+        closedAt: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/HrisBatchItem" } }
+        canApprove: { type: boolean }
+        canDownload: { type: boolean }
+        canRecord: { type: boolean }
+    HrisColumn:
+      type: object
+      required: [field, column, required]
+      properties:
+        field: { type: string, description: Kunci field sumber dari katalog }
+        column: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_][A-Za-z0-9_ .\\-]{0,63}$" }
+        required: { type: boolean, description: Wajib terisi agar lamaran boleh dibatch (ref selalu wajib) }
+    HrisMapping:
+      type: object
+      required: [fields, items, version, isDefault, canEdit]
+      properties:
+        fields: { type: array, items: { type: object, required: [key, label], properties: { key: { type: string }, label: { type: string } } } }
+        items: { type: array, items: { $ref: "#/components/schemas/HrisColumn" } }
+        version: { type: integer }
+        isDefault: { type: boolean }
+        canEdit: { type: boolean }
+    HrisResultInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, description: "berhasil|migrated|success|ok atau gagal|failed|error" }
+        employeeId: { type: string, maxLength: 50 }
+        message: { type: string, maxLength: 500 }
+    HrisResultOutcome:
+      type: object
+      required: [id, status, employeeId, outcome, version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [migrated, failed] }
+        employeeId: { type: string }
+        outcome: { type: string, enum: [migrated, failed, unchanged] }
+        version: { type: integer }
+    IntegrationClient:
+      type: object
+      required: [id, name, tokenHint, createdAt, lastUsedAt, revokedAt, createdByName, revokedByName]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        tokenHint: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: [string, "null"], format: date-time }
+        revokedAt: { type: [string, "null"], format: date-time }
+        createdByName: { type: string }
+        revokedByName: { type: [string, "null"] }
     KraepelinResult:
       type: object
       required: [attemptId, participantCode, packageName, status, resultStatus, startedAt, metrics]
@@ -4466,10 +4916,11 @@ components:
         canOnboarding: { type: boolean }
     ApplicationDetail:
       type: object
-      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions, mcu, offer]
+      required: [id, jobId, jobTitle, unitName, status, stage, appliedAt, stageEnteredAt, version, shortlisted, candidate, snapshot, snapshotAt, history, approvals, approvalCapacities, otherApplications, hiddenOtherApplications, historyCategory, actions, stages, canRevealIdentity, documents, interviews, evaluations, canSchedule, decisionNotifiedAt, cvParses, recruiter, canShortlist, canAssign, talentPool, canNotifyDecision, historyReview, onHold, noShows, noShowOptions, mcu, offer, hris]
       properties:
         mcu: { $ref: "#/components/schemas/McuSummary" }
         offer: { $ref: "#/components/schemas/OfferSummary" }
+        hris: { oneOf: [{ $ref: "#/components/schemas/HrisSummary" }, { type: "null" }] }
         id: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
         jobTitle: { type: string }

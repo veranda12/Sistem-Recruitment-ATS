@@ -42,6 +42,8 @@ sql:
             go_struct_tag: json:"-"
           - column: onboarding_profiles.sensitive_ciphertext
             go_struct_tag: json:"-"
+          - column: integration_clients.token_hash
+            go_struct_tag: json:"-"
           - column: onboarding_profiles.sensitive_nonce
             go_struct_tag: json:"-"
           - column: onboarding_profiles.key_version

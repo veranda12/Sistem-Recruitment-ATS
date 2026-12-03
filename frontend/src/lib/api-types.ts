@@ -8407,6 +8407,801 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hris/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lamaran hired tanpa item migrasi aktif (hris.manage, dalam scope) beserta kekurangan data menurut mapping yang berlaku. NIK tersamar. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["HrisReadyItem"][];
+                            mappingVersion: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Batch migrasi yang seluruh isinya dalam scope hris.manage atau hris.approve */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["HrisBatchListItem"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Buat batch dari 1-200 lamaran hired (hris.manage). Semua lamaran divalidasi dulu (status hired, tugas onboarding wajib selesai, field wajib mapping terisi, belum di batch aktif, NIK belum dimigrasi lewat lamaran lain); satu saja bermasalah = tidak ada yang dibuat (422 hris_validation_failed, details.items berisi daftar per lamaran). Batch menyimpan salinan mapping dan menunggu persetujuan orang lain.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        applicationIds: string[];
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisBatchRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description already_batched (balapan dengan batch lain) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description validation_failed | hris_validation_failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail batch dan item (NIK tersamar). Di luar scope = 404. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisBatch"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/batches/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Setujui atau tolak batch (hris.approve, empat mata). Tolak wajib catatan dan membatalkan item yang antre. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "approve" | "reject";
+                        /** @description Wajib (min 5) untuk reject */
+                        note?: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisBatchRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description same_approver | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/batches/{id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Berkas CSV untuk HRIS (hris.manage) berisi item yang masih antre, kolom sesuai mapping batch, BOM UTF-8, akhiran CRLF, sel teks bebas dinetralkan dari formula. Memuat NIK, rekening, BPJS, NPWP lengkap: dibuat saat diunduh (tidak disimpan), diaudit hris.csv_download, Cache-Control private, no-store, dibatasi 30/menit per pengguna; 503 bila STRICT_SENSITIVE_LIMITS=true dan limiter global (Redis) tidak tersedia.
+         *      */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Berkas CSV */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description batch_not_approved | nothing_queued */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                429: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/batches/{id}/results/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Impor CSV hasil dari HRIS (hris.manage). Kolom ref, status (berhasil/gagal), employee_id, pesan; pemisah koma atau titik koma; maksimal 2000 baris. commit=false = pratinjau dengan aturan yang sama tanpa menyimpan; baris bermasalah dilewati, baris lain diterapkan dalam satu transaksi. Hasil yang sama = unchanged.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        csv: string;
+                        commit: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            committed: boolean;
+                            rows: {
+                                /** @description Nomor baris berkas (judul = 1) */
+                                row: number;
+                                ref: string;
+                                /** @enum {string} */
+                                outcome: "migrated" | "failed" | "unchanged" | "error";
+                                employeeId?: string;
+                                message?: string;
+                            }[];
+                            migrated: number;
+                            failed: number;
+                            unchanged: number;
+                            errors: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/items/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat hasil migrasi satu item secara manual (hris.manage) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrisResultInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisResultOutcome"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description batch_not_approved | item_cancelled | already_migrated | duplicate_employee_id | application_rebatched */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/items/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batalkan migrasi yang sudah tercatat berhasil (hris.approve), alasan wajib; lamaran dapat dimigrasi ulang */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisItemRef"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description invalid_status | stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Katalog field sumber dan mapping kolom HRIS yang berlaku (bawaan bila version = 0). hris.manage, hris.approve, atau settings.manage. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisMapping"];
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        /** Simpan mapping (settings.manage) sebagai versi baru dengan riwayat dan audit. Batch yang sudah dibuat tetap memakai salinannya. */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["HrisColumn"][];
+                        expectedVersion: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HrisMapping"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Klien integrasi HRIS (credentials.manage). Token tidak pernah ditampilkan ulang; hanya 4 karakter terakhir. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["IntegrationClient"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Buat klien integrasi (credentials.manage). Token hanya ada di respons ini; yang disimpan hanya hash SHA-256. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            tokenHint: string;
+                            /** @description atsh_ + 43 karakter base64url; tampil sekali */
+                            token: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hris/clients/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cabut token klien integrasi (credentials.manage); berlaku seketika */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dicabut */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/hris/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** API tarik HRIS: item antre dari batch yang sudah disetujui (maks 500, terlama dulu). record berisi kolom sesuai mapping batch dengan nilai mentah (NIK, rekening, BPJS, NPWP lengkap). Tanpa sesi dan CSRF; token Bearer klien integrasi. Diaudit hris.pull; Cache-Control private, no-store; 120/menit per klien; 503 bila STRICT_SENSITIVE_LIMITS=true dan limiter global tidak tersedia. Item tetap tampil sampai hasilnya dilaporkan.
+         *      */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /**
+                                 * Format: uuid
+                                 * @description Referensi migrasi sekaligus kunci idempotensi
+                                 */
+                                ref: string;
+                                batchNumber: string;
+                                record: {
+                                    [key: string]: string;
+                                };
+                            }[];
+                        };
+                    };
+                };
+                /** @description integration_unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                429: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/hris/items/{ref}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Laporkan hasil migrasi satu referensi. Idempoten: hasil yang sama = outcome unchanged. Item berhasil tidak dapat diganti (409 already_migrated); item gagal boleh dilaporkan berhasil sesudah HRIS mencoba ulang.
+         *      */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ref: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description berhasil|migrated|success|ok atau gagal|failed|error */
+                        status: string;
+                        /** @description Wajib untuk berhasil; unik tanpa membedakan huruf besar/kecil */
+                        employeeId?: string;
+                        /** @description Wajib (min 3) untuk gagal */
+                        message?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            ref: string;
+                            /** @enum {string} */
+                            status: "migrated" | "failed";
+                            employeeId: string;
+                            /** @enum {string} */
+                            outcome: "migrated" | "failed" | "unchanged";
+                        };
+                    };
+                };
+                /** @description integration_unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description batch_not_approved | item_cancelled | already_migrated | duplicate_employee_id | application_rebatched */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8610,6 +9405,185 @@ export interface components {
             perMinute: number;
             score: number;
             flags: components["schemas"]["KraepelinMetrics"]["flags"];
+        };
+        /** @description Status migrasi HRIS terakhir lamaran (tanpa data pribadi) */
+        HrisSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "migrated" | "failed" | "cancelled";
+            employeeId: string;
+            /** Format: date-time */
+            resultAt: string | null;
+            batchNumber: string;
+            /** @enum {string} */
+            batchStatus: "pending_approval" | "rejected" | "approved" | "closed";
+            /** Format: uuid */
+            batchId: string;
+        };
+        HrisReadyItem: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            unitId: string;
+            /** Format: uuid */
+            jobId: string;
+            jobTitle: string;
+            track: string;
+            unitCode: string;
+            fullName: string;
+            /** Format: date-time */
+            hiredAt: string;
+            /** @description Status item terakhir (failed/cancelled) atau kosong bila belum pernah dibatch */
+            lastItemStatus: string;
+            nikMasked: string;
+            /** @description Kosong = siap dimigrasi */
+            problems: string[];
+            /** @description NIK terdaftar sebagai mantan karyawan */
+            rehire: boolean;
+        };
+        HrisBatchRef: {
+            /** Format: uuid */
+            id: string;
+            number?: string;
+            /** @enum {string} */
+            status: "pending_approval" | "rejected" | "approved" | "closed";
+            version?: number;
+        };
+        HrisItemRef: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "migrated" | "failed" | "cancelled";
+            version: number;
+        };
+        HrisBatchListItem: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            status: "pending_approval" | "rejected" | "approved" | "closed";
+            note: string;
+            mappingVersion: number;
+            /** Format: uuid */
+            createdBy: string;
+            createdByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            decidedByName: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+            total: number;
+            queued: number;
+            migrated: number;
+            failed: number;
+            cancelled: number;
+            canApprove: boolean;
+        };
+        HrisBatchItem: {
+            /**
+             * Format: uuid
+             * @description Referensi migrasi
+             */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            fullName: string;
+            nikMasked: string;
+            jobTitle: string;
+            /** @enum {string} */
+            status: "queued" | "migrated" | "failed" | "cancelled";
+            employeeId: string;
+            message: string;
+            /** @enum {string} */
+            resultSource: "" | "csv" | "api" | "manual";
+            /** Format: date-time */
+            resultAt: string | null;
+            resultByName: string | null;
+            resultClientName: string | null;
+            cancelReason: string;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            version: number;
+            canCancel: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        HrisBatch: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            status: "pending_approval" | "rejected" | "approved" | "closed";
+            note: string;
+            mappingVersion: number;
+            /** @description Kolom berkas/API sesuai salinan mapping batch */
+            columns: string[];
+            createdByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            decidedByName: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+            items: components["schemas"]["HrisBatchItem"][];
+            canApprove: boolean;
+            canDownload: boolean;
+            canRecord: boolean;
+        };
+        HrisColumn: {
+            /** @description Kunci field sumber dari katalog */
+            field: string;
+            column: string;
+            /** @description Wajib terisi agar lamaran boleh dibatch (ref selalu wajib) */
+            required: boolean;
+        };
+        HrisMapping: {
+            fields: {
+                key: string;
+                label: string;
+            }[];
+            items: components["schemas"]["HrisColumn"][];
+            version: number;
+            isDefault: boolean;
+            canEdit: boolean;
+        };
+        HrisResultInput: {
+            /** @description berhasil|migrated|success|ok atau gagal|failed|error */
+            status: string;
+            employeeId?: string;
+            message?: string;
+        };
+        HrisResultOutcome: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "migrated" | "failed";
+            employeeId: string;
+            /** @enum {string} */
+            outcome: "migrated" | "failed" | "unchanged";
+            version: number;
+        };
+        IntegrationClient: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            tokenHint: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            createdByName: string;
+            revokedByName: string | null;
         };
         KraepelinResult: {
             /** Format: uuid */
@@ -10165,6 +11139,7 @@ export interface components {
         ApplicationDetail: {
             mcu: components["schemas"]["McuSummary"];
             offer: components["schemas"]["OfferSummary"];
+            hris: components["schemas"]["HrisSummary"] | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */

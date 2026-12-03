@@ -274,7 +274,8 @@ SELECT l.id, l.actor_user_id, l.actor_kind, l.action, l.target_type, l.target_id
        u.display_name AS actor_name,
        (CASE WHEN l.action = 'application.approval' OR l.action LIKE 'approval.%' OR l.action LIKE 'requisition.%'
              OR l.action LIKE 'history_review.%' OR l.action LIKE 'objection.%' OR l.action LIKE 'mcu.%'
-             OR l.action LIKE 'offer.%' OR l.action LIKE 'onboarding.%' THEN l.detail END)::jsonb AS detail,
+             OR l.action LIKE 'offer.%' OR l.action LIKE 'onboarding.%'
+             OR l.action LIKE 'hris.%' OR l.action LIKE 'integration.%' THEN l.detail END)::jsonb AS detail,
        ob.display_name AS on_behalf_name, dg.display_name AS delegator_name, de.display_name AS delegate_name
 FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_user_id
 LEFT JOIN users ob ON ob.id::text = l.detail->>'onBehalfOf' AND l.org_id = ob.org_id
