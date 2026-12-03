@@ -116,7 +116,7 @@ func TestValidateFormer(t *testing.T) {
 		{"tanggal salah", func(r *formerReq) { r.EndedOn = "30/06/2025" }, "endedOn"},
 		{"alasan tidak dikenal", func(r *formerReq) { r.EndReason = "dipecat" }, "endReason"},
 		{"rehire tidak dikenal", func(r *formerReq) { r.RehireStatus = "mungkin" }, "rehireStatus"},
-		{"track tidak dikenal", func(r *formerReq) { r.AffectedTrack = str("SUPERVISOR") }, "affectedTrack"},
+		{"format track salah", func(r *formerReq) { r.AffectedTrack = str("supervisor") }, "affectedTrack"},
 		{"berlaku sebelum berakhir", func(r *formerReq) { r.ValidUntil = str("2025-01-01") }, "validUntil"},
 		{"disiplin tanpa bukti", func(r *formerReq) { r.DisciplinaryVerified, r.DisciplinaryNote = true, "Pelanggaran berat" }, "disciplinaryNote"},
 		{"disiplin tanpa catatan", func(r *formerReq) { r.DisciplinaryVerified, r.EvidenceRef = true, "SK-1" }, "disciplinaryNote"},

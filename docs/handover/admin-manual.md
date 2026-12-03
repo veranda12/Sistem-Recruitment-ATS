@@ -29,6 +29,13 @@ Izin `identity.correct_approve` bawaan hanya dimiliki Super Admin. Bila HR Manag
 - *Kebijakan*: retensi, batas idle staf, kesempatan ujian, batas akomodasi, SLA persetujuan, ambang PTK wajib Manajemen (`requisition.mgmt_min_headcount`, 0 = tanpa level Manajemen; berlaku untuk pengajuan berikutnya). Setiap perubahan butuh alasan, dapat diberi waktu berlaku, tercatat versi dan riwayatnya. Nilai "belum ditetapkan" menunggu keputusan pemilik kebijakan.
 - Master data unit/lokasi dinonaktifkan (bukan dihapus) agar histori tetap utuh: `POST /api/v1/admin/units|locations/{id}/active`.
 
+## Track rekrutmen (`/staf/track`)
+
+- *Tambah track*: kode (huruf besar, angka, garis bawah; tidak dapat diubah), nama, label program untuk dokumen offer (`{{program}}`), keterangan, pendidikan minimal lowongan, urutan tampil. Track baru langsung muncul di form PTK, lowongan, pengumuman, template kontrak, filter portal dan laporan, serta mendapat pengaturan cooldown histori dan interpretasi AI sendiri di *Pengaturan* (bawaan cooldown 6 bulan, AI mati).
+- *Wajib workflow khusus*: hanya dapat dinyalakan bila sudah ada workflow khusus track itu (bawaan hanya Management Trainee). Untuk track baru, lowongan memakai workflow umum.
+- *Nonaktifkan* (bukan hapus): track hilang dari pilihan data baru dan draft lowongan track itu tidak dapat diterbitkan; lowongan tayang, lamaran, dan laporan tetap berjalan. Perubahan pendidikan minimal berlaku untuk lowongan berikutnya.
+- Setiap perubahan memakai versi (dua admin mengubah bersamaan: yang kedua diminta memuat ulang) dan tercatat di Audit (`admin.track_`).
+
 ## Interpretasi AI psikotes
 
 Fitur mati secara bawaan. Untuk mengaktifkan: (1) pasang Ollama di server lokal atau jaringan privat dan unduh model; (2) isi `AI_OLLAMA_URL` (contoh `http://localhost:11434`) dan `AI_OLLAMA_MODEL` di lingkungan API dan worker, lalu mulai ulang keduanya (alamat internet publik ditolak); (3) di *Pengaturan* nyalakan *Interpretasi AI psikotes* per track. Narasi hanya bahan peninjau dan tidak mengubah skor atau tahap. Bila model tidak menjawab, entri berstatus gagal dan dapat diminta ulang; semua permintaan dan catatan peninjau ada di Audit (`exam.ai_`).

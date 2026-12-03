@@ -2,7 +2,8 @@ import { JobContentDialog } from "./jobContent";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError, patch, post, type Schemas } from "../../lib/api";
-import { educationRequirement, employmentLabel, fmtDate, minEducationLabel, statusLabel, trackLabel } from "../../lib/format";
+import { educationRequirement, employmentLabel, fmtDate, minEducationLabel, statusLabel } from "../../lib/format";
+import { useTracks, type TrackItem } from "../../lib/tracks";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
@@ -20,12 +21,14 @@ type Requisition = {
   qualifications: string;
 };
 
-// Kunci workflow template per track (seed). Memilih track mengisi kunci ini; bisa diubah manual.
+// Kunci workflow template per track bawaan (seed). Memilih track mengisi kunci ini; bisa diubah manual. Track tambahan
+// admin tidak punya template, jadi workflow yang sedang dipilih dipertahankan.
 const workflowOf: Record<string, string> = { OPERATOR: "track-operator", STAFF: "track-staff", MT_S1_D4: "track-mt-s1-d4" };
 
-// Lowongan MT wajib minimal S1/D4 (server menolak yang lebih rendah). Memilih track MT menaikkan syarat bila perlu.
-const syaratTrack = (track: string, minEducation: string) =>
-  track === "MT_S1_D4" && minEducation !== "S1_D4" && minEducation !== "S2" ? "S1_D4" : minEducation;
+// Urutan jenjang (sama dengan server). Track dengan pendidikan minimal (master, bawaan MT = S1/D4) menaikkan syarat bila perlu.
+const eduRank: Record<string, number> = { SMA_SMK: 1, D3: 2, S1_D4: 3, S2: 4 };
+const syaratTrack = (t: TrackItem | undefined, minEducation: string) =>
+  t?.minEducation && (eduRank[minEducation] ?? 0) < (eduRank[t.minEducation] ?? 0) ? t.minEducation : minEducation;
 
 const emptyForm = {
   title: "",
@@ -47,6 +50,8 @@ export function JobsPage() {
   const q = useQuery<{ items: Job[] }>("/staff/jobs");
   const org = useQuery<Schemas["PublicOrg"]>("/org");
   const { can } = useSession();
+  const tracks = useTracks();
+  const trackOf = (code: string) => tracks.all.find((t) => t.code === code);
   const toast = useToast();
   const [confirm, setConfirm] = useState<{ job: Job; to: "publish" | "close" } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,7 +92,7 @@ export function JobsPage() {
       description: f.description.trim() ? f.description : (r?.jobDescription ?? ""),
       requirements: f.requirements.trim() ? f.requirements : (r?.qualifications ?? ""),
       workflowKey: r ? (workflowOf[r.track] ?? f.workflowKey) : f.workflowKey,
-      minEducation: r ? syaratTrack(r.track, f.minEducation) : f.minEducation,
+      minEducation: r ? syaratTrack(trackOf(r.track), f.minEducation) : f.minEducation,
     }));
   };
 
@@ -166,7 +171,7 @@ export function JobsPage() {
               <div>
                 <p className="text-[17px] font-semibold">{j.title}</p>
                 <p className="text-sm text-ink-2">
-                  {j.unitName} · {j.locationName} · {employmentLabel[j.employmentType]} · Track {trackLabel[j.track]} · kuota {j.quota} · {j.applicationCount} lamaran
+                  {j.unitName} · {j.locationName} · {employmentLabel[j.employmentType]} · Track {tracks.label(j.track)} · kuota {j.quota} · {j.applicationCount} lamaran
                   {j.minEducation ? ` · pendidikan ${educationRequirement(j.minEducation, j.minGpa).toLowerCase()}` : ""}
                   {j.closesAt ? ` · batas ${fmtDate(j.closesAt)}` : ""}
                 </p>
@@ -224,7 +229,7 @@ export function JobsPage() {
         </div>
       </Dialog>
 
-      <Dialog open={!!kuotaJob} onOpenChange={(o) => !o && setKuotaJob(null)} title="Ubah kuota" description={kuotaJob ? `${kuotaJob.title} · Track ${trackLabel[kuotaJob.track]}` : undefined}>
+      <Dialog open={!!kuotaJob} onOpenChange={(o) => !o && setKuotaJob(null)} title="Ubah kuota" description={kuotaJob ? `${kuotaJob.title} · Track ${tracks.label(kuotaJob.track)}` : undefined}>
         {kuotaErr ? <Alert tone="danger">{kuotaErr.fieldErrors?.quota ?? kuotaErr.message}</Alert> : null}
         <div className="mt-3 flex flex-col gap-3">
           <Field label="Kuota" required error={kuotaErr?.fieldErrors?.quota} hint="Total kuota lowongan aktif dalam satu permintaan tidak boleh melebihi kebutuhan.">
@@ -292,7 +297,7 @@ export function JobsPage() {
                 <option value="">Pilih permintaan tenaga kerja</option>
                 {disetujui.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {`${r.title} · ${r.headcount} orang · ${trackLabel[r.track]}`}
+                    {`${r.title} · ${r.headcount} orang · ${tracks.label(r.track)}`}
                   </option>
                 ))}
               </Select>
@@ -317,9 +322,9 @@ export function JobsPage() {
             </p>
             <Select id="lowongan-track" aria-describedby="lowongan-track-hint" invalid={!!fe.track} disabled value={form.track}>
               <option value="">Ikut permintaan</option>
-              {Object.entries(trackLabel).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
+              {tracks.all.map((x) => (
+                <option key={x.code} value={x.code}>
+                  {x.name}
                 </option>
               ))}
             </Select>
@@ -342,13 +347,17 @@ export function JobsPage() {
           <Field
             label="Pendidikan minimum"
             error={fe.minEducation}
-            hint={form.track === "MT_S1_D4" ? "Lowongan Management Trainee wajib minimal S1/D4." : "Kosongkan bila tanpa syarat. D4 setara S1."}
+            hint={
+              trackOf(form.track)?.minEducation
+                ? `Lowongan track ${tracks.label(form.track)} wajib minimal ${minEducationLabel[trackOf(form.track)?.minEducation ?? ""]}.`
+                : "Kosongkan bila tanpa syarat. D4 setara S1."
+            }
           >
             {({ id, invalid }) => (
               <Select id={id} invalid={invalid} value={form.minEducation} onChange={(e) => setForm({ ...form, minEducation: e.target.value })}>
                 <option value="">Tanpa syarat</option>
                 {Object.entries(minEducationLabel).map(([k, v]) => (
-                  <option key={k} value={k} disabled={form.track === "MT_S1_D4" && (k === "SMA_SMK" || k === "D3")}>
+                  <option key={k} value={k} disabled={(eduRank[k] ?? 0) < (eduRank[trackOf(form.track)?.minEducation ?? ""] ?? 0)}>
                     {v}
                   </option>
                 ))}

@@ -54,7 +54,6 @@ var (
 	contractForbidden = map[string][]string{"pkwtt": {"lama_kontrak", "tanggal_berakhir"}}
 	contractKindLabel = map[string]string{"offering_letter": "Offering Letter", "pkwt": "PKWT", "pkwtt": "PKWTT"}
 	contractTypeLabel = map[string]string{"pkwt": "PKWT (Perjanjian Kerja Waktu Tertentu)", "pkwtt": "PKWTT (Perjanjian Kerja Waktu Tidak Tertentu)"}
-	trackProgramLabel = map[string]string{"OPERATOR": "Operator / Umum", "STAFF": "Staff / Professional", "MT_S1_D4": "Management Trainee S1/D4"}
 	contractPHRe      = regexp.MustCompile(`\{\{\s*([a-z_]+)\s*\}\}`)
 	monthsID          = []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 	// ContractSampleVars: data fiktif untuk pratinjau template.
@@ -91,7 +90,7 @@ func validateContractTemplate(kind, track, title, body, note string) map[string]
 	if !slices.Contains(contractKinds, kind) {
 		f["kind"] = "Pilih jenis template: Offering Letter, PKWT, atau PKWTT."
 	}
-	if track != "" && !slices.Contains(trackValues, track) {
+	if track != "" && !trackCodeRe.MatchString(track) {
 		f["track"] = "Track tidak dikenal (kosongkan untuk semua track)."
 	}
 	if n := runeLen(title); n < 3 || n > 200 {
@@ -191,8 +190,13 @@ func (h *Handler) ListContractTemplates(c *gin.Context) {
 	for _, k := range contractPlaceholders {
 		phs = append(phs, ph{k, ContractPlaceholderLabels[k]})
 	}
+	tracks, err := platform.TrackCodes(c.Request.Context(), h.Q, h.OrgID, true)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"drafts": drafts, "versions": versions, "placeholders": phs, "required": contractRequired,
-		"tracks": trackValues, "canEdit": p.CanAny(auth.PermOffersTemplates), "canPublish": p.CanAny(auth.PermOffersPublish), "me": p.UserID})
+		"tracks": tracks, "canEdit": p.CanAny(auth.PermOffersTemplates), "canPublish": p.CanAny(auth.PermOffersPublish), "me": p.UserID})
 }
 
 // PUT /offer-templates/draft (offers.templates)
@@ -204,7 +208,16 @@ func (h *Handler) SaveContractDraft(c *gin.Context) {
 		return
 	}
 	req.Title, req.Note = strings.TrimSpace(req.Title), strings.TrimSpace(req.Note)
-	if f := validateContractTemplate(req.Kind, req.Track, req.Title, req.Body, req.Note); len(f) > 0 {
+	f := validateContractTemplate(req.Kind, req.Track, req.Title, req.Body, req.Note)
+	if req.Track != "" && f["track"] == "" {
+		if ok, err := trackOK(c.Request.Context(), h.Q, h.OrgID, req.Track, true); err != nil {
+			platform.Fail(c, err)
+			return
+		} else if !ok {
+			f["track"] = "Pilih track yang aktif (kosongkan untuk semua track)."
+		}
+	}
+	if len(f) > 0 {
 		platform.Fail(c, platform.ErrValidation(f))
 		return
 	}
@@ -391,7 +404,7 @@ func offerVars(x sqlc.OfferContextRow, number string, today time.Time, req offer
 	v := map[string]string{
 		"nomor": number, "tanggal": dateID(today), "organisasi": x.OrgName, "nama": name, "alamat": addr,
 		"jabatan": x.JobTitle, "departemen": x.UnitName, "lokasi": x.LocationName + " (" + x.LocationCity + ")",
-		"program": trackProgramLabel[x.Track], "jenis_kontrak": contractTypeLabel[req.ContractType],
+		"program": x.TrackProgramLabel, "jenis_kontrak": contractTypeLabel[req.ContractType],
 		"tanggal_bergabung": dateID(join), "ketentuan": req.Terms, "batas_jawaban": dateID(respond),
 	}
 	if req.ContractMonths != nil {

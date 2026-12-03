@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, post, type Schemas } from "../../lib/api";
-import { fmtDateTime, statusLabel, trackLabel } from "../../lib/format";
+import { fmtDateTime, statusLabel } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useQuery } from "../../lib/useQuery";
 import {
   Alert,
@@ -27,6 +28,7 @@ const educationLabel: Record<string, string> = {
 };
 
 export function TalentPoolPage() {
+  const tracks = useTracks();
   const [form, setForm] = useState({ q: "", track: "", minEducation: "" });
   const [query, setQuery] = useState("");
   const q = useQuery<{ items: Member[]; limit: number }>(
@@ -72,9 +74,9 @@ export function TalentPoolPage() {
               onChange={(e) => setForm({ ...form, track: e.target.value })}
             >
               <option value="">Semua</option>
-              {Object.entries(trackLabel).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
+              {tracks.all.map((t) => (
+                <option key={t.code} value={t.code}>
+                  {t.name}
                 </option>
               ))}
             </Select>

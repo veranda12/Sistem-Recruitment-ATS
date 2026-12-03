@@ -19,7 +19,8 @@ import (
 // Laporan MPP Fulfillment per PTK (BRD Bab 6, laporan no. 1). Dashboard dan ekspor memakai BuildMPP yang sama
 // sehingga angka JSON dan CSV identik untuk filter yang sama.
 
-// Allowlist track; sumber kebenaran tetap CHECK di database (0016).
+// mppTracks: tiga track bawaan, kini hanya dipakai filter laporan hasil tes (tests.go) karena battery ujian
+// (modul Developer 1) masih tiga track. Laporan MPP memakai master track (2-9, migrasi 0040).
 var mppTracks = []string{"OPERATOR", "STAFF", "MT_S1_D4"}
 
 type MPPFilter struct {
@@ -104,12 +105,16 @@ func mppDefinitions(tz string) map[string]string {
 	}
 }
 
-// resolveMPPFilter memvalidasi track (allowlist) dan kode unit (harus unit organisasi ini).
+// resolveMPPFilter memvalidasi track (ada di master, termasuk nonaktif) dan kode unit (harus unit organisasi ini).
 func resolveMPPFilter(ctx context.Context, q *sqlc.Queries, org uuid.UUID, track, unit string) (MPPFilter, error) {
 	f := MPPFilter{}
 	fe := map[string]string{}
 	if track = strings.TrimSpace(track); track != "" {
-		if !slices.Contains(mppTracks, track) {
+		codes, err := platform.TrackCodes(ctx, q, org, false)
+		if err != nil {
+			return f, err
+		}
+		if !slices.Contains(codes, track) {
 			fe["track"] = "Track tidak dikenal."
 		} else {
 			f.Track = &track
@@ -179,7 +184,12 @@ func BuildMPP(ctx context.Context, q *sqlc.Queries, org uuid.UUID, s auth.Scope,
 		t.Gap += gap
 		t.filled += filled
 	}
-	for _, k := range mppTracks {
+	// Total per track urut master (sort_order); track nonaktif tetap dihitung bila punya data.
+	codes, err := platform.TrackCodes(ctx, q, org, false)
+	if err != nil {
+		return rep, err
+	}
+	for _, k := range codes {
 		if t := totals[k]; t != nil {
 			if t.Headcount > 0 {
 				t.FilledPercent = float64((t.filled*10000+t.Headcount/2)/t.Headcount) / 100

@@ -35,7 +35,6 @@ var (
 	noShowReasons = []string{"tanpa_konfirmasi", "sakit", "bounce_email", "jadwal_berubah", "gangguan_sistem", "darurat", "lainnya"}
 	endReasons    = []string{"kontrak_habis", "resign", "phk_disiplin", "phk_lainnya", "lainnya"}
 	rehireValues  = []string{"eligible", "perlu_verifikasi", "tidak"}
-	trackValues   = []string{"OPERATOR", "STAFF", "MT_S1_D4"}
 )
 
 func runeLen(s string) int { return utf8.RuneCountInString(strings.TrimSpace(s)) }
@@ -367,8 +366,8 @@ func validateFormer(r formerReq, withNIK bool) (formerParsed, map[string]string)
 		f["rehireStatus"] = "Pilih status rehire."
 	}
 	if r.AffectedTrack != nil && *r.AffectedTrack != "" {
-		if !slices.Contains(trackValues, *r.AffectedTrack) {
-			f["affectedTrack"] = "Track tidak dikenal."
+		if !trackCodeRe.MatchString(*r.AffectedTrack) {
+			f["affectedTrack"] = msgTrackUnknown
 		}
 		t := *r.AffectedTrack
 		out.track = &t
@@ -478,11 +477,15 @@ func (h *Handler) CreateFormerEmployee(c *gin.Context) {
 		return
 	}
 	v, f := validateFormer(req, true)
+	ctx := c.Request.Context()
+	if err := h.formerTrackKnown(ctx, h.Q, v, f); err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	if len(f) > 0 {
 		platform.Fail(c, platform.ErrValidation(f))
 		return
 	}
-	ctx := c.Request.Context()
 	var out sqlc.FormerEmployee
 	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)
@@ -521,11 +524,15 @@ func (h *Handler) UpdateFormerEmployee(c *gin.Context) {
 		return
 	}
 	v, f := validateFormer(req, false)
+	ctx := c.Request.Context()
+	if err := h.formerTrackKnown(ctx, h.Q, v, f); err != nil {
+		platform.Fail(c, err)
+		return
+	}
 	if len(f) > 0 {
 		platform.Fail(c, platform.ErrValidation(f))
 		return
 	}
-	ctx := c.Request.Context()
 	var out sqlc.FormerEmployee
 	err = platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)
@@ -706,6 +713,9 @@ func (h *Handler) ImportFormerEmployees(c *gin.Context) {
 		for i, r := range rows {
 			line := i + 2
 			v, f := validateFormer(r, true)
+			if err := h.formerTrackKnown(ctx, q, v, f); err != nil {
+				return err
+			}
 			res := importRow{Row: line}
 			if v.nik != "" && len(v.nik) == 16 {
 				res.NIKMasked = maskNIK(v.nik[12:])

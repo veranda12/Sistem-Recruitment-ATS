@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { ApiError, post, type Schemas } from "../../lib/api";
-import { fmtDateTime, getOrgTimeZone, trackLabel } from "../../lib/format";
+import { fmtDateTime, getOrgTimeZone } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Button, Field, Input, PageHeader, PageState, Select, useToast } from "../../ui";
@@ -228,6 +229,7 @@ function MPPSection({ from, to, track, unit, onFilter, onExport }: {
   onFilter: (k: "track" | "unit", v: string) => void;
   onExport?: () => void;
 }) {
+  const tracks = useTracks();
   const qs = new URLSearchParams({ from, to, ...(track ? { track } : {}), ...(unit ? { unit } : {}) }).toString();
   const q = useQuery<MPP>(`/reports/mpp?${qs}`);
   const org = useQuery<Schemas["PublicOrg"]>("/org");
@@ -242,9 +244,9 @@ function MPPSection({ from, to, track, unit, onFilter, onExport }: {
           Track
           <Select value={track} onChange={(e) => onFilter("track", e.target.value)}>
             <option value="">Semua track</option>
-            {Object.entries(trackLabel).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+            {tracks.all.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.name}
               </option>
             ))}
           </Select>
@@ -269,7 +271,7 @@ function MPPSection({ from, to, track, unit, onFilter, onExport }: {
               <dl className="mb-4 grid gap-3 sm:grid-cols-3">
                 {q.data.tracks.map((t) => (
                   <div key={t.track} className="border-l-4 border-primary bg-surface px-3 py-2">
-                    <dt className="text-sm text-ink-2">Track {trackLabel[t.track] ?? t.track}</dt>
+                    <dt className="text-sm text-ink-2">Track {tracks.label(t.track)}</dt>
                     <dd className="text-[15px]">
                       <span className="text-[22px] font-bold">{pct(t.filledPercent)}</span> terpenuhi · {t.hired} dari {t.headcount} · gap {t.gap} · {t.requisitions} PTK
                     </dd>
@@ -297,7 +299,7 @@ function MPPSection({ from, to, track, unit, onFilter, onExport }: {
                       <th scope="row" className="py-2 pr-4 font-semibold">
                         {r.title}
                       </th>
-                      <td className="py-2 pr-4">{trackLabel[r.track] ?? r.track}</td>
+                      <td className="py-2 pr-4">{tracks.label(r.track)}</td>
                       <td className="py-2 pr-4">{r.unitName}</td>
                       <td className="py-2 pr-4">{r.approvedDate}</td>
                       <td className="py-2 pr-4">{r.headcount}</td>

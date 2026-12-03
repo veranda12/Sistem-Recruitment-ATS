@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, get, newIdempotencyKey, post, type Schemas } from "../../lib/api";
-import { educationRequirement, employmentLabel, fmtDate, trackLabel } from "../../lib/format";
+import { educationRequirement, employmentLabel, fmtDate } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, PageState, Select, Input } from "../../ui";
@@ -20,6 +21,7 @@ export default function CareerRoutes() {
 }
 
 function Home() {
+  const tracks = useTracks();
   const org = useQuery<Schemas["PublicOrg"]>("/org");
   const [params, setParams] = useSearchParams();
   const filters = { unit: params.get("unit") ?? "", location: params.get("location") ?? "", type: params.get("type") ?? "", track: params.get("track") ?? "", q: params.get("q") ?? "" };
@@ -129,9 +131,9 @@ function Home() {
           Track
           <Select value={filters.track} onChange={(e) => setFilter("track", e.target.value)}>
             <option value="">Semua track</option>
-            {Object.entries(trackLabel).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+            {tracks.active.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.name}
               </option>
             ))}
           </Select>
@@ -171,7 +173,7 @@ function Home() {
                 {j.title}
               </Link>
               <p className="mt-1 text-[15px] text-ink-2">
-                {j.unit.name} · {j.location.city} · {employmentLabel[j.employmentType]} · Track {trackLabel[j.track]}
+                {j.unit.name} · {j.location.city} · {employmentLabel[j.employmentType]} · Track {tracks.label(j.track)}
               </p>
               <p className="mt-1 text-sm text-ink-2">Batas lamaran: {j.closesAt ? fmtDate(j.closesAt) : "Sampai posisi terisi"}</p>
             </li>
@@ -190,6 +192,7 @@ function Home() {
 }
 
 function JobDetail() {
+  const tracks = useTracks();
   const { slug = "" } = useParams();
   const job = useQuery<Schemas["PublicJobDetail"]>(`/jobs/${encodeURIComponent(slug)}`);
   const { session } = useSession();
@@ -234,7 +237,7 @@ function JobDetail() {
           </Link>
           <h1 className="mt-2 text-[28px] md:text-[32px]">{job.data.title}</h1>
           <p className="mt-1 text-ink-2">
-            {job.data.unit.name} · {job.data.location.name}, {job.data.location.city} · {employmentLabel[job.data.employmentType]} · Track {trackLabel[job.data.track]}
+            {job.data.unit.name} · {job.data.location.name}, {job.data.location.city} · {employmentLabel[job.data.employmentType]} · Track {tracks.label(job.data.track)}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge status={job.data.acceptingApplications ? "published" : "closed"}>{job.data.acceptingApplications ? "Menerima lamaran" : "Lowongan ditutup"}</Badge>

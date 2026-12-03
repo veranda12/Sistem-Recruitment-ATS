@@ -130,6 +130,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track rekrutmen organisasi (master data, urut sortOrder), termasuk nonaktif untuk label data lama
+         * @description Hanya track aktif yang boleh dipilih untuk PTK, lowongan, workflow, pengumuman, dan template baru. Filter menerima track nonaktif.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["TrackPublic"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -1419,7 +1460,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** @description Workflow harus sesuai track lowongan. Workflow ber-track hanya untuk track yang sama; lowongan MT_S1_D4 wajib memakai workflow track MT; workflow umum (tanpa track) boleh untuk OPERATOR dan STAFF. Pelanggaran memberi 422 dengan fieldErrors.workflowKey, diperiksa setelah track diwarisi dari permintaan tenaga kerja. */
+        /** @description Track harus aktif di master (GET /tracks). Workflow harus sesuai track lowongan: workflow ber-track hanya untuk track yang sama; track dengan requiresTrackWorkflow (bawaan MT_S1_D4) wajib memakai workflow khusus track itu; workflow umum (tanpa track) boleh untuk track lain. Pelanggaran memberi 422 dengan fieldErrors.workflowKey, diperiksa setelah track diwarisi dari permintaan tenaga kerja. minEducation track (bawaan MT_S1_D4 = S1_D4) wajib dipenuhi (fieldErrors.minEducation). */
         post: {
             parameters: {
                 query?: never;
@@ -6475,6 +6516,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Master track lengkap dengan jumlah pemakaian (settings.manage) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["TrackAdmin"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Tambah track (settings.manage); kode tidak dapat diubah sesudahnya dan track tidak dapat dihapus */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrackInput"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrackRecord"];
+                    };
+                };
+                /** @description track_exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tracks/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ubah atribut atau status aktif track (settings.manage); aturan pendidikan dan workflow berlaku untuk lowongan baru
+         * @description Field code di body diabaikan (kode dari path). requiresTrackWorkflow hanya boleh dinyalakan bila sudah ada workflow khusus track itu.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    code: components["schemas"]["Track"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrackInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrackRecord"];
+                    };
+                };
+                /** @description Track tidak ada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description stale_version */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/roles": {
         parameters: {
             query?: never;
@@ -11396,8 +11577,56 @@ export interface components {
         EmploymentType: "full_time" | "contract" | "internship" | "part_time";
         /** @enum {string} */
         ApplicationStatus: "active" | "withdrawn" | "rejected" | "hired";
-        /** @enum {string} */
-        Track: "OPERATOR" | "STAFF" | "MT_S1_D4";
+        /** @description Kode track dari master organisasi (GET /tracks). Bawaan OPERATOR, STAFF, MT_S1_D4; admin dapat menambah. Kode di luar master ditolak 422. */
+        Track: string;
+        TrackPublic: {
+            code: components["schemas"]["Track"];
+            name: string;
+            description: string;
+            /** @description Syarat pendidikan minimal wajib untuk lowongan track ini */
+            minEducation: components["schemas"]["MinEducationOrNull"];
+            /** @description Lowongan track ini wajib memakai workflow khusus track yang sama */
+            requiresTrackWorkflow: boolean;
+            active: boolean;
+        };
+        TrackRecord: components["schemas"]["TrackPublic"] & {
+            /** Format: uuid */
+            orgId: string;
+            /** @description Isi placeholder {{program}} dokumen offer */
+            programLabel: string;
+            sortOrder: number;
+            version: number;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TrackAdmin: components["schemas"]["TrackRecord"] & {
+            usage: {
+                requisitions: number;
+                jobs: number;
+                publishedJobs: number;
+                workflows: number;
+            };
+        };
+        TrackInput: {
+            /** @description Wajib saat membuat; diabaikan saat mengubah */
+            code?: string;
+            name: string;
+            programLabel: string;
+            description?: string;
+            minEducation?: components["schemas"]["MinEducationOrNull"];
+            requiresTrackWorkflow?: boolean;
+            sortOrder: number;
+            /** @description Diabaikan saat membuat (track baru selalu aktif) */
+            active: boolean;
+            /** @description Wajib saat mengubah */
+            expectedVersion?: number;
+        };
         /** @enum {string} */
         ReasonCategory: "penambahan" | "penggantian" | "proyek_baru";
         CodeName: {
@@ -11453,19 +11682,15 @@ export interface components {
         PublicAnnouncement: components["schemas"]["JobAnnouncement"] & {
             /** @enum {string} */
             targetType?: "all" | "track";
-            /** @enum {string|null} */
-            targetTrack?: "OPERATOR" | "STAFF" | "MT_S1_D4" | null;
+            targetTrack?: components["schemas"]["Track"] | null;
         };
         AnnouncementInput: {
             title: string;
             body: string;
             /** @enum {string} */
             targetType: "all" | "track" | "job";
-            /**
-             * @description Wajib bila targetType = track
-             * @enum {string|null}
-             */
-            targetTrack?: "OPERATOR" | "STAFF" | "MT_S1_D4" | null;
+            /** @description Wajib bila targetType = track; harus track aktif */
+            targetTrack?: components["schemas"]["Track"] | null;
             /**
              * Format: uuid
              * @description Wajib bila targetType = job; lowongan organisasi ini dalam scope pengelola
@@ -11971,14 +12196,11 @@ export interface components {
              * @description Permintaan tenaga kerja yang sudah disetujui di unit yang sama
              */
             requisitionId?: string | null;
-            /**
-             * @description Wajib bila requisitionId kosong. Bila requisitionId diisi
-             * @enum {string}
-             */
-            track?: "OPERATOR" | "STAFF" | "MT_S1_D4";
+            /** @description Kode track aktif (GET /tracks). Wajib bila requisitionId kosong. Bila requisitionId diisi */
+            track?: string;
             /** @description Total kuota lowongan draft dan published dalam satu requisition tidak boleh melebihi headcount */
             quota: number;
-            /** @description Wajib minimal S1_D4 untuk track MT_S1_D4 (juga bila track diwarisi). Tidak dapat diubah setelah lowongan dibuat */
+            /** @description Wajib minimal sesuai minEducation track (bawaan MT_S1_D4 = S1_D4) */
             minEducation?: components["schemas"]["MinEducationOrNull"];
             /** @description IPK minimum pada riwayat pendidikan yang memenuhi jenjang; wajib bersama minEducation */
             minGpa?: number | null;
@@ -12687,7 +12909,7 @@ export interface components {
         OfferStatus: "pending_approval" | "rejected" | "issued" | "accepted" | "declined" | "signed" | "withdrawn";
         ContractTemplateInput: {
             kind: components["schemas"]["ContractKind"];
-            /** @description Kosong = semua track; OPERATOR */
+            /** @description Kosong = semua track; selain itu kode track aktif (GET /tracks) */
             track: string;
             title?: string;
             /** @description Teks dengan placeholder {{nama}}; {{nik}} diisi saat dokumen dibuka */

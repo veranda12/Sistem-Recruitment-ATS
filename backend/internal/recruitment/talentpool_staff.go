@@ -49,8 +49,13 @@ func (h *Handler) SearchTalentPool(c *gin.Context) {
 	if utf8.RuneCountInString(q) > 100 {
 		f["q"] = "Kata kunci maksimal 100 karakter."
 	}
-	if track != "" && !slices.Contains(tracks, track) {
-		f["track"] = "Track tidak dikenal."
+	if track != "" {
+		if ok, err := trackOK(c.Request.Context(), h.Q, h.OrgID, track, false); err != nil {
+			platform.Fail(c, err)
+			return
+		} else if !ok {
+			f["track"] = msgTrackUnknown
+		}
 	}
 	if minEdu != "" && !slices.Contains(minEducations, minEdu) {
 		f["minEducation"] = "Jenjang tidak dikenal: SMA_SMK, D3, S1_D4, atau S2."

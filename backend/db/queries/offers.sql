@@ -62,9 +62,10 @@ SELECT a.id AS application_id, a.status AS application_status, a.candidate_user_
        un.name AS unit_name, l.name AS location_name, l.city AS location_city,
        COALESCE(cp.full_name, '')::text AS candidate_full_name, COALESCE(cp.address, '')::text AS candidate_address,
        COALESCE(cp.city, '')::text AS candidate_city, c.display_name AS candidate_display_name,
-       o.name AS org_name, o.timezone AS org_timezone
+       o.name AS org_name, o.timezone AS org_timezone, tr.program_label AS track_program_label
 FROM job_applications a
 JOIN job_openings j ON j.id = a.job_id
+JOIN tracks tr ON tr.org_id = j.org_id AND tr.code = j.track
 LEFT JOIN requisitions r ON r.org_id = j.org_id AND r.id = j.requisition_id
 JOIN units un ON un.id = j.unit_id
 JOIN locations l ON l.id = j.location_id

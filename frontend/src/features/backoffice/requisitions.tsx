@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, post, type Schemas } from "../../lib/api";
-import { fmtDate, fmtDateTime, reasonLabel, trackLabel } from "../../lib/format";
+import { fmtDate, fmtDateTime, reasonLabel } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, PageState, Select, Textarea, useToast } from "../../ui";
@@ -69,6 +70,7 @@ const emptyForm = {
 };
 
 export function RequisitionsPage() {
+  const tracks = useTracks();
   const q = useQuery<{ items: Req[] }>("/requisitions");
   const org = useQuery<{ units: { code: string; name: string }[]; locations: { code: string; name: string; city: string }[] }>("/org");
   const { session, can } = useSession();
@@ -136,7 +138,7 @@ export function RequisitionsPage() {
                 {r.title} · {r.headcount} orang
               </p>
               <p className="text-sm text-ink-2">
-                {r.unitName} · {r.locationName} · Track {trackLabel[r.track]} · {hubunganKerja[r.employmentType] ?? r.employmentType}
+                {r.unitName} · {r.locationName} · Track {tracks.label(r.track)} · {hubunganKerja[r.employmentType] ?? r.employmentType}
                 {r.contractMonths ? ` ${r.contractMonths} bulan` : ""}
                 {r.reasonCategory ? ` · ${reasonLabel[r.reasonCategory]}` : ""}
                 {r.line ? ` · ${r.line}` : ""}
@@ -220,9 +222,9 @@ export function RequisitionsPage() {
             {({ id, invalid }) => (
               <Select id={id} invalid={invalid} value={form.track} onChange={(e) => setForm({ ...form, track: e.target.value })}>
                 <option value="">Pilih track</option>
-                {Object.entries(trackLabel).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
+                {tracks.active.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.name}
                   </option>
                 ))}
               </Select>

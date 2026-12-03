@@ -1357,6 +1357,23 @@ type TalentPoolInvitation struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+type Track struct {
+	OrgID                 uuid.UUID  `json:"orgId"`
+	Code                  string     `json:"code"`
+	Name                  string     `json:"name"`
+	ProgramLabel          string     `json:"programLabel"`
+	Description           string     `json:"description"`
+	MinEducation          *string    `json:"minEducation"`
+	RequiresTrackWorkflow bool       `json:"requiresTrackWorkflow"`
+	SortOrder             int32      `json:"sortOrder"`
+	Active                bool       `json:"active"`
+	Version               int32      `json:"version"`
+	CreatedBy             *uuid.UUID `json:"createdBy"`
+	UpdatedBy             *uuid.UUID `json:"updatedBy"`
+	CreatedAt             time.Time  `json:"createdAt"`
+	UpdatedAt             time.Time  `json:"updatedAt"`
+}
+
 type TransitionHistory struct {
 	ID                int64           `json:"id"`
 	OrgID             uuid.UUID       `json:"orgId"`

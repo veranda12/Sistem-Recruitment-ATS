@@ -38,6 +38,8 @@ export const employmentLabel: Record<string, string> = {
   part_time: "Paruh waktu",
 };
 
+/** Label track bawaan. Track adalah master data (GET /tracks, 2-9): halaman memakai useTracks() dari lib/tracks;
+ * peta ini hanya cadangan sebelum daftar termuat dan untuk halaman modul ujian (laporan hasil tes). */
 export const trackLabel: Record<string, string> = {
   OPERATOR: "Operator",
   STAFF: "Staff",

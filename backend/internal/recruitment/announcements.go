@@ -50,8 +50,10 @@ func (h *Handler) validateAnnouncement(c *gin.Context, q *sqlc.Queries, p *auth.
 	}
 	if r.TargetType != "track" {
 		r.TargetTrack = nil
-	} else if r.TargetTrack == nil || !slices.Contains(tracks, *r.TargetTrack) {
+	} else if r.TargetTrack == nil {
 		f["targetTrack"] = "Pilih track sasaran."
+	} else if ok, err := trackOK(c.Request.Context(), q, h.OrgID, *r.TargetTrack, true); err != nil || !ok {
+		f["targetTrack"] = "Pilih track sasaran yang aktif."
 	}
 	if r.TargetType != "job" {
 		r.TargetJobID = nil
@@ -278,9 +280,14 @@ func (h *Handler) AnnouncementStatus(action string) gin.HandlerFunc {
 func (h *Handler) ListPublicAnnouncements(c *gin.Context) {
 	ctx := c.Request.Context()
 	track := optStr(c, "track")
-	if track != nil && !slices.Contains(tracks, *track) {
-		platform.Fail(c, platform.ErrValidation(map[string]string{"track": "Track tidak dikenal."}))
-		return
+	if track != nil {
+		if ok, err := trackOK(ctx, h.Q, h.OrgID, *track, false); err != nil {
+			platform.Fail(c, err)
+			return
+		} else if !ok {
+			platform.Fail(c, platform.ErrValidation(map[string]string{"track": msgTrackUnknown}))
+			return
+		}
 	}
 	key := "announcements:"
 	if track != nil {

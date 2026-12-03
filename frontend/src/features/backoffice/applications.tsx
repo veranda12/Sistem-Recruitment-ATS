@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, get, post, type Schemas } from "../../lib/api";
-import { fmtDate, fmtDateTime, statusLabel, trackLabel } from "../../lib/format";
+import { fmtDate, fmtDateTime, statusLabel } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 import { useSession } from "../../lib/session";
 import { useQuery } from "../../lib/useQuery";
 import { kindLabel, openDocument, scanLabel } from "../candidate/documents";
@@ -46,6 +47,7 @@ const viewTab = (active: boolean) =>
   `inline-flex min-h-11 items-center rounded-md border px-4 font-medium ${active ? "border-primary bg-primary-soft text-primary" : "border-line text-ink hover:bg-surface"}`;
 
 function ApplicationList() {
+  const tracks = useTracks();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
   const track = params.get("track") ?? "";
@@ -76,9 +78,9 @@ function ApplicationList() {
           Track
           <Select value={track} onChange={(e) => setFilter({ ...filters, track: e.target.value })}>
             <option value="">Semua track</option>
-            {Object.entries(trackLabel).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+            {tracks.all.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.name}
               </option>
             ))}
           </Select>

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { fmtDate, trackLabel } from "../../lib/format";
+import { fmtDate } from "../../lib/format";
+import { useTracks } from "../../lib/tracks";
 
 type Item = {
   id: string;
@@ -13,6 +14,7 @@ type Item = {
 
 /** Daftar pengumuman resmi. Isi selalu dirender sebagai teks (bukan HTML); baris baru dipertahankan. */
 export function AnnouncementList({ items, title = "Pengumuman", headingLevel = 2 }: { items: Item[]; title?: string; headingLevel?: 2 | 3 }) {
+  const tracks = useTracks();
   if (items.length === 0) return null;
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
@@ -26,7 +28,7 @@ export function AnnouncementList({ items, title = "Pengumuman", headingLevel = 2
             <p className="font-semibold">{a.title}</p>
             <p className="mt-0.5 text-[13px] text-ink-2">
               {fmtDate(a.visibleFrom)}
-              {a.targetTrack ? ` · Track ${trackLabel[a.targetTrack as keyof typeof trackLabel] ?? a.targetTrack}` : ""}
+              {a.targetTrack ? ` · Track ${tracks.label(a.targetTrack)}` : ""}
               {a.jobTitle && a.jobSlug ? (
                 <>
                   {" · "}

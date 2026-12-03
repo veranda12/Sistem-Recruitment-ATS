@@ -5,6 +5,7 @@ package settings
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -421,15 +422,6 @@ var Specs = map[string]settingSpec{
 	"security.session_idle_staff_minutes": {"Batas idle sesi staf (menit)", intRange(5, 240)},
 	"exam.default_max_attempts":           {"Kesempatan ujian bawaan", intRange(1, 5)},
 	"exam.default_extra_minutes_cap":      {"Batas akomodasi waktu (menit)", intRange(0, 240)},
-	// Cooldown histori per track (BRD 4.3): lamaran ditolak di track sama dalam masa ini memberi kategori Kuning.
-	// Bawaan 6 bulan bila belum diatur (recruitment.DefaultCooldownMonths).
-	"history.cooldown_months.OPERATOR": {"Cooldown histori track Operator (bulan)", intRange(1, 60)},
-	"history.cooldown_months.STAFF":    {"Cooldown histori track Staff (bulan)", intRange(1, 60)},
-	"history.cooldown_months.MT_S1_D4": {"Cooldown histori track MT S1/D4 (bulan)", intRange(1, 60)},
-	// Interpretasi AI psikotes (BRD K-16), bawaan mati; tetap butuh AI_OLLAMA_URL di server.
-	"ai.enabled.psikotes.OPERATOR": {"Interpretasi AI psikotes track Operator", boolValue},
-	"ai.enabled.psikotes.STAFF":    {"Interpretasi AI psikotes track Staff", boolValue},
-	"ai.enabled.psikotes.MT_S1_D4": {"Interpretasi AI psikotes track MT S1/D4", boolValue},
 	// SLA persetujuan (BRD 4.4, jam kalender). Bawaan 48 jam bila belum diatur (recruitment.DefaultSLAHours).
 	// Tahap persetujuan workflow boleh menimpa nilai bawaan lewat approval.slaHours.
 	"approval.sla_hours.default":     {"SLA persetujuan lamaran bawaan (jam)", intRange(1, 720)},
@@ -444,9 +436,46 @@ var Specs = map[string]settingSpec{
 	"privacy.dsar_due_hours": {"Tenggat penanganan permintaan hak subjek data (jam)", intRange(24, 720)},
 }
 
+// trackSpecs: pengaturan per track; kuncinya <prefiks><KODE TRACK> untuk setiap track di master (2-9, migrasi 0040),
+// termasuk track nonaktif agar nilai lama tetap terlihat. Track baru otomatis mendapat kuncinya tanpa rilis.
+var trackSpecs = []struct {
+	Prefix   string
+	Label    string
+	Validate func(json.RawMessage) string
+}{
+	// Cooldown histori per track (BRD 4.3): lamaran ditolak di track sama dalam masa ini memberi kategori Kuning.
+	// Bawaan 6 bulan bila belum diatur (recruitment.DefaultCooldownMonths).
+	{"history.cooldown_months.", "Cooldown histori track %s (bulan)", intRange(1, 60)},
+	// Interpretasi AI psikotes (BRD K-16), bawaan mati; tetap butuh AI_OLLAMA_URL di server.
+	{"ai.enabled.psikotes.", "Interpretasi AI psikotes track %s", boolValue},
+}
+
+// specs: allowlist statis ditambah kunci per track organisasi.
+func (h *Handler) specs(ctx context.Context) (map[string]settingSpec, error) {
+	tracks, err := h.Q.ListTracks(ctx, h.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]settingSpec, len(Specs)+len(trackSpecs)*len(tracks))
+	for k, v := range Specs {
+		out[k] = v
+	}
+	for _, ts := range trackSpecs {
+		for _, tr := range tracks {
+			out[ts.Prefix+tr.Code] = settingSpec{fmt.Sprintf(ts.Label, tr.Name), ts.Validate}
+		}
+	}
+	return out, nil
+}
+
 // GET /admin/settings
 func (h *Handler) ListSettings(c *gin.Context) {
 	rows, err := h.Q.ListSettings(c.Request.Context(), h.OrgID)
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	specs, err := h.specs(c.Request.Context())
 	if err != nil {
 		platform.Fail(c, err)
 		return
@@ -463,13 +492,13 @@ func (h *Handler) ListSettings(c *gin.Context) {
 		EffectiveAt *time.Time      `json:"effectiveAt"`
 	}
 	out := []item{}
-	keys := make([]string, 0, len(Specs))
-	for k := range Specs {
+	keys := make([]string, 0, len(specs))
+	for k := range specs {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
 	for _, k := range keys {
-		it := item{Key: k, Label: Specs[k].Label, Value: json.RawMessage("null")}
+		it := item{Key: k, Label: specs[k].Label, Value: json.RawMessage("null")}
 		if r, ok := byKey[k]; ok {
 			it.Value, it.Version, it.EffectiveAt = r.Value, r.Version, &r.EffectiveAt
 		}
@@ -488,7 +517,12 @@ type settingReq struct {
 // PUT /admin/settings/:key: kontrol versi (expectedVersion), waktu efektif, riwayat, dan audit.
 func (h *Handler) PutSetting(c *gin.Context) {
 	key := c.Param("key")
-	spec, ok := Specs[key]
+	specs, err := h.specs(c.Request.Context())
+	if err != nil {
+		platform.Fail(c, err)
+		return
+	}
+	spec, ok := specs[key]
 	if !ok {
 		platform.Fail(c, platform.ErrNotFound("Pengaturan tidak dikenal."))
 		return
@@ -509,7 +543,7 @@ func (h *Handler) PutSetting(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	var out sqlc.SystemSetting
-	err := platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
+	err = platform.WithTx(ctx, h.Pool, func(tx pgx.Tx) error {
 		q := h.Q.WithTx(tx)
 		var err error
 		// Tanpa effectiveAt: berlaku sejak jam database saat ini (lihat GetEffectiveSetting).
